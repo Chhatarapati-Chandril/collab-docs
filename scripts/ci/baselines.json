@@ -113,24 +113,64 @@
   },
   "frontend": {
     "tests": [
+      "src/app/core/guards/guards.spec.ts :: Route access after bootstrap allows a restored authenticated session and redirects away from login",
+      "src/app/core/guards/guards.spec.ts :: Route access after bootstrap lets a visitor enter login after bootstrap without redirecting",
+      "src/app/core/guards/guards.spec.ts :: Route access after bootstrap waits for bootstrap before redirecting anonymous visitors to login",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary clears session and redirects when profile lookup rejects rotated credentials without another refresh",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary does not recurse on profile 401, explicit skip requests, or retry 401",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary reports network/server failures without retrying or treating forbidden as session expiry",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary retries a failed request exactly once preserving method, URL and body after profile restoration",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary reuses already rotated credentials for a late original 401",
       "src/app/core/services/ai.spec.ts :: AI stream authentication cancels the waiting stream without retrying or interrupting shared rotation",
       "src/app/core/services/ai.spec.ts :: AI stream authentication does not retry after receiving partial output",
+      "src/app/core/services/ai.spec.ts :: AI stream authentication reassembles split UTF-8 stream events and respects the terminal marker",
       "src/app/core/services/ai.spec.ts :: AI stream authentication redirects on expired refresh session without retry",
       "src/app/core/services/ai.spec.ts :: AI stream authentication refreshes once on initial 401 and streams the retried response",
+      "src/app/core/services/ai.spec.ts :: AI stream authentication reports quota pressure without attempting auth refresh or completing the stream",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle cannot restore a cleared session from a late response",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle fans out a failed refresh to multiple original 401 requests",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle holds a single refresh through profile lookup even if the leader unsubscribes",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle logout waits for pending cookie rotation and cannot restore session",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle settles every waiter on failure and allows a new attempt",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle temporary refresh failure preserves the previous session for collaboration recovery",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect applies remote Yjs updates idempotently without echoing them to the server",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not complete a disconnected socket handshake after refresh",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect keeps unacknowledged Yjs edits through transient authorization failure and replays after authorized sync",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect never sends local Yjs updates from a viewer and stops reconnect after document deletion",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect reconnects both namespaces with one refreshed token and no duplicate notification socket",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains pending local revisions when an acknowledgement is lost and replays idempotently",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries an explicit auth rejection once, not a revoked document",
+      "src/app/core/utils/http-error.util.spec.ts :: API error extraction extracts structured validation and authorization errors",
+      "src/app/core/utils/http-error.util.spec.ts :: API error extraction uses caller fallback for non-JSON, missing and non-string errors",
+      "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary converts structured provider failure into readable error without raw JSON or provider quota detail",
+      "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary renders Markdown headings, emphasis and lists as semantic elements",
+      "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary retains rich text and safe HTTPS link while removing dangerous elements and attributes",
+      "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery keeps request retryable and does not claim success after server rejection",
+      "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery offers access request instead of editor content for a 403; sends selected role and disables a completed request",
+      "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery renders not-found error, not an access request form, for missing documents",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard navigates only after successful blank creation and surfaces creation failure",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard never deletes on cancel, and removes the confirmed document only after server success",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard optimistic rename rolls back on server rejection",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders loading, sorted documents and owned/shared filters; opens a selected document",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions prepends new realtime notification and drops component subscription on destroy",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders previously resolved requests without new mutation controls",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders unread access request, marks read once and updates the service counter only on acknowledgement",
+      "src/app/pages/profile/profile.spec.ts :: Rendered profile editing keeps input actionable and old global identity when update fails",
+      "src/app/pages/profile/profile.spec.ts :: Rendered profile editing updates profile only after PATCH and profile refetch; reflects identity globally",
+      "src/app/pages/profile/profile.spec.ts :: Rendered profile editing validates input without mutating profile and cancels to original identity",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog renders the caller-provided title and labels",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
       "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator does not display before the first successful connection",
-      "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator shows loss of connectivity, reconnecting, and hides on recovery"
+      "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator shows loss of connectivity, reconnecting, and hides on recovery",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls blocks invalid email and displays failed invite without claiming success",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls hides mutation controls from non-owners and disables all role selections",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps existing permission after failed update and renders new permission only upon successful change",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps link access unchanged on failed mutation and sends null for explicit restriction",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls revokes only after confirmation and server success",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success"
     ],
     "coverage": {
       "files": [
@@ -198,23 +238,24 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 461,
-          "total": 1953
+          "covered": 1095,
+          "total": 2149
         },
         "branches": {
-          "covered": 227,
-          "total": 839
+          "covered": 512,
+          "total": 1086
         },
         "functions": {
-          "covered": 75,
-          "total": 423
+          "covered": 190,
+          "total": 449
         },
         "lines": {
-          "covered": 416,
-          "total": 1776
+          "covered": 971,
+          "total": 1910
         }
       }
-    }
+    },
+    "measurement": "Test-only frontend expansion on release 87c9e9bfac4cc248fce096e9720ea89e2443c9cd; two identical isolated Node 24.24.0 runs."
   },
   "postgres": {
     "integration": {

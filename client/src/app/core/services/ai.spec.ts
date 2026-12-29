@@ -102,4 +102,46 @@ describe('AI stream authentication', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
         http.expectNone(refresh);
     });
+    it('reassembles split UTF-8 stream events and respects the terminal marker', async () => {
+        const bytes = new TextEncoder().encode(
+            'data: {"text":"Café"}\n\ndata: {"text":" ready"}\n\ndata: [DONE]\n\ndata: {"text":"ignored"}\n\n',
+        );
+        const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+                // Split inside the multibyte character and event delimiter.
+                const split = bytes.indexOf(0xc3) + 1;
+                controller.enqueue(bytes.slice(0, split));
+                controller.enqueue(bytes.slice(split, split + 4));
+                controller.enqueue(bytes.slice(split + 4));
+                controller.close();
+            },
+        });
+        const fetchMock = vi.fn().mockResolvedValue(new Response(stream));
+        vi.stubGlobal('fetch', fetchMock);
+        const cb = callbacks();
+        await ai.streamChat(payload, cb);
+        expect(cb.onChunk.mock.calls.flat()).toEqual(['Café', ' ready']);
+        expect(cb.onComplete).toHaveBeenCalledTimes(1);
+        expect(cb.onError).not.toHaveBeenCalled();
+        expect(fetchMock.mock.calls[0][1].credentials).toBe('include');
+        http.expectNone(refresh);
+    });
+
+    it('reports quota pressure without attempting auth refresh or completing the stream', async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValue(
+                new Response(JSON.stringify({ message: '429 quota exceeded' }), { status: 429 }),
+            );
+        vi.stubGlobal('fetch', fetchMock);
+        const cb = callbacks();
+        await ai.streamChat(payload, cb);
+        expect(cb.onError).toHaveBeenCalledExactlyOnceWith(
+            'Gemini AI rate limit reached. Please wait a moment before trying again.',
+        );
+        expect(cb.onChunk).not.toHaveBeenCalled();
+        expect(cb.onComplete).not.toHaveBeenCalled();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        http.expectNone(refresh);
+    });
 });

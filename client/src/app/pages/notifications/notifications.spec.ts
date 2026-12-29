@@ -1,0 +1,153 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Notifications } from './notifications';
+import { Notifications as Service } from '../../core/services/notifications';
+import { Notifier } from '../../shared/services/notifier';
+import { AppNotification } from '../../core/models/notification.model';
+import { environment } from '../../../environments/environment';
+
+describe('Rendered notifications and access request decisions', () => {
+    let fixture: ComponentFixture<Notifications>;
+    let http: HttpTestingController;
+    let service: Service;
+    let host: HTMLElement;
+    const notifier = { showSuccess: vi.fn(), showError: vi.fn() };
+    const base = `${environment.apiUrl}/notifications`;
+    const resolve = `${environment.apiUrl}/share/resolve-request/request`;
+    const request: AppNotification = {
+        id: 'request',
+        type: 'ACCESS_REQUEST',
+        docId: 'doc',
+        fromUserId: 'requester',
+        toUserId: 'owner',
+        isRead: false,
+        meta: { requestedPermission: 'EDITOR' },
+        createdAt: '2026-01-01',
+        document: { id: 'doc', title: 'Synthetic document' },
+        fromUser: {
+            id: 'requester',
+            displayName: 'Synthetic Requester',
+            email: 'requester@example.test',
+        },
+    };
+    const render = async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        await fixture.whenStable();
+        fixture.detectChanges();
+    };
+    const start = async (data: AppNotification[] = [request]) => {
+        fixture = TestBed.createComponent(Notifications);
+        host = fixture.nativeElement;
+        fixture.detectChanges();
+        expect(host.querySelector('.center-spinner')).not.toBeNull();
+        http.expectOne(base).flush({ data });
+        await render();
+    };
+    const button = (text: string) =>
+        Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(
+            (b) => b.textContent?.trim() === text,
+        )!;
+    beforeEach(() => {
+        vi.clearAllMocks();
+        TestBed.configureTestingModule({
+            imports: [Notifications],
+            providers: [
+                provideRouter([]),
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: Notifier, useValue: notifier },
+            ],
+        });
+        http = TestBed.inject(HttpTestingController);
+        service = TestBed.inject(Service);
+    });
+    afterEach(() => {
+        http.verify();
+        TestBed.resetTestingModule();
+    });
+    it('renders unread access request, marks read once and updates the service counter only on acknowledgement', async () => {
+        await start();
+        expect(host.textContent).toContain('Synthetic Requester');
+        expect(host.querySelector('.doc-link')?.getAttribute('href')).toBe('/editor/doc');
+        expect(service.unreadCount()).toBe(1);
+        host.querySelector<HTMLElement>('.notification-item')!.click();
+        const req = http.expectOne(base + '/request/read');
+        expect(req.request.method).toBe('PATCH');
+        expect(service.unreadCount()).toBe(1);
+        req.flush({ data: { ...request, isRead: true } });
+        await render();
+        expect(service.unreadCount()).toBe(0);
+        expect(host.querySelector('.notification-item.unread')).toBeNull();
+        host.querySelector<HTMLElement>('.notification-item')!.click();
+        http.expectNone(base + '/request/read');
+    });
+    it('approves selected viewer permission and renders resolved badge after server success', async () => {
+        await start();
+        fixture.componentInstance.setGrantedPermission(request, 'VIEWER');
+        fixture.detectChanges();
+        button('Approve').click();
+        const req = http.expectOne(resolve);
+        expect(req.request.method).toBe('PATCH');
+        expect(req.request.body).toEqual({ action: 'APPROVE', grantedPermission: 'VIEWER' });
+        req.flush({ data: null });
+        await Promise.resolve();
+        await Promise.resolve();
+        http.expectOne(base + '/request/read').flush({ data: { ...request, isRead: true } });
+        await render();
+        expect(host.querySelector('.resolved-badge')?.textContent).toContain('Approved as VIEWER');
+        expect(button('Approve')).toBeUndefined();
+        expect(service.unreadCount()).toBe(0);
+        expect(notifier.showSuccess).toHaveBeenCalledTimes(1);
+    });
+    it('keeps a failed denial actionable and reports the API error without marking read', async () => {
+        await start();
+        button('Deny').click();
+        const req = http.expectOne(resolve);
+        expect(req.request.body).toEqual({ action: 'DENY', grantedPermission: 'EDITOR' });
+        req.flush(
+            { error: { message: 'Request no longer available' } },
+            { status: 409, statusText: 'Conflict' },
+        );
+        await render();
+        expect(button('Deny')).toBeDefined();
+        expect(host.querySelector('.resolved-badge')).toBeNull();
+        expect(notifier.showError).toHaveBeenCalledWith('Request no longer available');
+        expect(service.unreadCount()).toBe(1);
+        http.expectNone(base + '/request/read');
+    });
+    it('renders previously resolved requests without new mutation controls', async () => {
+        await start([
+            { ...request, isRead: true, meta: { resolvedAction: 'DENY' } },
+            {
+                ...request,
+                id: 'accepted',
+                isRead: true,
+                meta: { resolvedAction: 'APPROVE', resolvedPermission: 'VIEWER' },
+            },
+        ]);
+        expect(
+            Array.from(host.querySelectorAll('.resolved-badge'), (el) => el.textContent?.trim()),
+        ).toEqual(['Denied', 'Approved as VIEWER']);
+        expect(button('Approve')).toBeUndefined();
+        expect(button('Deny')).toBeUndefined();
+        expect(service.unreadCount()).toBe(0);
+    });
+    it('prepends new realtime notification and drops component subscription on destroy', async () => {
+        await start();
+        const next = {
+            ...request,
+            id: 'new',
+            fromUser: { ...request.fromUser, displayName: 'New requester' },
+        };
+        service.newNotification$.next(next);
+        fixture.detectChanges();
+        expect(host.querySelector('.notification-item')?.textContent).toContain('New requester');
+        const component = fixture.componentInstance;
+        fixture.destroy();
+        service.newNotification$.next({ ...next, id: 'late' });
+        expect(component.notifications().map((n) => n.id)).toEqual(['new', 'request']);
+    });
+});

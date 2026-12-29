@@ -21,7 +21,7 @@ flowchart LR
   report-validator checks, 8 existing unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (18 existing) and coverage.
+  Angular/Vitest tests (58 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
   PostgreSQL 17.12 service, and runs 13 real HTTP/WebSocket/migration-fence tests
@@ -43,20 +43,21 @@ appearance of sequential stages.
 ## Test and coverage policy
 
 The checked-in [baseline](../scripts/ci/baselines.json) records the exact
-release revision, 45 required product test identities, every measured source
+release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
 There are also five Python checks of the report validator itself.
 
-Measured on release `8557b96d`, with Node 24.24.0 and real PostgreSQL 17.12;
-frontend and both integration measurements were repeated with identical
-coverage, backend-unit measured once:
+Backend coverage originally measured on release `8557b96d` with Node 24.24.0
+and real PostgreSQL 17.12. Both integration measurements were repeated with
+identical coverage, backend-unit measured once. Frontend coverage remeasured
+with 58 tests in two identical isolated runs on release `87c9e9bf`:
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 8 | 2.71% | 2.24% | 4.69% | 2.53% |
-| Angular Vitest TS | 18 | 23.60% | 27.06% | 17.73% | 23.42% |
+| Angular Vitest TS | 58 | 50.95% | 47.15% | 42.32% | 50.84% |
 | PostgreSQL HTTP/socket/fence compiled JS | 13 | n/a | 61.74% | 80.62% | 77.40% |
 | PostgreSQL durability compiled JS | 6 | n/a | 53.29% | 60.32% | 57.73% |
 
@@ -69,6 +70,41 @@ Add coverage and raise the baseline when coverage improves; a source/test
 rename or deliberate scope change requires explicit reviewed baseline changes
 with measured before/after evidence. Never lower the baseline merely to pass a
 failing build.
+
+### Frontend critical-path inventory
+
+The 58 Angular/Vitest cases include the original 18 plus 40 added regressions.
+TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
+templates, and Yjs documents; only transport/external I/O or dialog boundaries
+are controlled. No real Google verification, Gemini request, or production data
+is used.
+
+- Route guards wait for bootstrap; anonymous/authenticated routes take the
+  correct paths. HTTP tests check original body/method/URL, token rotation,
+  late concurrent 401, no recursion, authorization and server/network errors.
+- Dashboard filters, sort, navigation, list preference and empty states;
+  creation failures, rename rollback, confirmed/cancelled deletion.
+- Sharing form validity, non-owner disabled role controls, invite payload,
+  permission rollback, link access transitions and confirmed revoke.
+- Access request approval/denial, resolved notifications, unread count,
+  subscription cleanup, forbidden editor access request and retry, and
+  not-found state.
+- Global profile edit validation, successful update/profile refetch, and
+  failure retaining original identity.
+- Yjs initial handshake, remote updates without echo, idempotent replay after
+  lost acknowledgement, viewer transmission denial, and terminal deletion.
+- AI auth/retry, streaming chunk boundaries (including split UTF-8), quota
+  errors, sanitized rich text and dangerous HTML/URL removal.
+
+Isolated negative controls proved sensitivity: temporarily invert the auth
+guard (two tests fail), remove the remote-origin Yjs echo guard (one fails),
+and set successful public access to null (rendered access description fails).
+The exact runtime files were restored before the passing suite and none of
+the mutations are committed. Actual failed-load/error rendering defects
+reproduced in these fixtures are tracked in [#32](https://github.com/Chhatarapati-Chandril/collab-docs/issues/32),
+not accepted as passing tests. Full browser editing/selection, multi-tab
+integration, real identity/provider calls and external cover asset handling
+are separate checks; no claim of complete coverage.
 
 ## Reproduce locally
 
