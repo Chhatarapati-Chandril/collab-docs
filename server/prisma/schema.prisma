@@ -68,6 +68,7 @@ model Document {
     permissions   DocPermission[]
     notifications Notification[]
 
+    @@index([coverPublicId])
     @@index([ownerId]) // "give me all docs owned by this user" — used constantly
     @@index([updatedAt]) // "sort by recently updated" — used on home page
     @@map("documents")
@@ -129,4 +130,18 @@ model RefreshToken {
 
     @@index([userId]) // "give me all refresh tokens for this user" — used on logout
     @@map("refresh_tokens")
+}
+
+// Trusted registry of uploads created by this application after the migration.
+// Legacy document references remain intact; they are never automatically deleted.
+model CoverAsset {
+    publicId  String    @id
+    ownerId   String
+    secureUrl String
+    createdAt DateTime  @default(now())
+    retiredAt DateTime?
+    deletedAt DateTime?
+
+    @@index([retiredAt, deletedAt])
+    @@map("cover_assets")
 }

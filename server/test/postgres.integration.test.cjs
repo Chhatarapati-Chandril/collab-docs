@@ -948,8 +948,14 @@ test('normal Nest scheduler registers exactly one nightly cleanup job and fenced
     const { MigrationFenceModule } = require('../dist/migration-fence/migration-fence.module');
 
     const registry = app.get(SchedulerRegistry);
-    const jobs = [...registry.getCronJobs().values()];
-    assert.equal(jobs.length, 1, 'exactly one registered nightly cron');
+    const registrations = registry.getCronJobs();
+    const coverRetry = registrations.get('cover-retirement-retry');
+    assert.ok(coverRetry?.isActive, 'actual cover retirement retry cron started');
+    assert.equal(coverRetry.cronTime.source, '0 3 * * *');
+    const jobs = [...registrations]
+        .filter(([name]) => name !== 'cover-retirement-retry')
+        .map(([, job]) => job);
+    assert.equal(jobs.length, 1, 'exactly one registered nightly database cleanup cron');
     assert.ok(app.get(DatabaseSweeperService) instanceof DatabaseSweeperService);
     const [job] = jobs;
     assert.equal(job.cronTime.source, '0 3 * * *');

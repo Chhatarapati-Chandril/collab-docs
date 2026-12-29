@@ -31,6 +31,6 @@ run_suite() {
   local name="$1"; shift
   node --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include='dist/**/*.js' --test-coverage-include-all --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination="../ci-artifacts/postgres/$name.xml" --test-reporter=lcov --test-reporter-destination="../ci-artifacts/postgres/$name.lcov" "$@"
 }
-run_suite integration test/postgres.integration.test.cjs test/migration-fence.integration.test.cjs
+run_suite integration test/postgres.integration.test.cjs test/migration-fence.integration.test.cjs test/cover-assets.integration.test.cjs
 run_suite durability test/durability.integration.test.cjs
 python3 ../scripts/ci/verify-reports.py postgres

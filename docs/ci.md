@@ -20,14 +20,14 @@ flowchart LR
 ```
 
 - **Backend validation:** lockfile install, Prisma generation, lint, build,
-  report-validator checks, 31 required unit tests and coverage. It uploads the
+  report-validator checks, 34 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
   Angular/Vitest tests (91 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
-  PostgreSQL 17.12 service, and runs 28 real HTTP/WebSocket/migration-fence tests
-  and 6 durability tests. The database is never a production service.
+  PostgreSQL 17.12 service, and runs 37 real HTTP/WebSocket/migration-fence/cover migration and lifecycle tests
+  and 7 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
   and actual Playwright Chromium. All five browser journeys must run and pass;
@@ -53,8 +53,8 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 156 unit/component/integration tests and five required real browser
-journeys give 161 product tests. The Python report validators have 19 additional
+The 169 unit/component/integration tests and five required real browser
+journeys give 174 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -68,10 +68,10 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Backend Jest TS unit | 31 | 13.71% | 10.15% | 13.95% | 13.70% |
+| Backend Jest TS unit | 34 | 16.05% | 13.13% | 15.42% | 16.08% |
 | Angular Vitest TS | 91 | 63.63% | 59.75% | 54.58% | 64.15% |
-| PostgreSQL HTTP/socket/fence compiled JS | 28 | n/a | 64.67%* | 88.92% | 87.77% |
-| PostgreSQL durability compiled JS | 6 | n/a | 54.44% | 60.93% | 59.97% |
+| PostgreSQL HTTP/socket/fence/cover compiled JS | 37 | n/a | 66.87%* | 91.32% | 90.21% |
+| PostgreSQL durability compiled JS | 7 | n/a | 54.90% | 63.59% | 62.49% |
 | Playwright real Chromium journeys | 5 | n/a | n/a | n/a | n/a |
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
@@ -83,6 +83,8 @@ caused duplicate or missing application. Workspace now makes a single Yjs
 transaction and uses the existing ACK/replay transport; no references remain.
 `socket-factory.ts` is newly included. All other source files remain covered by
 the manifest. The subsequent process-health alias change ([#46](https://github.com/Chhatarapati-Chandril/collab-docs/issues/46)) adds four unit cases and a real PostgreSQL transport-observer regression. Two independent complete backend runs on Node 24.24.0 and PostgreSQL 17.12 matched exact counters; preserved all 156 previous product identities and every coverage source and ratio floor, raising backend floors as measured. Frontend and browser inventories remain unchanged.
+
+The separate cover registry candidate on main `4364e60` retains all 161 prior product tests and adds three provider-boundary unit tests, nine real PostgreSQL cover tests (including actual four-to-five Prisma migration under equivalent production owner/runtime RLS and elevated-role atomic rollback), and a durable provider retry regression. Two complete comparable final backend runs report consistent floors; the expanded application source coverage remains included, and all previous ratios and required source/test identities are preserved or raised. The frontend/Chromium inventories and report validators are unchanged. The [cover rollout gate](cover-registry-rollout.md) applies only after a fresh verified backup and separate deployment approval.
 
 These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
@@ -101,7 +103,7 @@ previously required **both ≥687 covered counters and ≥687/1071 (64.15%)**,
 the worst genuine measured ratio, still above the earlier 576/933 ratio.
 Dropping even one covered counter fails even with a better ratio; 687/1072
 also fails. This is not a general tolerance or a retry-to-green policy. No
-other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; the current gate requires both ≥701 covered counters and ≥701/1084 (64.67%).
+other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; that gate required both ≥701 covered counters and ≥701/1084 (64.67%). The cover candidate repeated 769/1150 (66.87%); the new measured floor requires both ≥769 covered counters and ≥769/1150, retaining the prior nonregressing ratio and hit-count floors.
 
 Add coverage and raise the baseline when coverage improves; a source/test
 rename or deliberate scope change requires explicit reviewed baseline changes
@@ -155,17 +157,16 @@ handling remain separate checks; no claim of complete coverage.
 
 ### Backend critical-path inventory
 
-31 backend JWT, authorization matrix/validation/error redaction, AI prompt,
-nightly sweeper and health probe unit cases; 28 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
+34 backend JWT, authorization matrix/validation/error redaction, AI prompt,
+nightly sweeper, health probe and cover provider-boundary unit cases; 37 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
 refresh/profile, owner-only permissions, notification recipient isolation,
 Yjs convergence, deletion persistence, awareness isolation, malformed update
-recovery, access revocation, AI SSE and migration-fence behavior); six checkpoint
-and durability cases. See [backend test guide](../server/test/README.md). Local
+recovery, access revocation, AI SSE, migration-fence behavior and restricted-role cover registry migration/lifecycle); seven checkpoint, durability and cover retirement recovery cases. See [backend test guide](../server/test/README.md). Local
 negative controls detected a removed recipient filter, an awareness broadcast
 leaking across rooms, and dropped delete-only Yjs persistence updates. Original
 runtime files restored. Scheduler registration defect [#33](https://github.com/Chhatarapati-Chandril/collab-docs/issues/33)
 now has a real Nest scheduler callback regression: exactly one normal 03:00
-(process timezone) job, no job/provider during a fence boot. It deletes expired
+(process timezone) database-retention job and the separate named cover-retirement retry, no job/provider during a fence boot. It deletes expired
 sessions and read notifications older than seven days except unresolved
 access requests, preserving valid sessions, unread, recent and pending records.
 
