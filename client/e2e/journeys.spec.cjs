@@ -867,9 +867,11 @@ test('guest appearance menu supports keyboard dismissal, exclusive choice and sy
         await expect(menu).toBeHidden();
         await expect(trigger).toBeFocused();
         await trigger.press('Enter');
+        await expect(menu.getByRole('menuitemradio', { name: 'System' })).toBeFocused();
         await page.keyboard.press('ArrowDown');
         await expect(menu.getByRole('menuitemradio', { name: 'Light' })).toBeFocused();
         await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('menuitemradio', { name: 'Dark' })).toBeFocused();
         await page.keyboard.press('Enter');
         await expect(landing).toHaveClass(/night/);
         await expect(trigger).toHaveAttribute('aria-label', 'Appearance: dark');
