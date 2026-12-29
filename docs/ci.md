@@ -20,17 +20,17 @@ flowchart LR
 ```
 
 - **Backend validation:** lockfile install, Prisma generation, lint, build,
-  report-validator checks, 25 required unit tests and coverage. It uploads the
+  report-validator checks, 31 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (79 required) and coverage.
+  Angular/Vitest tests (91 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
-  PostgreSQL 17.12 service, and runs 26 real HTTP/WebSocket/migration-fence tests
+  PostgreSQL 17.12 service, and runs 28 real HTTP/WebSocket/migration-fence tests
   and 6 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All four browser journeys must run and pass;
+  and actual Playwright Chromium. All five browser journeys must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,8 +53,8 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 136 unit/component/integration tests and four required real browser
-journeys give 140 product tests. The Python report validators have 19 additional
+The 156 unit/component/integration tests and five required real browser
+journeys give 161 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -68,14 +68,21 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Backend Jest TS unit | 25 | 9.81% | 8.33% | 10.33% | 10.06% |
-| Angular Vitest TS | 79 | 58.25% | 56.24% | 50.00% | 58.36% |
-| PostgreSQL HTTP/socket/fence compiled JS | 26 | n/a | 64.15%* | 88.57% | 87.55% |
-| PostgreSQL durability compiled JS | 6 | n/a | 53.29% | 60.32% | 58.72% |
-| Playwright real Chromium journeys | 4 | n/a | n/a | n/a | n/a |
+| Backend Jest TS unit | 31 | 13.71% | 10.15% | 13.95% | 13.70% |
+| Angular Vitest TS | 91 | 63.63% | 59.75% | 54.58% | 64.15% |
+| PostgreSQL HTTP/socket/fence compiled JS | 28 | n/a | 64.67%* | 88.92% | 87.77% |
+| PostgreSQL durability compiled JS | 6 | n/a | 54.44% | 60.93% | 59.97% |
+| Playwright real Chromium journeys | 5 | n/a | n/a | n/a | n/a |
 
-The frontend floor was remeasured after the maintenance expansion on main
-`a02cc991`; previous required identities and all backend coverage floors remain.
+The post-migration follow-ups were combined against main `680de9c8` and the exact
+coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140
+previous product test identities and every previous ratio floor are retained or
+raised. The sole removed instrumented source, `src/app/core/services/ai-doc-sync.ts`,
+was deleted from runtime because broadcasting edit commands to multiple editor tabs
+caused duplicate or missing application. Workspace now makes a single Yjs
+transaction and uses the existing ACK/replay transport; no references remain.
+`socket-factory.ts` is newly included. All other source files remain covered by
+the manifest. The subsequent process-health alias change ([#46](https://github.com/Chhatarapati-Chandril/collab-docs/issues/46)) adds four unit cases and a real PostgreSQL transport-observer regression. Two independent complete backend runs on Node 24.24.0 and PostgreSQL 17.12 matched exact counters; preserved all 156 previous product identities and every coverage source and ratio floor, raising backend floors as measured. Frontend and browser inventories remain unchanged.
 
 These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
@@ -90,11 +97,11 @@ Every integration and durability test passed (26 + 6); logs differed only in
 and function reports, uncovered line ranges, and 687 total hit branches.
 A single [rerun of #40](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52469045393/attempts/2)
 on the same revision returned 687/1070. The native integration branch baseline
-therefore requires **both ≥687 covered counters and ≥687/1071 (64.15%)**,
+previously required **both ≥687 covered counters and ≥687/1071 (64.15%)**,
 the worst genuine measured ratio, still above the earlier 576/933 ratio.
 Dropping even one covered counter fails even with a better ratio; 687/1072
 also fails. This is not a general tolerance or a retry-to-green policy. No
-other metric, required test or source inventory changed.
+other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; the current gate requires both ≥701 covered counters and ≥701/1084 (64.67%).
 
 Add coverage and raise the baseline when coverage improves; a source/test
 rename or deliberate scope change requires explicit reviewed baseline changes
@@ -103,7 +110,7 @@ failing build.
 
 ### Frontend critical-path inventory
 
-The 79 Angular/Vitest cases include the original 58 plus 21 maintenance/auth-transport regressions.
+The 91 Angular/Vitest cases include all 79 prior tests plus 12 cross-tab AI, handshake, dashboard/notification failure and validation-message regressions.
 TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
 templates, and Yjs documents; only transport/external I/O or dialog boundaries
 are controlled. No real Google verification, Gemini request, or production data
@@ -113,7 +120,8 @@ is used.
   correct paths. HTTP tests check original body/method/URL, token rotation,
   late concurrent 401, no recursion, authorization and server/network errors.
 - Dashboard filters, sort, navigation, list preference and empty states;
-  creation failures, rename rollback, confirmed/cancelled deletion.
+  creation failures, rename rollback, confirmed/cancelled deletion; failed list loads
+  render explicit retry states rather than misleading empty lists, retaining prior data.
 - Sharing form validity, non-owner disabled role controls, invite payload,
   permission rollback, link access transitions and confirmed revoke.
 - Access request approval/denial, resolved notifications, unread count,
@@ -124,7 +132,9 @@ is used.
 - Yjs initial handshake, remote updates without echo, idempotent replay after
   lost acknowledgement, viewer transmission denial, and terminal deletion.
 - AI auth/retry, streaming chunk boundaries (including split UTF-8), quota
-  errors, sanitized rich text and dangerous HTML/URL removal.
+  errors, sanitized rich text and dangerous HTML/URL removal. Workspace appends one
+  formatted Yjs transaction, requires the current authorized synchronized session,
+  and never advertises persistence without evidence.
 - Explicit maintenance state and bounded process-only polling, initial auth
   hold and opaque preflight failure recovery, actual modal retaining route and
   Yjs revisions, API/AI blocking, deferred Google SDK single-flight and retry.
@@ -137,23 +147,29 @@ and set successful public access to null (rendered access description fails).
 The exact runtime files were restored before the passing suite and none of
 the mutations are committed. Actual failed-load/error rendering defects
 reproduced in these fixtures are tracked in [#32](https://github.com/Chhatarapati-Chandril/collab-docs/issues/32),
-not accepted as passing tests. The required browser job now tests real editing/persistence and two-user live
-collaboration; full rich-text selection/formatting, AI workspace cross-tab,
-real identity/provider calls and external cover asset handling remain separate
-checks; no claim of complete coverage.
+now addressed by explicit failure and retry regressions. The required browser job
+now tests real editing/persistence, two-user live collaboration and workspace
+append with zero or two editors using synthetic Gemini only. Full rich-text
+selection/formatting, real identity/provider calls and external cover asset
+handling remain separate checks; no claim of complete coverage.
 
 ### Backend critical-path inventory
 
-25 backend JWT, authorization matrix/validation/error redaction and AI prompt
-unit cases; 26 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
+31 backend JWT, authorization matrix/validation/error redaction, AI prompt,
+nightly sweeper and health probe unit cases; 28 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
 refresh/profile, owner-only permissions, notification recipient isolation,
 Yjs convergence, deletion persistence, awareness isolation, malformed update
 recovery, access revocation, AI SSE and migration-fence behavior); six checkpoint
 and durability cases. See [backend test guide](../server/test/README.md). Local
 negative controls detected a removed recipient filter, an awareness broadcast
 leaking across rooms, and dropped delete-only Yjs persistence updates. Original
-runtime files restored. Separate scheduler registration defect [#33](https://github.com/Chhatarapati-Chandril/collab-docs/issues/33)
-is not claimed fixed by direct sweeper cleanup tests.
+runtime files restored. Scheduler registration defect [#33](https://github.com/Chhatarapati-Chandril/collab-docs/issues/33)
+now has a real Nest scheduler callback regression: exactly one normal 03:00
+(process timezone) job, no job/provider during a fence boot. It deletes expired
+sessions and read notifications older than seven days except unresolved
+access requests, preserving valid sessions, unread, recent and pending records.
+
+The actual PostgreSQL transport observer failed on the exact prior backend: the first legacy health GET opened one database TCP connection and sent 89 bytes (from zero). The fixed normal and fenced boots send zero new bytes/connections for repeated GET/HEAD liveness; explicit readiness produces real traffic and returns DB down 503 after only the loopback proxy is stopped. This protects Neon against legacy recurring probes, not against real document traffic or deliberate readiness checks.
 
 ## Reproduce locally
 

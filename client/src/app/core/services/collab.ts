@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { io, Socket } from 'socket.io-client';
+import { Socket } from 'socket.io-client';
+import { SOCKET_FACTORY } from './socket-factory';
 import * as Y from 'yjs';
 import { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } from 'y-protocols/awareness';
 import { Auth } from './auth';
@@ -20,6 +21,7 @@ export class Collab {
     private authService = inject(Auth);
     private maintenance = inject(Maintenance);
     private pausedForMaintenance = false;
+    private createSocket = inject(SOCKET_FACTORY);
 
     private socket: Socket | null = null;
     private ydoc: Y.Doc | null = null;
@@ -40,6 +42,13 @@ export class Collab {
 
     readonly status = this.statusSig.asReadonly();
     readonly isConnected = computed(() => this.statusSig() === 'connected');
+    readonly ready = computed(
+        () =>
+            this.isConnected() &&
+            !this.maintenance.active() &&
+            !this.accessRevokedSig() &&
+            !this.documentDeletedSig(),
+    );
     readonly accessRevoked = this.accessRevokedSig.asReadonly();
     readonly documentDeleted = this.documentDeletedSig.asReadonly();
     readonly errorMessage = this.errorMessageSig.asReadonly();
@@ -99,7 +108,7 @@ export class Collab {
         this.anonymousIdentityIndex = Math.floor(Math.random() * ANONYMOUS_IDENTITIES.length);
 
         let attemptedToken: string | null = null;
-        const socket = io(`${environment.socketUrl}/docs`, {
+        const socket = this.createSocket(`${environment.socketUrl}/docs`, {
             autoConnect: false,
             auth: (callback) => {
                 if (this.maintenance.active()) return;

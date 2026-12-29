@@ -9,6 +9,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Docs } from '../../core/services/docs';
 import { Document } from '../../core/models/doc.model';
 import { DocCard } from '../../shared/doc-card/doc-card';
+import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { appLogger } from '../../core/utils/app-logger.util';
 import { RenameDialog, RenameDialogData } from '../../shared/rename-dialog/rename-dialog';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog/confirm-dialog';
@@ -48,6 +49,7 @@ export class Home implements OnInit {
     readonly CONSTANTS = HOME_CONSTANTS;
 
     isLoading = signal(true);
+    readonly loadError = signal<string | null>(null);
     allDocuments = signal<DocumentWithOwnership[]>([]);
     filterSig = signal<DocFilter>('all');
     viewModeSig = signal<'grid' | 'list'>('grid');
@@ -92,16 +94,17 @@ export class Home implements OnInit {
         this.loadDocuments();
     }
 
-    private async loadDocuments(): Promise<void> {
+    async loadDocuments(): Promise<void> {
         this.isLoading.set(true);
+        this.loadError.set(null);
         try {
             const res = await this.docsService.getDocuments();
             const owned = res.myDocuments.documents.map((d) => ({ ...d, isOwner: true }));
             const shared = res.sharedWithMe.documents.map((d) => ({ ...d, isOwner: false }));
             this.allDocuments.set([...owned, ...shared]);
-        } catch {
+        } catch (err) {
+            this.loadError.set(extractErrorMessage(err, HOME_CONSTANTS.errorFetching));
             appLogger.error('Failed to load documents');
-            // TODO: surface a snackbar/toast to the user
         } finally {
             this.isLoading.set(false);
         }

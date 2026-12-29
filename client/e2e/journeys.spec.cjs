@@ -261,3 +261,55 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
         await owner.close();
     }
 });
+
+test('workspace AI append converges once with zero and two open editor tabs and persists', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const workspace = await dashboard(owner);
+        const { editor, id } = await createBlank(workspace, 'Workspace append fixture');
+        await editor.pressSequentially('Original text');
+        await expect.poll(() => persistedText(id), { timeout: 20000 }).toContain('Original text');
+        await workspace.goto(FRONT + '/editor/' + id + '/ai');
+        await expect(workspace.locator('.status-connected')).toContainText('Live');
+        const append = async (prompt, marker) => {
+            await workspace.locator('.prompt-textarea').fill(prompt);
+            await workspace.getByRole('button', { name: 'Send message' }).click();
+            const reply = workspace.locator('article.model').filter({ hasText: marker });
+            await expect(reply).toContainText(marker);
+            const button = reply.getByRole('button', { name: 'Append to Document' });
+            await expect(button).toBeEnabled();
+            await button.click();
+            await expect(button).toBeDisabled();
+            await expect(reply.getByRole('status')).toContainText('Saving is not confirmed');
+        };
+        // First, no editor open. Prove the workspace itself applies and persists.
+        await append('workspace fixture first', 'Workspace first draft');
+        await expect
+            .poll(async () => (await persistedText(id)).replace(/\n$/, ''), { timeout: 20000 })
+            .toBe('Original text\nWorkspace first draft');
+        const first = await owner.newPage();
+        const second = await owner.newPage();
+        await first.goto(FRONT + '/editor/' + id);
+        const a = await editorReady(first);
+        await second.goto(FRONT + '/editor/' + id);
+        const b = await editorReady(second);
+        await expect(a).toContainText('Workspace first draft');
+        await expect(b).toContainText('Workspace first draft');
+        // One workspace response, two actual editors. No duplicated insert.
+        await append('workspace fixture second', 'Workspace second draft');
+        for (const replica of [a, b]) {
+            await expect(replica).toContainText('Workspace second draft');
+            expect((await replica.innerText()).match(/Workspace second draft/g)).toHaveLength(1);
+            expect((await replica.innerText()).match(/Workspace first draft/g)).toHaveLength(1);
+        }
+        await expect
+            .poll(async () => (await persistedText(id)).replace(/\n$/, ''), { timeout: 20000 })
+            .toBe('Original text\nWorkspace first draft\nWorkspace second draft');
+    } finally {
+        await owner.close();
+    }
+});

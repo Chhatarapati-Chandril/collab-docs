@@ -8,8 +8,10 @@ export function extractErrorMessage(
 ): string {
     if (err instanceof HttpErrorResponse) {
         const message = err.error?.error?.message;
-        if (Array.isArray(message)) return message[0];
-        if (typeof message === 'string') return message;
+        const candidate: unknown = Array.isArray(message)
+            ? message.find((value: unknown) => typeof value === 'string' && value.trim())
+            : message;
+        if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
     }
     return fallback;
 }

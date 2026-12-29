@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "workspace AI append converges once with zero and two open editor tabs and persists",
     "unauthenticated browser is redirected from protected editor",
     "owner creates, edits, checkpoints and reopens a document",
     "two authenticated browser contexts share, sync and downgrade live editor",

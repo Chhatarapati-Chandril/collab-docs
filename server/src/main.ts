@@ -1,12 +1,14 @@
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
 import { applicationConfiguration } from './common/application-configuration';
-import { installMigrationFence } from './migration-fence/migration-fence.http';
+import { installMigrationFence, isHealthNamespace } from './migration-fence/migration-fence.http';
 import { MIGRATION_FENCE_ENV, parseMigrationFence } from './migration-fence/migration-fence.config';
 import { MyLoggerService } from './my-logger/my-logger.service';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ValidationPipe } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
+import type { Request } from 'express';
+import type { CorsOptionsCallback } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { SWAGGER_PATH } from './common/constants/app.constants';
 
@@ -33,12 +35,16 @@ async function bootstrap() {
 
     app.enableShutdownHooks();
 
-    app.enableCors({
-        origin: process.env.CLIENT_URL || 'http://localhost:4200',
-        credentials: true,
-        methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-        preflightContinue: migrationFence,
-        exposedHeaders: ['X-CollabDocs-Migration-Fence', 'X-CollabDocs-Boot-ID', 'Retry-After'],
+    app.enableCors((req: Request, callback: CorsOptionsCallback) => {
+        callback(null, {
+            origin: process.env.CLIENT_URL || 'http://localhost:4200',
+            credentials: true,
+            methods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+            // Health paths permit GET/HEAD only, and a fence rejects every
+            // other preflight. Keep ordinary application CORS behavior.
+            preflightContinue: migrationFence || isHealthNamespace(req.path),
+            exposedHeaders: ['X-CollabDocs-Migration-Fence', 'X-CollabDocs-Boot-ID', 'Retry-After'],
+        });
     });
 
     installMigrationFence(app, migrationFence, bootId);

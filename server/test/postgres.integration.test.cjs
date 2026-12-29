@@ -191,7 +191,7 @@ after(async () => {
 });
 
 test('database health, Google identity verification and guarded routes', async () => {
-    const health = await request(server).get('/api/v1/health').expect(200);
+    const health = await request(server).get('/api/v1/health/ready').expect(200);
     assert.equal(health.body.checks.database.status, 'ok');
     await request(server).post('/api/v1/auth/google').send({ idToken: 'invalid' }).expect(401);
     await request(server).get('/api/v1/docs').expect(401);
@@ -940,6 +940,94 @@ test('nightly cleanup removes expired sessions and old resolved notifications bu
     assert.ok(await prisma.notification.findUnique({ where: { id: recent.id } }));
     assert.equal(await prisma.refreshToken.findUnique({ where: { id: expired.id } }), null);
     assert.ok(await prisma.refreshToken.findUnique({ where: { id: valid.id } }));
+});
+
+test('normal Nest scheduler registers exactly one nightly cleanup job and fenced startup registers none', async () => {
+    const { SchedulerRegistry } = require('@nestjs/schedule');
+    const { DatabaseSweeperService } = require('../dist/common/services/database-sweeper.service');
+    const { MigrationFenceModule } = require('../dist/migration-fence/migration-fence.module');
+
+    const registry = app.get(SchedulerRegistry);
+    const jobs = [...registry.getCronJobs().values()];
+    assert.equal(jobs.length, 1, 'exactly one registered nightly cron');
+    assert.ok(app.get(DatabaseSweeperService) instanceof DatabaseSweeperService);
+    const [job] = jobs;
+    assert.equal(job.cronTime.source, '0 3 * * *');
+    assert.equal(job.isActive, true, 'Nest starts the scheduled callback');
+
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Scheduled cleanup fixture');
+    const oldDate = new Date(Date.now() - 10 * 86400000);
+    const notification = (data) =>
+        prisma.notification.create({
+            data: {
+                docId,
+                toUserId: owner.id,
+                fromUserId: editor.id,
+                isRead: true,
+                createdAt: oldDate,
+                type: 'ACCESS_REQUEST',
+                ...data,
+            },
+        });
+    const [pending, resolved, unread, recent] = await Promise.all([
+        notification({ meta: { requestedPermission: 'VIEWER' } }),
+        notification({ meta: { resolvedAction: 'DENY' } }),
+        notification({ isRead: false, meta: { resolvedAction: 'DENY' } }),
+        notification({ createdAt: new Date(), meta: { resolvedAction: 'APPROVE' } }),
+    ]);
+    const [expired, valid] = await Promise.all([
+        prisma.refreshToken.create({
+            data: { token: 'fixture-cron-expired', userId: owner.id, expiresAt: oldDate },
+        }),
+        prisma.refreshToken.create({
+            data: {
+                token: 'fixture-cron-valid',
+                userId: owner.id,
+                expiresAt: new Date(Date.now() + 86400000),
+            },
+        }),
+    ]);
+
+    // Invoke the actual registered cron callback, not the service directly,
+    // enabling completion waiting on this test instance instead of sleeping until 03:00.
+    const previousWait = job.waitForCompletion;
+    job.waitForCompletion = true;
+    try {
+        await job.fireOnTick();
+    } finally {
+        job.waitForCompletion = previousWait;
+    }
+    assert.equal(await prisma.refreshToken.findUnique({ where: { id: expired.id } }), null);
+    assert.deepEqual(await prisma.refreshToken.findUnique({ where: { id: valid.id } }), valid);
+    assert.equal(await prisma.notification.findUnique({ where: { id: resolved.id } }), null);
+    for (const retained of [pending, unread, recent]) {
+        assert.deepEqual(
+            await prisma.notification.findUnique({ where: { id: retained.id } }),
+            retained,
+        );
+    }
+
+    // The real fence module's dependency graph excludes both the service and
+    // scheduling infrastructure, even though normal startup has them.
+    const previousFence = process.env.COLLABDOCS_MIGRATION_FENCE;
+    process.env.COLLABDOCS_MIGRATION_FENCE = 'true';
+    let fenced;
+    try {
+        fenced = await NestFactory.createApplicationContext(MigrationFenceModule, {
+            logger: false,
+            abortOnError: false,
+        });
+        assert.throws(() => fenced.get(DatabaseSweeperService), /could not find/i);
+        assert.throws(() => fenced.get(SchedulerRegistry), /could not find/i);
+        assert.deepEqual(
+            await prisma.notification.findUnique({ where: { id: pending.id } }),
+            pending,
+        );
+    } finally {
+        await fenced?.close();
+        process.env.COLLABDOCS_MIGRATION_FENCE = previousFence;
+    }
 });
 
 test('document and user socket namespaces reject unauthorized handshakes without disclosing snapshots', async () => {

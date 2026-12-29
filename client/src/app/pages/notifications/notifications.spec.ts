@@ -68,6 +68,44 @@ describe('Rendered notifications and access request decisions', () => {
         http.verify();
         TestBed.resetTestingModule();
     });
+    it('renders failed initial load instead of empty notifications and retries from actual error state', async () => {
+        fixture = TestBed.createComponent(Notifications);
+        host = fixture.nativeElement;
+        fixture.detectChanges();
+        http.expectOne(base).flush(
+            { error: { message: 'Try again later' } },
+            { status: 429, statusText: 'Too Many Requests' },
+        );
+        await render();
+        expect(host.textContent).not.toContain('You have no notifications');
+        expect(host.querySelector('[role="alert"]')?.textContent).toContain('Try again later');
+        host.querySelector<HTMLButtonElement>('.load-error button')!.click();
+        http.expectOne(base).flush({ data: [request] });
+        await render();
+        expect(host.querySelector('.load-error')).toBeNull();
+        expect(host.textContent).toContain('Synthetic Requester');
+    });
+    it('preserves loaded notifications and unread count after refresh failure then shows a successful empty result', async () => {
+        await start();
+        const failed = fixture.componentInstance.loadNotifications();
+        http.expectOne(base).flush(
+            { error: { message: [] } },
+            { status: 503, statusText: 'Unavailable' },
+        );
+        await failed;
+        await render();
+        expect(host.textContent).toContain('Synthetic Requester');
+        expect(service.unreadCount()).toBe(1);
+        expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+            'Failed to load notifications',
+        );
+        host.querySelector<HTMLButtonElement>('.load-error button')!.click();
+        http.expectOne(base).flush({ data: [] });
+        await render();
+        expect(host.querySelector('.load-error')).toBeNull();
+        expect(host.textContent).toContain('You have no notifications');
+        expect(service.unreadCount()).toBe(0);
+    });
     it('renders unread access request, marks read once and updates the service counter only on acknowledgement', async () => {
         await start();
         expect(host.textContent).toContain('Synthetic Requester');

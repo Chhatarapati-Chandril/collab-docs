@@ -33,7 +33,7 @@ const env = {
     JWT_ACCESS_EXPIRES_IN_MINUTES: '15',
     JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS: '7',
     SALT_ROUNDS: '4',
-    GEMINI_API_KEY: '',
+    GEMINI_API_KEY: 'disposable-browser-gemini-fixture',
     CLOUDINARY_CLOUD_NAME: '',
     CLOUDINARY_API_KEY: '',
     CLOUDINARY_API_SECRET: '',
@@ -107,7 +107,7 @@ async function startBackend(fenced) {
                 if (
                     fenced ||
                     (
-                        await fetch('http://127.0.0.1:3000/api/v1/health', {
+                        await fetch('http://127.0.0.1:3000/api/v1/health/ready', {
                             signal: AbortSignal.timeout(500),
                         })
                     ).ok

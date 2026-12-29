@@ -25,6 +25,12 @@
       "src/common/filters/exception-response.spec.ts :: HTTP exception response redacts unexpected internal errors in production",
       "src/common/hash/hash.service.spec.ts :: HashService hashes and verifies passwords without storing plaintext",
       "src/common/hash/hash.service.spec.ts :: HashService hashes full high-entropy refresh tokens deterministically",
+      "src/common/services/database-sweeper.service.spec.ts :: DatabaseSweeperService rejects token deletion failure before starting notification cleanup",
+      "src/common/services/database-sweeper.service.spec.ts :: DatabaseSweeperService uses exclusive expiry and seven-day read-retention cutoffs while excluding pending requests",
+      "src/health/health.spec.ts :: Health controller and database probe contract checks the database only for readiness using a fixed SELECT and returns the ready shape",
+      "src/health/health.spec.ts :: Health controller and database probe contract returns process status without a database probe or database attestation",
+      "src/health/health.spec.ts :: Health controller and database probe contract returns sanitized structured down checks with 503 without changing liveness (Error object)",
+      "src/health/health.spec.ts :: Health controller and database probe contract returns sanitized structured down checks with 503 without changing liveness (non-Error rejection)",
       "src/migration-fence/migration-fence.config.spec.ts :: migration fence configuration requires an explicit true or false, defaulting only an absent flag to false"
     ],
     "coverage": {
@@ -110,20 +116,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 163,
-          "total": 1662
+          "covered": 229,
+          "total": 1670
         },
         "branches": {
-          "covered": 93,
-          "total": 1116
+          "covered": 114,
+          "total": 1123
         },
         "functions": {
-          "covered": 22,
-          "total": 213
+          "covered": 30,
+          "total": 215
         },
         "lines": {
-          "covered": 155,
-          "total": 1540
+          "covered": 212,
+          "total": 1547
         }
       }
     }
@@ -173,9 +179,11 @@
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect never sends local Yjs updates from a viewer and stops reconnect after document deletion",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect pauses transport during confirmed maintenance and replays local edits without destroying the Y.Doc",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect reconnects both namespaces with one refreshed token and no duplicate notification socket",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect requires both synchronized state and authorized session on every connection",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains pending local revisions when an acknowledgement is lost and replays idempotently",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries an explicit auth rejection once, not a revoked document",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction extracts structured validation and authorization errors",
+      "src/app/core/utils/http-error.util.spec.ts :: API error extraction returns usable text for empty or malformed validation message arrays",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction uses caller fallback for non-JSON, missing and non-string errors",
       "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary converts structured provider failure into readable error without raw JSON or provider quota detail",
       "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary renders Markdown headings, emphasis and lists as semantic elements",
@@ -183,16 +191,26 @@
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery keeps request retryable and does not claim success after server rejection",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery offers access request instead of editor content for a 403; sends selected role and disables a completed request",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery renders not-found error, not an access request form, for missing documents",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs appends formatted content once per response, with no destructive replacement",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies once with no editor tab and never claims persistence",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies one insertion when two independent editor tabs receive converging updates",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs does not append before sync, offline or after viewer downgrade",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs marks an uncertain transaction without offering a duplicate retry",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs requires the actual editor selection for local replacement and never falls back to inserting",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard navigates only after successful blank creation and surfaces creation failure",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard never deletes on cancel, and removes the confirmed document only after server success",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard optimistic rename rolls back on server rejection",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders failed initial load instead of empty documents and retries into real results",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders loading, sorted documents and owned/shared filters; opens a selected document",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions prepends new realtime notification and drops component subscription on destroy",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions preserves loaded notifications and unread count after refresh failure then shows a successful empty result",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders failed initial load instead of empty notifications and retries from actual error state",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders previously resolved requests without new mutation controls",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders unread access request, marks read once and updates the service counter only on acknowledgement",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing keeps input actionable and old global identity when update fails",
@@ -227,7 +245,6 @@
         "src/app/core/models/notification.model.ts",
         "src/app/core/models/permission.model.ts",
         "src/app/core/models/user.model.ts",
-        "src/app/core/services/ai-doc-sync.ts",
         "src/app/core/services/ai.ts",
         "src/app/core/services/app-bootstrap.ts",
         "src/app/core/services/auth.ts",
@@ -237,6 +254,7 @@
         "src/app/core/services/maintenance.ts",
         "src/app/core/services/notifications.ts",
         "src/app/core/services/share.ts",
+        "src/app/core/services/socket-factory.ts",
         "src/app/core/services/theme.ts",
         "src/app/core/services/users.ts",
         "src/app/core/utils/app-logger.util.ts",
@@ -280,20 +298,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1384,
-          "total": 2376
+          "covered": 1515,
+          "total": 2381
         },
         "branches": {
-          "covered": 721,
-          "total": 1282
+          "covered": 778,
+          "total": 1302
         },
         "functions": {
-          "covered": 243,
-          "total": 486
+          "covered": 268,
+          "total": 491
         },
         "lines": {
-          "covered": 1218,
-          "total": 2087
+          "covered": 1342,
+          "total": 2092
         }
       }
     },
@@ -304,6 +322,7 @@
       "tests": [
         "test/migration-fence.integration.test.cjs :: actual normal process drains and exits before a fenced startup; no HTTP/socket mutation survives",
         "test/migration-fence.integration.test.cjs :: fenced liveness is independent of unavailable PostgreSQL, and malformed flag refuses boot",
+        "test/migration-fence.integration.test.cjs :: legacy and explicit liveness never contact PostgreSQL; explicit readiness does in both boot modes",
         "test/postgres.integration.test.cjs :: AI API validates and authorizes before contacting the provider; handles missing provider and model fallback",
         "test/postgres.integration.test.cjs :: AI SSE streams ordered provider chunks and marks partial failures without replay or false completion",
         "test/postgres.integration.test.cjs :: AI nonstream chat uses structured history and streaming action retries before output only",
@@ -319,6 +338,7 @@
         "test/postgres.integration.test.cjs :: document deletion disconnects active peers and cascades permissions and notifications",
         "test/postgres.integration.test.cjs :: malformed socket updates fail safely without changing persisted state; a later valid edit still succeeds",
         "test/postgres.integration.test.cjs :: nightly cleanup removes expired sessions and old resolved notifications but retains unread and recent records",
+        "test/postgres.integration.test.cjs :: normal Nest scheduler registers exactly one nightly cleanup job and fenced startup registers none",
         "test/postgres.integration.test.cjs :: pending requests survive read retention, duplicate creation is serialized, and failed approval rolls back",
         "test/postgres.integration.test.cjs :: public link roles match REST and live sessions, including restriction and explicit precedence",
         "test/postgres.integration.test.cjs :: real WebSocket room relays Yjs updates, rejects viewer writes, revokes live access and persists binary snapshots",
@@ -419,17 +439,17 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4604,
-            "total": 5259
+            "covered": 4631,
+            "total": 5276
           },
           "functions": {
-            "covered": 372,
-            "total": 420
+            "covered": 377,
+            "total": 424
           },
           "branches": {
-            "covered": 687,
-            "total": 1071,
-            "min_covered": 687
+            "covered": 701,
+            "total": 1084,
+            "min_covered": 701
           }
         }
       }
@@ -533,16 +553,16 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 3088,
-            "total": 5259
+            "covered": 3164,
+            "total": 5276
           },
           "functions": {
-            "covered": 228,
-            "total": 378
+            "covered": 237,
+            "total": 389
           },
           "branches": {
-            "covered": 364,
-            "total": 683
+            "covered": 386,
+            "total": 709
           }
         }
       }
@@ -577,5 +597,21 @@
     ],
     "observation": "On the exact same docs-only commit the first and once-rerun reports differed by one denominator counter; only my-logger.service.js branch percentage changed, with identical covered integration counter count, all tests passing and unchanged line and function coverage. No loss of hits accepted.",
     "policy": "Require both at least 687 hit counters and the lowest actually observed ratio 687/1071 (64.15%), above the original 576/933 floor. No change to any other metric, source inventory or required test identity."
+  },
+  "postMigrationFollowupsMeasurement": {
+    "base": "680de9c8a92a6811659c928bb1a17bc747de065b",
+    "uniqueCommits": [
+      "f3d2b2bbe834475e54c662a87b5f514ad2d87739",
+      "7a141abe583a63f47ecc576f743e609319d5f3a8",
+      "2d64259b9ec9f80fca52a0394e6089c7fe00c38f"
+    ],
+    "measurement": "Two independent local executions on Node 24.24.0 / disposable PostgreSQL 17.12 reported identical frontend, backend-unit, integration and durability counters. All 140 prior product identities retained, 15 new unit/component/integration identities plus one browser journey. Native integration branch floor remains measured 687/1071 and min_covered 687; both new observations 687/1070. No ratio floor lowered.",
+    "removedCoverageSource": "src/app/core/services/ai-doc-sync.ts was the obsolete BroadcastChannel edit-command fanout; replaced by a single authoritative Yjs transaction in the workspace and normal ACK/replay transport, not omitted from instrumentation. All other source identities retained; socket-factory.ts newly instrumented."
+  },
+  "processHealthAliasMeasurement": {
+    "base": "d7792d044d88ccda6fb0f99dcc47e0dee00b2864",
+    "issue": 46,
+    "observation": "Two independent final real PostgreSQL 17.12 and backend Jest executions on Node 24.24.0 matched exact counters. All prior test and source identities preserved. Four health unit cases and one real PostgreSQL transport-observer integration case added. Prior 156 product tests retained (new 161); no lower coverage ratio accepted. Native integration branch ratio now 701/1084 with minimum covered count 701. Historical 687/1071 ratio and 687 hit-count floor both exceeded.",
+    "negativeControl": "Exact #45 legacy GET /api/v1/health produced one new PostgreSQL TCP connection and 89 bytes versus 0/0 before. Fixed subprocesses in both boot modes send zero new DB bytes/connections on repeated liveness GET/HEAD, explicit readiness sends real traffic and returns sanitized 503 if proxy is stopped."
   }
 }

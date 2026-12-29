@@ -144,21 +144,26 @@
                                                 mat-flat-button
                                                 color="primary"
                                                 class="doc-action-btn"
-                                                (click)="insertIntoDocument(msg.content)"
-                                                title="Insert into document"
+                                                (click)="insertIntoDocument(msg.content, msg.id)"
+                                                [disabled]="
+                                                    !canAppend() ||
+                                                    appendedResponses().has(msg.id) ||
+                                                    uncertainResponses().has(msg.id)
+                                                "
+                                                title="Append formatted response at the end of this document"
                                             >
                                                 <mat-icon>input</mat-icon>
-                                                Insert into Document
+                                                Append to Document
                                             </button>
 
                                             <button
                                                 mat-stroked-button
                                                 class="doc-action-btn"
-                                                (click)="replaceDocumentContent(msg.content)"
-                                                title="Replace document with this response"
+                                                (click)="copyToClipboard(msg.id, msg.content)"
+                                                title="Copy the response, then open the editor and select text explicitly"
                                             >
-                                                <mat-icon>find_replace</mat-icon>
-                                                Replace Document
+                                                <mat-icon>content_copy</mat-icon>
+                                                Copy for Manual Replace
                                             </button>
                                         }
 
@@ -186,6 +191,17 @@
                                             <mat-icon>refresh</mat-icon>
                                         </button>
                                     </div>
+                                    @if (appendedResponses().has(msg.id)) {
+                                        <p role="status">
+                                            Appended in this workspace. Saving is not confirmed.
+                                            Check the editor before repeating.
+                                        </p>
+                                    } @else if (uncertainResponses().has(msg.id)) {
+                                        <p role="status">
+                                            Application could not be confirmed. Check the editor
+                                            before manually retrying.
+                                        </p>
+                                    }
                                 }
                             </div>
                         </article>

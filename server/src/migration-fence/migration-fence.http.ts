@@ -3,7 +3,15 @@ import type { Request, Response, NextFunction } from 'express';
 import type { Server } from 'node:http';
 import { MIGRATION_MESSAGE, MIGRATION_RETRY_AFTER_SECONDS } from './migration-fence.config';
 
-const healthPaths = new Set(['/api/v1/health', '/api/v1/health/live']);
+const healthPaths = new Set(['/api/v1/health', '/api/v1/health/live', '/api/v1/health/ready']);
+
+export function isHealthNamespace(path: string): boolean {
+    return /^\/api\/v1\/health(?:\/|$)/i.test(path);
+}
+
+// Preserve ordinary Express case/trailing-slash liveness aliases in normal
+// mode only. Readiness and every fenced route require an exact path.
+const normalLivenessAlias = /^\/api\/v1\/health(?:\/live)?\/?$/i;
 
 export function installMigrationFence(
     app: INestApplication,
@@ -15,14 +23,20 @@ export function installMigrationFence(
     // Install before body parsing, routing or guards. CORS must already be
     // configured with preflightContinue=true in fenced mode.
     app.use((req: Request, res: Response, next: NextFunction) => {
-        const health = (req.method === 'GET' || req.method === 'HEAD') && healthPaths.has(req.path);
+        const health =
+            (req.method === 'GET' || req.method === 'HEAD') &&
+            (healthPaths.has(req.path) || (!fenced && normalLivenessAlias.test(req.path)));
         if (fenced || health) {
             res.setHeader('X-CollabDocs-Migration-Fence', String(fenced));
             res.setHeader('X-CollabDocs-Boot-ID', bootId);
             res.setHeader('Cache-Control', 'no-store');
         }
-        if (!fenced || health) {
+        if (health || (!fenced && !isHealthNamespace(req.path))) {
             next();
+            return;
+        }
+        if (!fenced) {
+            res.status(404).json({ statusCode: 404, message: 'Not Found' });
             return;
         }
         res.setHeader('Retry-After', MIGRATION_RETRY_AFTER_SECONDS);

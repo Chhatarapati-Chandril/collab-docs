@@ -2,10 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { NEVER } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Editor } from './editor';
-import { AiDocSync } from '../../core/services/ai-doc-sync';
 import { Notifier } from '../../shared/services/notifier';
 import { environment } from '../../../environments/environment';
 import { EDITOR_CONSTANTS } from './editor.constants';
@@ -38,7 +36,6 @@ describe('Rendered editor access denial and recovery', () => {
                     provide: ActivatedRoute,
                     useValue: { snapshot: { paramMap: convertToParamMap({ id: 'restricted' }) } },
                 },
-                { provide: AiDocSync, useValue: { events$: NEVER } },
                 { provide: Notifier, useValue: notifier },
             ],
         });

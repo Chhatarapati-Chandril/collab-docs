@@ -20,13 +20,16 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { HttpErrorResponse } from '@angular/common/http';
 import * as Y from 'yjs';
+import Quill from 'quill';
 import { Docs } from '../../core/services/docs';
 import { Collab } from '../../core/services/collab';
 import { Ai } from '../../core/services/ai';
-import { AiDocSync } from '../../core/services/ai-doc-sync';
 import { Notifier } from '../../shared/services/notifier';
 import { Document } from '../../core/models/doc.model';
-import { formatMarkdownForDisplay } from '../../core/utils/markdown-to-html.util';
+import {
+    formatMarkdownForDisplay,
+    parseMarkdownToSanitizedHtml,
+} from '../../core/utils/markdown-to-html.util';
 import {
     AiActionPayload,
     AiActionType,
@@ -59,7 +62,6 @@ export class GeminiWorkspace implements OnInit {
     private docsService = inject(Docs);
     private collabService = inject(Collab);
     private aiService = inject(Ai);
-    private aiDocSync = inject(AiDocSync);
     private notifier = inject(Notifier);
     private destroyRef = inject(DestroyRef);
 
@@ -80,6 +82,7 @@ export class GeminiWorkspace implements OnInit {
     fatalError = signal<string | null>(null);
 
     private ydoc: Y.Doc | null = null;
+    private clipboardConverter: Quill | null = null;
     private abortController: AbortController | null = null;
     private lastOperation: (() => void) | null = null;
 
@@ -87,6 +90,9 @@ export class GeminiWorkspace implements OnInit {
     connectionStatus = this.collabService.status;
     role = this.collabService.role;
     canEdit = computed(() => this.collabService.canEdit());
+    canAppend = computed(() => !this.isLoading() && this.collabService.ready() && this.canEdit());
+    appendedResponses = signal<ReadonlySet<string>>(new Set());
+    uncertainResponses = signal<ReadonlySet<string>>(new Set());
 
     wordCount = computed(() => {
         const text = this.documentText().trim();
@@ -112,6 +118,7 @@ export class GeminiWorkspace implements OnInit {
     constructor() {
         this.destroyRef.onDestroy(() => {
             this.abortCurrentStream();
+            this.clipboardConverter = null;
             this.collabService.disconnect();
         });
     }
@@ -346,39 +353,68 @@ export class GeminiWorkspace implements OnInit {
     }
 
     // =========================================================
-    // DOCUMENT INTEGRATION & CROSS-TAB SYNC
+    // DOCUMENT INTEGRATION
     // =========================================================
 
-    insertIntoDocument(text: string): void {
-        if (!text) return;
+    insertIntoDocument(text: string, messageId: string): void {
+        if (
+            !text.trim() ||
+            this.appendedResponses().has(messageId) ||
+            this.uncertainResponses().has(messageId)
+        )
+            return;
         if (!this.canEdit()) {
-            this.notifier.showError('You have Viewer permission. Editing is disabled.');
+            this.notifier.showError('Editing is not permitted for this document.');
             return;
         }
-
-        this.aiDocSync.broadcast({
-            type: 'INSERT',
-            docId: this.docId(),
-            text,
-        });
-
-        this.notifier.showSuccess('Content inserted into document');
-    }
-
-    replaceDocumentContent(text: string): void {
-        if (!text) return;
-        if (!this.canEdit()) {
-            this.notifier.showError('You have Viewer permission. Editing is disabled.');
+        if (!this.canAppend() || !this.ydoc) {
+            this.notifier.showError(
+                'Wait for the document to reconnect and sync before appending.',
+            );
             return;
         }
+        try {
+            // Convert with the same sanitized Markdown/Quill clipboard path
+            // as the editor, but apply exactly one Yjs transaction in THIS tab.
+            // Editor tabs receive the resulting CRDT update, not an edit command.
+            this.clipboardConverter ??= new Quill(document.createElement('div'), {
+                modules: { toolbar: false },
+            });
+            const content = this.clipboardConverter.clipboard.convert({
+                html: parseMarkdownToSanitizedHtml(text),
+            });
+            if (!content.ops.length || !content.ops.some((op) => op.insert !== undefined)) {
+                this.notifier.showError('No content to append.');
+                return;
+            }
 
-        this.aiDocSync.broadcast({
-            type: 'REPLACE',
-            docId: this.docId(),
-            text,
-        });
-
-        this.notifier.showSuccess('Document content replaced');
+            const ytext = this.ydoc.getText('content');
+            const end = ytext.length;
+            const separator = end > 0 && !ytext.toString().endsWith('\n') ? '\n' : '';
+            // If an exception occurs after mutation begins, Yjs does not
+            // roll back the transaction; do not allow an uncertain retry.
+            this.uncertainResponses.update((previous) => new Set([...previous, messageId]));
+            this.ydoc.transact(() => {
+                // Quill's editor represents its terminal newline implicitly.
+                // Append at the end of the synchronized Y.Text, never to a
+                // cursor/selection belonging to a different browser tab.
+                ytext.applyDelta([
+                    ...(end ? [{ retain: end }] : []),
+                    ...(separator ? [{ insert: separator }] : []),
+                    ...content.ops,
+                ]);
+            }, 'gemini-workspace-append');
+            this.appendedResponses.update((previous) => new Set([...previous, messageId]));
+            this.uncertainResponses.update((previous) => {
+                const remaining = new Set(previous);
+                remaining.delete(messageId);
+                return remaining;
+            });
+        } catch {
+            this.notifier.showError(
+                'Unable to append the response. Check the document before retrying.',
+            );
+        }
     }
 
     async copyToClipboard(id: string, text: string): Promise<void> {
