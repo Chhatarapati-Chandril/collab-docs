@@ -16,6 +16,8 @@ Required workflow manifest:
 
 - A touch-emulated mobile browser verifies 44px primary controls, actual font/bold editing with compact/expanded toolbar, real touch scrolling and persisted text; a desktop browser scrolls using its wheel without scrolling the outer page. Short landscape/desktop/mobile assistant controls remain reachable.
 
+- Wide desktop Chrome uses one document-action/view row at 1280/1440 CSS pixels with five actual collaborator avatars and a long title, while light/dark 1152/1024 retain the stacked fallback. Verify keyboard focus order, actual edit/checkpoint, title control and assistant behavior.
+
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 
 For local reproduction, install the locked dependencies, build the backend, apply migrations to a **fresh loopback** database named `collabdocs_test` with `TEST_DATABASE_URL` and `DIRECT_URL` set to that URL. Then run in `client`:

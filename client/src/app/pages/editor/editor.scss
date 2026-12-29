@@ -1,3 +1,5 @@
+@use './editor-desktop-density' as desktopDensity;
+
 :host {
     display: block;
     width: 100%;
@@ -856,3 +858,5 @@
         }
     }
 }
+
+@include desktopDensity.compact;

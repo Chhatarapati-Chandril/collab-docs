@@ -26,15 +26,20 @@
                         <button
                             type="button"
                             class="doc-title editable"
-                            title="Rename document"
+                            [attr.title]="
+                                'Rename document: ' +
+                                (document()!.title || EDITOR_CONSTANTS.defaultTitle)
+                            "
                             (click)="startTitleEdit()"
                         >
                             {{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}
                         </button>
                     } @else {
-                        <span class="doc-title">{{
-                            document()!.title || EDITOR_CONSTANTS.defaultTitle
-                        }}</span>
+                        <span
+                            class="doc-title"
+                            [attr.title]="document()!.title || EDITOR_CONSTANTS.defaultTitle"
+                            >{{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}</span
+                        >
                     }
                 }
                 <span class="document-context">Document workspace</span>
@@ -240,7 +245,6 @@
                 >
                     <mat-icon>redo</mat-icon>
                 </button>
-                <span class="editor-keyboard-hint">Esc to toolbar</span>
             </div>
         </div>
 
@@ -308,6 +312,7 @@
             @if (pendingChanges()) {
                 <span class="pending-notice">Edits waiting for the live session</span>
             }
+            <span class="editor-keyboard-hint">Esc to toolbar</span>
             <span class="footer-note">Continuous canvas • no fixed page breaks</span>
         </footer>
 

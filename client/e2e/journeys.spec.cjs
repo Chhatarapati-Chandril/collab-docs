@@ -673,3 +673,120 @@ test('touch formatting and scroll work in compact view and assistant stays reach
         await Promise.all([mobile.close(), desktop.close()]);
     }
 });
+
+test('desktop compact chrome preserves long titles, action order, editing and responsive fallback', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const page = await dashboard(owner);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const title =
+            'A deliberately long collaborative document title about release planning, engineering verification, and the shared writing workspace';
+        const { editor, id } = await createBlank(page, title);
+        const root = page.locator('.editor-page');
+        const titleButton = page.locator('.doc-title');
+        await expect(titleButton).toHaveAttribute('title', 'Rename document: ' + title);
+        await expect(titleButton).toHaveText(title);
+        await editor.click();
+        await page.keyboard.insertText('Desktop density document');
+        await page.getByRole('button', { name: 'Heading style', exact: true }).click();
+        await page.locator('.ql-header .ql-picker-item[data-value="1"]').click();
+        await expect(editor.locator('h1')).toHaveText('Desktop density document');
+        await editor.press('End');
+        await editor.press('Enter');
+        await page.keyboard.insertText('Actual edit remains shared under compact chrome.');
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Actual edit remains shared');
+        // Maximize visible awareness avatars using separate actual tabs, not
+        // injected DOM. This stresses the long-title/action-width budget.
+        for (let i = 0; i < 4; i++) {
+            const peer = await owner.newPage();
+            await peer.goto(FRONT + '/editor/' + id);
+            await editorReady(peer);
+        }
+        await expect(page.locator('app-presence-bar .avatar')).toHaveCount(5);
+        await page.bringToFront();
+        const outline = page.getByRole('button', { name: 'Document outline', exact: true });
+        const share = page.getByRole('button', { name: 'Share', exact: true });
+        let lightBackground;
+        for (const scheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: scheme });
+            if (scheme === 'light')
+                lightBackground = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+            else
+                await expect
+                    .poll(() => root.evaluate((el) => getComputedStyle(el).backgroundColor))
+                    .not.toBe(lightBackground);
+            for (const width of [1440, 1280, 1152, 1024]) {
+                await page.setViewportSize({ width, height: 900 });
+                const compact = width >= 1280;
+                await expect(root).toHaveCSS('display', compact ? 'grid' : 'flex');
+                for (const open of [false, true]) {
+                    if ((await outline.getAttribute('aria-expanded')) !== String(open))
+                        await outline.click();
+                    await expect(outline).toHaveAttribute('aria-expanded', String(open));
+                    expect(
+                        await page.locator('.editor-page').evaluate((el) => el.scrollWidth),
+                    ).toBe(width);
+                    const clipped = await page
+                        .locator(
+                            '.editor-toolbar-row button, .editor-controls button, .ql-toolbar button, .ql-toolbar .ql-picker-label',
+                        )
+                        .evaluateAll(
+                            (items) =>
+                                items.filter((item) => {
+                                    const r = item.getBoundingClientRect();
+                                    return r.width && (r.left < -1 || r.right > innerWidth + 1);
+                                }).length,
+                        );
+                    expect(clipped).toBe(0);
+                    const a = await share.boundingBox(),
+                        b = await outline.boundingBox(),
+                        t = await titleButton.boundingBox();
+                    expect(t.width).toBeGreaterThan(70);
+                    expect(a.x + a.width).toBeLessThanOrEqual(width + 1);
+                    if (compact) {
+                        expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(
+                            12,
+                        );
+                        expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+                        const actionGroup = await page.locator('.editor-actions').boundingBox();
+                        expect(t.x + t.width).toBeLessThanOrEqual(actionGroup.x + 1);
+                    } else {
+                        expect(b.y).toBeGreaterThan(a.y + a.height / 2);
+                    }
+                    await expect(page.locator('.editor-footer')).toContainText('Esc to toolbar');
+                    await expect(
+                        page.getByRole('button', { name: 'Heading style', exact: true }),
+                    ).toBeVisible();
+                    await expect(editor).toContainText('Actual edit remains shared');
+                }
+            }
+        }
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await share.focus();
+        await page.keyboard.press('Tab');
+        await expect(outline).toBeFocused();
+        await editor.click();
+        await editor.press('Escape');
+        await expect(outline).toBeFocused();
+        await titleButton.click();
+        await expect(page.locator('.doc-title-input')).toHaveValue(title);
+        await page.locator('.doc-title-input').press('Escape');
+        await expect(titleButton).toHaveText(title);
+        await page.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
+        await expect(
+            page.getByRole('region', { name: 'Floating Gemini AI Assistant' }),
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Actual edit remains shared');
+    } finally {
+        await owner.close();
+    }
+});

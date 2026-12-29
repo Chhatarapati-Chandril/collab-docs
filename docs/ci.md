@@ -30,7 +30,7 @@ flowchart LR
   and 6 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All nine browser journeys must run and pass;
+  and actual Playwright Chromium. All ten browser journeys must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,8 +53,8 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 168 unit/component/integration tests and nine required real browser
-journeys give 177 product tests. The Python report validators have 19 additional
+The 168 unit/component/integration tests and ten required real browser
+journeys give 178 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -72,7 +72,7 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Angular Vitest TS | 103 | 67.99% | 62.34% | 59.34% | 69.05% |
 | PostgreSQL HTTP/socket/fence compiled JS | 28 | n/a | 64.67%* | 88.92% | 87.77% |
 | PostgreSQL durability compiled JS | 6 | n/a | 54.44% | 60.93% | 59.97% |
-| Playwright real Chromium journeys | 9 | n/a | n/a | n/a | n/a |
+| Playwright real Chromium journeys | 10 | n/a | n/a | n/a | n/a |
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
 coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140
@@ -110,7 +110,7 @@ failing build.
 
 ### Frontend critical-path inventory
 
-The original 100 Angular/Vitest cases preserve all 91 prior tests and add nine editor-workspace cases for actual heading identities, toolbar controls, word counts, Yjs relative selections, stale and collapsed selection guards, and honest pending-edit status. The three new real browser journeys cover local layout and accessibility, peer-safe undo/redo, and concurrent assistant replacement; see [editor research and verification](editor-workspace-ux.md). The touch follow-up adds three rendered assistant drag/viewport tests and one browser journey, retaining all previous identities.
+The original 100 Angular/Vitest cases preserve all 91 prior tests and add nine editor-workspace cases for actual heading identities, toolbar controls, word counts, Yjs relative selections, stale and collapsed selection guards, and honest pending-edit status. The three new real browser journeys cover local layout and accessibility, peer-safe undo/redo, and concurrent assistant replacement; see [editor research and verification](editor-workspace-ux.md). The touch follow-up adds three rendered assistant drag/viewport tests and one browser journey, retaining all previous identities. The desktop density follow-up adds one real Chromium journey without changing frontend source coverage floors.
 TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
 templates, and Yjs documents; only transport/external I/O or dialog boundaries
 are controlled. No real Google verification, Gemini request, or production data

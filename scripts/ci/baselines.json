@@ -633,5 +633,9 @@
   "editorTouchViewportMeasurement": {
     "base": "5e3036f55303988d859ce4323d1ad4dad921297e",
     "observation": "Three rendered assistant viewport/drag tests and one required Chromium mobile touch/desktop wheel/short assistant journey added. All 100 prior frontend identities and eight prior browser journeys retained; old floors raised. Independent observed actual 844x390 candidate assistant y=-76, header unreachable, fixed by short viewport bounds. Two independent final frontend runs reproduced exact 1744/2565 statements, 869/1394 branches, 308/519 functions and 1555/2252 lines."
+  },
+  "editorDesktopDensityMeasurement": {
+    "base": "9d6ebf981b5a05ce39ccd8b394b89956d97c112c",
+    "observation": "Desktop-only stylesheet/template layout; all 103 frontend identities and exact coverage counters unchanged: 1744/2565 statements, 869/1394 branches, 308/519 functions, 1555/2252 lines. One additional required real Chromium workflow verifies long title, five actual awareness clients, dark/light, outline open/closed, compact 1440/1280 and fallback 1152/1024, focus order and persisted edit. No coverage floor or prior identity relaxed."
   }
 }
