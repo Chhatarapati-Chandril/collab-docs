@@ -239,7 +239,8 @@
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps existing permission after failed update and renders new permission only upon successful change",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps link access unchanged on failed mutation and sends null for explicit restriction",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls revokes only after confirmation and server success",
-      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success"
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo converges two independently edited replicas into the same editable notebook and never duplicates on a repeated click"
     ],
     "coverage": {
       "files": [

@@ -39,11 +39,13 @@
         </header>
         <section class="hero" aria-labelledby="hero-title">
             <div class="intro">
-                <span class="eyebrow">Collaborative document editor</span>
-                <h1 id="hero-title">Write as <em>one.</em></h1>
+                <span class="eyebrow"
+                    ><i aria-hidden="true"></i> Collaborative document editor</span
+                >
+                <h1 id="hero-title">Write <br />as <em>one.</em></h1>
                 <p class="dek">
-                    One document for the whole team. Write together, edit in real time, and stay on
-                    the same page.
+                    A shared document for ideas in motion. Write with your team and see every edit
+                    in real time.
                 </p>
                 <div class="actions">
                     <div class="login-card" aria-label="Sign in to your workspace">
@@ -78,7 +80,15 @@
                     ></a>
                 </div>
             </div>
-            <app-fold-plate [title]="demo.documentName()" (rename)="demo.rename($event)" />
+            <app-fold-plate
+                [name]="demo.documentName()"
+                [term]="demo.term()"
+                [expected]="demo.expected()"
+                (amend)="demo.amend($event)"
+                [proof]="demo.proof()"
+                [loading]="demo.proofBusy()"
+                (merge)="demo.mergeScene()"
+            />
         </section>
         <div class="chapter-edge">
             <span>01&nbsp; / &nbsp;03</span>

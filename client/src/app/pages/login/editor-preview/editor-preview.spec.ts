@@ -1,6 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LoginEditorPreview } from './editor-preview';
+import { PROOF } from './merge-copy';
+
+// Vitest transforms the genuine third-party editor modules on first import.
+// Keep that runner setup outside the behavioral clock; the Chromium journey
+// independently verifies browser lazy loading before and on the first edit.
+await Promise.all([import('quill'), import('yjs'), import('y-quill')]);
 
 describe('Ephemeral login editor demo', () => {
     let fixture: ComponentFixture<LoginEditorPreview>;
@@ -62,6 +68,19 @@ describe('Ephemeral login editor demo', () => {
             'Meet at the old bookshop at nine',
         );
         expect(component.teammateEdited()).toBe(true);
+    });
+    it('converges two independently edited replicas into the same editable notebook and never duplicates on a repeated click', async () => {
+        const component = fixture.componentInstance;
+        component.amend('old');
+        await Promise.all([component.mergeScene(), component.mergeScene()]);
+        fixture.detectChanges();
+        expect(component.proof()).toBe(PROOF.merged);
+        expect(host.querySelector('.ql-editor')?.textContent?.split(PROOF.merged)).toHaveLength(2);
+        await component.mergeScene();
+        expect(host.querySelector('.ql-editor')?.textContent?.split(PROOF.merged)).toHaveLength(2);
+        component.reset();
+        expect(component.proof()).toBe(PROOF.original);
+        expect(host.querySelector('.ql-editor')?.textContent).not.toContain(PROOF.merged);
     });
     it('ignores late library initialization after destruction', async () => {
         const pending = fixture.componentInstance.activate();

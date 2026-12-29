@@ -288,3 +288,28 @@ button:focus-visible,
         display: none;
     }
 }
+
+.name-accessible {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.notebook-name {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    min-width: 0;
+    width: 100%;
+    max-width: 24ch;
+    border: 0;
+    border-radius: 0;
+    outline-offset: 2px;
+}
+.notebook-name:hover {
+    box-shadow: 0 1px currentColor;
+}
+.notebook-name:focus-visible {
+    outline: 2px solid #a4b9ff;
+}

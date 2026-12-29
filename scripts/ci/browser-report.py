@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "the cinematic manuscript lazily merges two real local edits into the notebook without replacing personal text",
     "desktop chapters follow native wheel and anchor navigation without trapping short windows",
     "paper fold moves on request, stops at rest and respects reduced motion",
     "guest studio preserves neutral surfaces and readable controls in both themes",

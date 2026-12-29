@@ -3,6 +3,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     computed,
+    effect,
     DestroyRef,
     inject,
     input,
@@ -10,6 +11,7 @@ import {
     signal,
 } from '@angular/core';
 import { paperLeaves } from './paper-geometry';
+import { PROOF } from '../editor-preview/merge-copy';
 
 const REST = 92;
 const FOLDED = 20;
@@ -30,8 +32,14 @@ export function foldSample(from: number, to: number, elapsedMs: number) {
     styleUrl: './fold-plate.scss',
 })
 export class FoldPlate {
-    readonly title = input('Working draft');
-    readonly rename = output<string>();
+    readonly proof = input<string>(PROOF.original);
+    readonly loading = input(false);
+    readonly merge = output<void>();
+    readonly words = PROOF;
+    readonly term = input('old');
+    readonly expected = input<string>(PROOF.merged);
+    readonly amend = output<string>();
+    readonly name = input('Working draft');
     readonly open = signal(REST);
     readonly destination = signal(REST);
     readonly leaves = computed(() => paperLeaves(this.open()));
@@ -40,6 +48,16 @@ export class FoldPlate {
     private interacted = false;
 
     constructor() {
+        let previouslyMerged = false;
+        effect(() => {
+            const merged = this.proof() === this.expected();
+            if (merged !== previouslyMerged) {
+                const next = merged ? FOLDED : REST;
+                if (!this.media || this.media.matches) this.setPose(next);
+                else this.animate(this.open(), next);
+            }
+            previouslyMerged = merged;
+        });
         const destroy = inject(DestroyRef);
         afterNextRender(() => {
             this.media = window.matchMedia?.('(prefers-reduced-motion: reduce)');

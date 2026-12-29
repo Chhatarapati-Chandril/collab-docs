@@ -612,10 +612,12 @@ test('paper fold moves on request, stops at rest and respects reduced motion', a
         // Observe the actual rendered page paths, not just a class or our timing function.
         const observed = () =>
             fan.evaluate((el) => {
-                const leaf = el.closest('figure').querySelector('.sculpture path');
-                const samples = new Set([leaf.getAttribute('d')]);
-                const watch = new MutationObserver(() => samples.add(leaf.getAttribute('d')));
-                watch.observe(leaf, { attributes: true, attributeFilter: ['d'] });
+                const leaf = el.closest('figure').querySelector('.sculpture [data-sheet="0"]');
+                const samples = new Set([leaf.getAttribute('transform')]);
+                const watch = new MutationObserver(() =>
+                    samples.add(leaf.getAttribute('transform')),
+                );
+                watch.observe(leaf, { attributes: true, attributeFilter: ['transform'] });
                 window.__readFoldFrames = () => {
                     watch.disconnect();
                     return samples.size;
@@ -668,7 +670,7 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         page.on('websocket', (socket) => traffic.push(socket.url()));
         const titleInput = page.getByRole('textbox', { name: 'Name your draft' });
         await titleInput.fill('Planning the next release');
-        await expect(page.locator('.sculpture text').first()).toContainText('Planning');
+        await expect(page.locator('.sculpture .working-name')).toContainText('Planning');
         await expect(
             preview.getByRole('heading', { name: 'Planning the next release' }),
         ).toBeVisible();
@@ -779,6 +781,50 @@ test('guest studio preserves neutral surfaces and readable controls in both them
         await expect(access.locator('p')).toBeVisible();
         await access.locator('summary').press('Space');
         await expect(access.locator('p')).toBeHidden();
+    } finally {
+        await context.close();
+    }
+});
+
+test('the cinematic manuscript lazily merges two real local edits into the notebook without replacing personal text', async ({
+    browser,
+}) => {
+    const context = await isolated(browser);
+    try {
+        const page = await context.newPage();
+        await page.goto(FRONT + '/login');
+        await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+        await expect(page.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
+        const proposed = page.getByRole('textbox', { name: 'Your proposed word' });
+        await proposed.fill('quiet');
+        const before = new Set(
+            await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name)),
+        );
+        const leaked = [];
+        page.on('request', (req) => {
+            if (!allowed.has(new URL(req.url()).origin) || req.url().startsWith(API))
+                leaked.push(req.url());
+        });
+        page.on('websocket', (ws) => leaked.push(ws.url()));
+        await page.getByRole('button', { name: 'Merge two edits' }).click();
+        await expect(page.getByRole('button', { name: 'Two edits merged' })).toBeDisabled();
+        const editor = page.getByRole('textbox', { name: 'Sample document' });
+        await expect(editor).toContainText('Meet at the quiet station at dawn.');
+        await expect(page.locator('.proof-line')).toContainText('quiet');
+        const scripts = await page.evaluate(() =>
+            performance
+                .getEntriesByType('resource')
+                .map((r) => r.name)
+                .filter((s) => new URL(s).pathname.endsWith('.js')),
+        );
+        expect(scripts.some((s) => !before.has(s))).toBe(true);
+        expect(leaked).toEqual([]);
+        await page.getByRole('button', { name: 'Reset', exact: true }).click();
+        await expect(editor).not.toContainText('Meet at the quiet station at dawn.');
+        await editor.fill('Keep this personal line.');
+        await page.getByRole('button', { name: 'Merge two edits' }).click();
+        await expect(page.getByText('Reset the notebook to restore this sample.')).toBeVisible();
+        await expect(editor).toHaveText('Keep this personal line.');
     } finally {
         await context.close();
     }

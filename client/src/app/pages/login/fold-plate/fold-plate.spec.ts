@@ -6,8 +6,8 @@ describe('Fold plate', () => {
     it('opens a single binding into distinct pages with finite coordinates and an inked cover', () => {
         const opened = paperLeaves(100),
             closed = paperLeaves(0);
-        expect(opened).toHaveLength(37);
-        expect(new Set(opened.map((v) => v.face)).size).toBe(37);
+        expect(opened).toHaveLength(2);
+        expect(new Set(opened.map((v) => v.face)).size).toBe(2);
         expect(opened[0].face).not.toEqual(closed[0].face);
         expect(opened.every((v) => !v.face.includes('NaN') && v.face.endsWith('Z'))).toBe(true);
         expect(opened.filter((v) => v.rules)).toHaveLength(1);
@@ -19,14 +19,14 @@ describe('Fold plate', () => {
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement,
             slider = host.querySelector<HTMLInputElement>('input[type="range"]')!,
-            page = host.querySelector('path')!;
-        const before = page.getAttribute('d');
+            page = host.querySelector('[data-sheet="0"]')!;
+        const before = page.getAttribute('transform');
         slider.value = '35';
         slider.dispatchEvent(new Event('input'));
         fixture.detectChanges();
         expect(slider.getAttribute('aria-valuetext')).toBe('35% open');
-        expect(host.querySelector('path')).toBe(page);
-        expect(page.getAttribute('d')).not.toBe(before);
+        expect(host.querySelector('[data-sheet="0"]')).toBe(page);
+        expect(page.getAttribute('transform')).not.toBe(before);
     });
 
     it('takes a bounded reversible number of stops through the paper projection', () => {

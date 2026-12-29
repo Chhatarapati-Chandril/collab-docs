@@ -1,23 +1,19 @@
-# Login and guest playground
+# Guest writing studio
 
-The public login has two distinct entry points. **Sign in with Google** uses the existing identity service and normal authenticated workspace. **Try the editor** opens an ephemeral notebook in the page. It neither creates an account nor sends document content to a server. The normal application health and authentication checks are independent of this demo.
+The sign-in page has three paths. **Sign in with Google** enters the real authenticated workspace. **Merge two edits** demonstrates two independent edits in one local document. **Try the editor** gives the visitor a real editable notebook without an account. Nothing typed in either guest interaction is sent to the backend or persisted. The application's ordinary health and authentication checks are independent.
 
-## What runs where
+## One document, two replicas
 
-- The hero's paper fold is an original SVG rendered from 37 projected leaves. The hinged pages open once on entry. Click the sculpture, press Enter or Space while it is focused, or scrub with the native range. Each gesture ends in 920 ms and draws at most 29 poses, then stops. Direct scrubbing cancels motion. Reduced motion goes straight to the requested pose, including when the system preference changes mid-turn. No third-party artwork, graphics library or animation assets are loaded.
-- The anonymous notebook loads Quill, Yjs and the binding only when explicitly activated. Both replicas live in the tab; “Try teammate edit” inserts into the second replica. It is not a simulation of a remote authenticated session. Reloading discards the draft.
-- The readable preview and editable seed share the same sample content. The theme controls, Google identity button/retry and maintenance fence remain independent of the playground.
+Quill, Yjs and the binding load on first editing intent, not on first paint. The notebook owns two in-memory Yjs documents, initially seeded with the same sample text. The hero's collaboration action pauses their local transport, makes different insertions from the same base state on each replica, exchanges their incremental state-vector updates, and reports success only if both replicas agree. The notebook below is attached to that same document, not a recording or second mock-up. If the visitor has removed the source sentence, the action preserves their writing and suggests a reset instead of replacing it.
 
-## Check the change
+The notebook accepts regular rich-text edits, plain-text paste, formatting, a second local coauthor action and a reset. The notebook title can be changed in its header. Reload discards all guest text. The production sign-in, retry, responsive button sizing and maintenance fence are independent of the local demo.
 
-Run `npm run lint --prefix client` and `bash scripts/ci/frontend-tests.sh` with the locked dependencies installed. The standard browser CI uses a synthetic Google identity and local PostgreSQL. It tests anonymous-to-protected navigation, narrow/landscape sign-in geometry, keyboard access, rich-text formatting, replica merge, reset, plain-text paste and non-persistence. It does not certify a real Google account sign-in on a deployed domain.
+## Layout and motion
 
-For visual review, open `/login` at 1440×900, 390×844, 320×720 and 667×375. Check both themes. Use the range with arrow keys; enter the playground without signing in; type a line, add a teammate edit, then reload. No site account or live document is required.
+On a roomy desktop viewport (at least 960 × 620 CSS pixels), each chapter takes at least a screen. Fragment links and native proximity snapping help people move between chapters without a wheel handler. Narrow or short screens use normal document flow. Reduced motion disables smooth scrolling.
 
-## Art direction
+The original folio study uses two individually lit manuscript sheets. Their live typography, text input, keyboard focus and finite transforms remain ordinary browser content; the paper artwork contains no baked-in product copy. Edit the underlined word in the left draft and merge. The mobile toolbar exposes the same input at a comfortable tap target. Use the front sheet or arrow keys on its range to change the spread. A gesture ends in 920 ms with at most 29 sampled poses. Direct scrubbing interrupts the movement. Reduced motion goes directly to the target pose, even when the system preference changes mid-turn.
 
-The original composition sets one cobalt document surface against an otherwise white or graphite canvas. Its name field changes the label printed on the top sheet and the name of the actual local notebook; the document body is independent. [NestJS](https://nestjs.com/) and [Figma](https://www.figma.com/) informed the single, emphatic interactive stage. [Notion](https://www.notion.com/) informed the transition to an actual working document, and [SpaceX](https://www.spacex.com/) informed the simple viewport hierarchy. The paper geometry and copy are original. The workspace index uses native disclosures, and the hero control works with touch, a mouse or the arrow keys. There is no scroll hijacking or looping motion.
+## Verify
 
-The browser gate measures twelve rendered text/background pairs and the two collaborator markers under both color schemes, and verifies the two graphite surfaces do not shift towards green.
-
-At desktop sizes (at least 960 × 620 CSS pixels), the intro, notebook and workspace index each take at least a viewport. Native proximity snapping and smooth fragment links are enabled only when motion is allowed. Smaller or short windows use ordinary content-height flow; no scroll or wheel event is intercepted.
+Run `npm run lint --prefix client`, then the repository's [CI guide](ci.md). Chromium checks both themes and narrow windows, sign-in fixtures and retries, native wheel/keyboard/anchor navigation, measured contrast, finite and reduced motion, rich-text formatting and local merges. It also checks that new editing modules are loaded on demand and that the hero's merged text reaches the real notebook without an API or socket request. Synthetic identities in these automated checks are not evidence of a real Google OAuth session.

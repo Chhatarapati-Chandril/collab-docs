@@ -19,12 +19,12 @@ function inspectStudioPalette() {
             .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
     const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const textPairs = [
-        ['.dek', '.landing'],
-        ['.scene-index', 'app-fold-plate figure'],
-        ['.sheet-info small', 'app-fold-plate figure'],
-        ['.name-row input', 'app-fold-plate figure'],
-        ['.eyebrow', '.landing'],
-        ['h1 em', '.landing'],
+        ['.dek', '.folio'],
+        ['.merge', '.folio'],
+        ['.explain', '.folio'],
+        ['.notebook-name', '.demo-header'],
+        ['.hero .eyebrow', '.folio'],
+        ['h1 em', '.folio'],
         ['.margin-note p', '.playground'],
         ['.demo-badge', '.demo-header'],
         ['.demo-start', '.demo-start'],
