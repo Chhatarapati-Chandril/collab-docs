@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  merge_group:
 
 permissions:
   contents: read
@@ -13,14 +14,92 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NODE_VERSION: 24.24.0
+
 jobs:
   backend:
-    name: Backend · lint, build, unit & PostgreSQL integration
+    name: Backend validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+      DIRECT_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies and generate Prisma client
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/prisma generate
+      - run: npm run lint --prefix server
+      - run: npm run build --prefix server
+      - name: Check report validator
+        run: python3 -m unittest discover -s scripts/ci -p '*_test.py'
+      - name: Unit tests and coverage gate
+        run: bash scripts/ci/backend-unit.sh
+      - name: Package the exact validated backend
+        run: |
+          mkdir -p ci-artifacts/backend-build
+          cp -r server/dist ci-artifacts/backend-build/
+          cd ci-artifacts/backend-build
+          git rev-parse HEAD > commit.txt
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: validated-backend
+          path: ci-artifacts/backend-build/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: backend-unit-reports
+          path: ci-artifacts/backend-unit/
+          if-no-files-found: warn
+          retention-days: 14
+
+  frontend:
+    name: Frontend validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --prefix client --no-audit --no-fund
+      - run: npm run lint --prefix client
+      - run: npm run build --prefix client
+      - name: Isolated component tests and coverage gate
+        run: bash scripts/ci/frontend-tests.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: frontend-reports
+          path: ci-artifacts/frontend/
+          if-no-files-found: warn
+          retention-days: 14
+
+  postgres:
+    name: PostgreSQL integration
+    needs: backend
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12
         env:
           POSTGRES_USER: test
           POSTGRES_PASSWORD: test
@@ -32,46 +111,92 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    defaults:
-      run:
-        working-directory: server
     env:
       DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
       DIRECT_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
       TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          node-version: 24
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: server/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: npm test -- --runInBand
-      - name: Apply checked-in Prisma migrations to disposable PostgreSQL
-        run: npx prisma migrate deploy
-      - name: Run real HTTP, WebSocket and migration-fence integration suite
-        run: npm run test:integration
-      - name: Run PostgreSQL checkpoint and liveness regressions
-        run: node --test --test-concurrency=1 test/durability.integration.test.cjs
-
-  frontend:
-    name: Frontend · lint, build & component tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: client
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - name: Install locked dependencies and generate Prisma client
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/prisma generate
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: client/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-      - run: npm test -- --watch=false
+          name: validated-backend
+          path: ci-artifacts/backend-build
+      - name: Verify build identity and checksums
+        run: |
+          cd ci-artifacts/backend-build
+          test "$(cat commit.txt)" = "$(git rev-parse HEAD)"
+          sha256sum -c SHA256SUMS
+          cd ../..
+          test ! -e server/dist
+          mv ci-artifacts/backend-build/dist server/dist
+      - name: Apply migrations, test real HTTP / WebSocket / durability and gate coverage
+        run: bash scripts/ci/postgres-tests.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: postgres-reports
+          path: ci-artifacts/postgres/
+          if-no-files-found: warn
+          retention-days: 14
+
+  dependency_report:
+    name: Dependency advisories (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: python3 scripts/ci/dependency-report.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: dependency-advisories
+          path: ci-artifacts/dependency-audit/
+          if-no-files-found: warn
+          retention-days: 14
+
+  quality_gate:
+    name: Quality gate
+    needs: [backend, frontend, postgres, dependency_report]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BACKEND: ${{ needs.backend.result }}
+      FRONTEND: ${{ needs.frontend.result }}
+      POSTGRES: ${{ needs.postgres.result }}
+      ADVISORIES: ${{ needs.dependency_report.result }}
+    steps:
+      - name: Require every functional stage to succeed
+        run: |
+          {
+            echo '### Quality gate'
+            echo '| Stage | Result | Required |'
+            echo '| --- | --- | --- |'
+            echo "| Backend validation | $BACKEND | Yes |"
+            echo "| Frontend validation | $FRONTEND | Yes |"
+            echo "| PostgreSQL integration | $POSTGRES | Yes |"
+            echo "| Dependency advisories | $ADVISORIES | Informational |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for result in "$BACKEND" "$FRONTEND" "$POSTGRES"; do
+            if [ "$result" != success ]; then
+              echo "::error::Functional stage failed, was cancelled, or was skipped."
+              exit 1
+            fi
+          done

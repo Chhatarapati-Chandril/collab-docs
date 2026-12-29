@@ -37,3 +37,9 @@ server/*.tsbuildinfo
 *.zip
 .temp/
 .cache/
+# CI reports and local coverage outputs
+/ci-artifacts/
+/server/coverage/
+
+/scripts/ci/__pycache__/
+/server/ci-artifacts/
