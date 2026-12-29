@@ -353,6 +353,11 @@ test('editor canvas fits narrow screens and outline navigation never writes shar
         const paper = await editor.boundingBox();
         expect(paper.width).toBeCloseTo(794, 0);
         const outline = page.getByRole('button', { name: 'Document outline', exact: true });
+        const canvas = page.getByRole('region', { name: 'Scrollable document canvas' });
+        await expect(canvas).toHaveAttribute('tabindex', '0');
+        await canvas.focus();
+        await expect(canvas).toBeFocused();
+        expect(await page.getByRole('main').count()).toBe(1);
         await outline.click();
         await page
             .getByRole('navigation', { name: 'Document outline' })

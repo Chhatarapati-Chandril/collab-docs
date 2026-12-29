@@ -308,8 +308,8 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1667,
-          "total": 2555
+          "covered": 1670,
+          "total": 2558
         },
         "branches": {
           "covered": 851,
@@ -320,8 +320,8 @@
           "total": 518
         },
         "lines": {
-          "covered": 1482,
-          "total": 2242
+          "covered": 1485,
+          "total": 2245
         }
       }
     }
@@ -625,6 +625,6 @@
   },
   "editorWorkspaceMeasurement": {
     "base": "4364e60655a41959b7c01e0f5e24a25148067211",
-    "observation": "Frontend editor workspace adds nine required frontend cases and three required Chromium journeys, preserves all earlier identities and source files; original 91 frontend and five browser workflows remain required. No existing coverage ratio lowered. Actual real Quill/Yjs fixture and Chromium/PostgreSQL tests cover local history, outline/width, responsive controls and assistant relative selection. All source and test identities come from exact reports. Two independent final Angular/Vitest executions on Node 24.24.0 reproduced identical 1667/2555 statements, 851/1393 branches, 295/518 functions and 1482/2242 lines."
+    "observation": "Frontend editor workspace adds nine required frontend cases and three required Chromium journeys, preserves all earlier identities and source files; original 91 frontend and five browser workflows remain required. No existing coverage ratio lowered. Actual real Quill/Yjs fixture and Chromium/PostgreSQL tests cover local history, outline/width, responsive controls and assistant relative selection. All source and test identities come from exact reports. Two independent final Angular/Vitest executions on Node 24.24.0 reproduced identical 1667/2555 statements, 851/1393 branches, 295/518 functions and 1482/2242 lines. Independent accessibility review made three covered canvas landmark/focus statements additive; new counts 1670/2558 statements and 1485/2245 lines, branch/function counts unchanged."
   }
 }

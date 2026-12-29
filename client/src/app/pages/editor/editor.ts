@@ -410,6 +410,9 @@ export class Editor implements OnInit, OnDestroy {
         quill.root.setAttribute('aria-readonly', String(!this.canEdit()));
         quill.root.addEventListener('keydown', this.onEditorEscape);
         this.canvas = quill.container;
+        this.canvas.setAttribute('tabindex', '0');
+        this.canvas.setAttribute('role', 'region');
+        this.canvas.setAttribute('aria-label', 'Scrollable document canvas');
         this.canvas.addEventListener('scroll', this.onCanvasScroll, { passive: true });
 
         const ydoc = this.collabService.connect(this.docId);

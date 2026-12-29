@@ -230,7 +230,8 @@
             </div>
         </div>
 
-        <main
+        <section
+            aria-label="Document workspace"
             class="editor-workspace"
             [class.wide-canvas]="wideCanvas()"
             [class.is-read-only]="!canEdit()"
@@ -286,7 +287,7 @@
                     (onEditorCreated)="onEditorCreated($event)"
                 />
             </div>
-        </main>
+        </section>
         <footer class="editor-footer">
             <span>{{ wordCount() }} {{ wordCount() === 1 ? 'word' : 'words' }}</span>
             @if (pendingChanges()) {
