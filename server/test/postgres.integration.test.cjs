@@ -700,3 +700,658 @@ test('temporary PG permission lookup failure disconnects without revocation and 
         disconnect(recovered.socket);
     }
 });
+
+test('authentication rejects missing and wrong-kind tokens; database-expired refresh session is consumed safely', async () => {
+    const { createHash } = require('node:crypto');
+    const [owner] = users;
+    await request(server).post('/api/v1/auth/google').send({}).expect(400);
+    await request(server)
+        .post('/api/v1/auth/google')
+        .send({ idToken: 'owner', extra: 'forbidden' })
+        .expect(400);
+    await request(server).post('/api/v1/auth/refresh').expect(401);
+    await request(server)
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', 'refreshToken=invalid')
+        .expect(401);
+    await request(server)
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', `refreshToken=${owner.accessToken}`)
+        .expect(401);
+    const refreshedIdentity = await request(server)
+        .post('/api/v1/auth/google')
+        .send({ idToken: 'owner' })
+        .expect(200);
+    assert.equal(refreshedIdentity.body.data.user.id, owner.id);
+    const cookie = cookieValue(refreshedIdentity);
+    const raw = decodeURIComponent(cookie.slice('refreshToken='.length));
+    await request(server).get('/api/v1/docs').set('Authorization', `Bearer ${raw}`).expect(401);
+    const hash = createHash('sha256').update(raw).digest('hex');
+    await prisma.refreshToken.update({
+        where: { token: hash },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await request(server).post('/api/v1/auth/refresh').set('Cookie', cookie).expect(401);
+    assert.equal(await prisma.refreshToken.findUnique({ where: { token: hash } }), null);
+    await request(server).post('/api/v1/auth/logout').expect(200);
+    assert.equal(await prisma.user.count({ where: { googleId: 'fixture-owner' } }), 1);
+});
+
+test('authenticated profile update and email search validate input, exclude self and hide stored credentials', async () => {
+    const [owner, editor] = users;
+    await request(server).patch('/api/v1/users/me').send({ displayName: 'Forbidden' }).expect(401);
+    await request(server)
+        .patch('/api/v1/users/me')
+        .set('Authorization', bearer(owner))
+        .send({ displayName: '   ' })
+        .expect(400);
+    await request(server)
+        .patch('/api/v1/users/me')
+        .set('Authorization', bearer(owner))
+        .send({ displayName: 'x' })
+        .expect(400);
+    await request(server)
+        .patch('/api/v1/users/me')
+        .set('Authorization', bearer(owner))
+        .send({ email: 'other@example.invalid' })
+        .expect(400);
+    const changed = await request(server)
+        .patch('/api/v1/users/me')
+        .set('Authorization', bearer(owner))
+        .send({ displayName: '  Fixture Owner  ' })
+        .expect(200);
+    assert.equal(changed.body.data.displayName, 'Fixture Owner');
+    assert.ok(!('password' in changed.body.data));
+    const saved = await prisma.user.findUniqueOrThrow({ where: { id: owner.id } });
+    assert.equal(saved.displayName, 'Fixture Owner');
+    assert.equal(saved.email, owner.email);
+    const search = await request(server)
+        .get('/api/v1/users/search')
+        .query({ email: 'EXAMPLE.INVALID' })
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    assert.ok(search.body.data.some((u) => u.id === editor.id));
+    assert.ok(!search.body.data.some((u) => u.id === owner.id));
+    assert.ok(search.body.data.every((u) => !('password' in u)));
+    const empty = await request(server)
+        .get('/api/v1/users/search')
+        .query({ email: '   ' })
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    assert.deepEqual(empty.body.data, []);
+});
+
+test('sharing enforces owner-only management and rejects malformed or elevated grants', async () => {
+    const [owner, editor, viewer, outsider] = users;
+    const docId = await createDocument(owner, 'Share validation');
+    await grant(owner, editor, docId, 'EDITOR');
+    const share = (user, data) =>
+        request(server).post('/api/v1/share/email').set('Authorization', bearer(user)).send(data);
+    await share(editor, { docId, email: viewer.email, permission: 'VIEWER' }).expect(403);
+    await share(owner, { docId, email: viewer.email, permission: 'OWNER' }).expect(400);
+    await share(owner, { docId: 'invalid', email: viewer.email, permission: 'VIEWER' }).expect(400);
+    await share(owner, { docId, email: 'not-an-email', permission: 'VIEWER' }).expect(400);
+    await share(owner, { docId, email: owner.email, permission: 'VIEWER' }).expect(400);
+    await share(owner, { docId, email: 'absent@example.invalid', permission: 'VIEWER' }).expect(
+        404,
+    );
+    await request(server)
+        .patch(`/api/v1/share/${docId}/public-access`)
+        .set('Authorization', bearer(owner))
+        .send({ publicAccess: 'OWNER' })
+        .expect(400);
+    await request(server)
+        .get(`/api/v1/share/${docId}/users`)
+        .set('Authorization', bearer(editor))
+        .expect(403);
+    await request(server)
+        .get(`/api/v1/share/${docId}/users`)
+        .set('Authorization', bearer(outsider))
+        .expect(403);
+    const list = await request(server)
+        .get(`/api/v1/share/${docId}/users`)
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    assert.equal(list.body.data.length, 1);
+    assert.equal(list.body.data[0].user.id, editor.id);
+    assert.equal(list.body.data[0].permission, 'EDITOR');
+});
+
+test('user notification sockets deliver only to the recipient and REST read mutation is owner scoped', async () => {
+    const [owner, editor, viewer, outsider] = users;
+    const { NotificationsGateway } = require('../dist/notifications/notifications.gateway');
+    const gateway = app.get(NotificationsGateway);
+    async function userSocket(user) {
+        const socket = io(`${baseUrl}/user`, {
+            autoConnect: false,
+            reconnection: false,
+            transports: ['websocket'],
+            auth: { token: user.accessToken },
+        });
+        clients.add(socket);
+        const connected = receive(socket, 'connect');
+        socket.connect();
+        await connected;
+        for (let i = 0; i < 100; i++) {
+            if (gateway.server.adapter.rooms.get(user.id)?.has(socket.id)) return socket;
+            await delay(10);
+        }
+        assert.fail('notification socket did not join user room');
+    }
+    const recipient = await userSocket(editor),
+        unrelated = await userSocket(viewer),
+        attacker = await userSocket(outsider);
+    const unexpected = [];
+    unrelated.on('notification', (value) => unexpected.push(value));
+    attacker.on('notification', (value) => unexpected.push(value));
+    const docId = await createDocument(owner, 'Notification isolation');
+    try {
+        const received = receive(recipient, 'notification');
+        await grant(owner, editor, docId, 'EDITOR');
+        const note = await received;
+        assert.equal(note.docId, docId);
+        assert.equal(note.toUserId, editor.id);
+        assert.equal(note.type, 'PERMISSION_CHANGED');
+        await delay(50);
+        assert.deepEqual(unexpected, []);
+        const others = await request(server)
+            .get('/api/v1/notifications')
+            .set('Authorization', bearer(outsider))
+            .expect(200);
+        assert.ok(!others.body.data.some((n) => n.id === note.id));
+        await request(server)
+            .patch(`/api/v1/notifications/${note.id}/read`)
+            .set('Authorization', bearer(owner))
+            .expect(403);
+        assert.equal(
+            (await prisma.notification.findUniqueOrThrow({ where: { id: note.id } })).isRead,
+            false,
+        );
+        const marked = await request(server)
+            .patch(`/api/v1/notifications/${note.id}/read`)
+            .set('Authorization', bearer(editor))
+            .expect(200);
+        assert.equal(marked.body.data.isRead, true);
+        await request(server)
+            .patch('/api/v1/notifications/nonexistent-fixture/read')
+            .set('Authorization', bearer(editor))
+            .expect(404);
+    } finally {
+        disconnect(recipient);
+        disconnect(unrelated);
+        disconnect(attacker);
+    }
+});
+
+test('nightly cleanup removes expired sessions and old resolved notifications but retains unread and recent records', async () => {
+    const { DatabaseSweeperService } = require('../dist/common/services/database-sweeper.service');
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Sweeper fixture');
+    const oldDate = new Date(Date.now() - 10 * 86400000);
+    const old = await prisma.notification.create({
+        data: {
+            type: 'PERMISSION_CHANGED',
+            docId,
+            toUserId: owner.id,
+            fromUserId: editor.id,
+            isRead: true,
+            createdAt: oldDate,
+        },
+    });
+    const unread = await prisma.notification.create({
+        data: {
+            type: 'PERMISSION_CHANGED',
+            docId,
+            toUserId: owner.id,
+            fromUserId: editor.id,
+            isRead: false,
+            createdAt: oldDate,
+        },
+    });
+    const recent = await prisma.notification.create({
+        data: {
+            type: 'PERMISSION_CHANGED',
+            docId,
+            toUserId: owner.id,
+            fromUserId: editor.id,
+            isRead: true,
+        },
+    });
+    const expired = await prisma.refreshToken.create({
+        data: { token: 'fixture-expired-hash', userId: owner.id, expiresAt: oldDate },
+    });
+    const valid = await prisma.refreshToken.create({
+        data: {
+            token: 'fixture-future-hash',
+            userId: owner.id,
+            expiresAt: new Date(Date.now() + 86400000),
+        },
+    });
+    const list = await request(server)
+        .get('/api/v1/notifications')
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    assert.ok(!list.body.data.some((x) => x.id === old.id));
+    assert.ok(list.body.data.some((x) => x.id === unread.id));
+    assert.ok(list.body.data.some((x) => x.id === recent.id));
+    await new DatabaseSweeperService(prisma).performNightlyCleanup();
+    assert.equal(await prisma.notification.findUnique({ where: { id: old.id } }), null);
+    assert.ok(await prisma.notification.findUnique({ where: { id: unread.id } }));
+    assert.ok(await prisma.notification.findUnique({ where: { id: recent.id } }));
+    assert.equal(await prisma.refreshToken.findUnique({ where: { id: expired.id } }), null);
+    assert.ok(await prisma.refreshToken.findUnique({ where: { id: valid.id } }));
+});
+
+test('document and user socket namespaces reject unauthorized handshakes without disclosing snapshots', async () => {
+    const [owner, , , outsider] = users;
+    const docId = await createDocument(owner, 'Private socket fixture');
+    async function rejected(namespace, auth, expectedEvent) {
+        const socket = io(`${baseUrl}/${namespace}`, {
+            autoConnect: false,
+            reconnection: false,
+            transports: ['websocket'],
+            auth,
+        });
+        clients.add(socket);
+        let seenSync = false;
+        socket.on('sync', () => {
+            seenSync = true;
+        });
+        const closed = receive(socket, 'disconnect');
+        const failure = expectedEvent ? receive(socket, expectedEvent) : null;
+        socket.connect();
+        try {
+            if (failure) assert.ok(await failure);
+            await closed;
+            assert.equal(seenSync, false);
+            assert.equal(socket.connected, false);
+        } finally {
+            disconnect(socket);
+        }
+    }
+    await rejected('docs', { docId, token: 'bad-token' }, 'error');
+    await rejected('docs', { docId, token: outsider.accessToken }, 'access-revoked');
+    await rejected('docs', { token: owner.accessToken }, 'error');
+    await rejected('user', { token: 'bad-token' });
+});
+
+test('concurrent Yjs edits converge, replay is idempotent, and delete-only updates survive snapshot rehydration', async () => {
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Concurrent mutations');
+    await grant(owner, editor, docId, 'EDITOR');
+    const a = await openDocument(owner, docId),
+        b = await openDocument(editor, docId);
+    const left = new Y.Doc(),
+        right = new Y.Doc();
+    try {
+        Y.applyUpdate(left, new Uint8Array(a.snapshot));
+        Y.applyUpdate(right, new Uint8Array(b.snapshot));
+        left.getText('body').insert(0, 'alpha ');
+        right.getText('body').insert(0, 'beta ');
+        const leftUpdate = Buffer.from(Y.encodeStateAsUpdate(left)),
+            rightUpdate = Buffer.from(Y.encodeStateAsUpdate(right));
+        const aRemote = receive(a.socket, 'update'),
+            bRemote = receive(b.socket, 'update');
+        assert.deepEqual(
+            await Promise.all([
+                a.socket.timeout(5000).emitWithAck('update', leftUpdate),
+                b.socket.timeout(5000).emitWithAck('update', rightUpdate),
+            ]),
+            [true, true],
+        );
+        Y.applyUpdate(left, new Uint8Array(await aRemote));
+        Y.applyUpdate(right, new Uint8Array(await bRemote));
+        const converged = left.getText('body').toString();
+        assert.equal(right.getText('body').toString(), converged);
+        assert.ok(converged.includes('alpha'));
+        assert.ok(converged.includes('beta'));
+        await collab.saveSnapshot(docId);
+        const checkpoint = await prisma.document.findUniqueOrThrow({ where: { id: docId } });
+        await delay(25);
+        assert.equal(await a.socket.timeout(5000).emitWithAck('update', leftUpdate), true);
+        await collab.saveSnapshot(docId);
+        assert.deepEqual(
+            (await prisma.document.findUniqueOrThrow({ where: { id: docId } })).snapshotUpdatedAt,
+            checkpoint.snapshotUpdatedAt,
+        );
+        const reference = Y.encodeStateVector(right);
+        left.getText('body').delete(0, 2);
+        const deleteOnly = Buffer.from(Y.encodeStateAsUpdate(left, reference));
+        const updated = new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                b.socket.off('update', listener);
+                reject(new Error('Delete update not relayed'));
+            }, 5000);
+            function listener(value) {
+                if (!Buffer.from(value).equals(deleteOnly)) return; // Ignore unrelated replay frames.
+                clearTimeout(timer);
+                b.socket.off('update', listener);
+                resolve(value);
+            }
+            b.socket.on('update', listener);
+        });
+        assert.equal(await a.socket.timeout(5000).emitWithAck('update', deleteOnly), true);
+        Y.applyUpdate(right, new Uint8Array(await updated));
+        assert.equal(right.getText('body').toString(), left.getText('body').toString());
+        await collab.saveSnapshot(docId);
+        const saved = await prisma.document.findUniqueOrThrow({ where: { id: docId } });
+        const hydrated = new Y.Doc();
+        try {
+            Y.applyUpdate(hydrated, new Uint8Array(saved.yjsSnapshot));
+            assert.equal(hydrated.getText('body').toString(), left.getText('body').toString());
+        } finally {
+            hydrated.destroy();
+        }
+    } finally {
+        left.destroy();
+        right.destroy();
+        disconnect(a.socket);
+        disconnect(b.socket);
+    }
+});
+
+test('awareness relays binary presence only inside its document and does not write document data', async () => {
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Presence fixture'),
+        different = await createDocument(owner, 'Separate room');
+    await grant(owner, editor, docId, 'EDITOR');
+    const a = await openDocument(owner, docId),
+        b = await openDocument(editor, docId),
+        c = await openDocument(owner, different);
+    try {
+        const encoding = require('lib0/encoding');
+        const encoder = encoding.createEncoder();
+        encoding.writeVarUint(encoder, 1);
+        encoding.writeVarUint(encoder, 12345);
+        encoding.writeVarUint(encoder, 1);
+        encoding.writeVarString(
+            encoder,
+            JSON.stringify({ user: { name: 'Synthetic' }, cursor: null }),
+        );
+        const presence = Buffer.from(encoding.toUint8Array(encoder));
+        const unexpected = [];
+        c.socket.on('awareness-update', (x) => unexpected.push(x));
+        const received = receive(b.socket, 'awareness-update');
+        a.socket.emit('awareness-update', presence);
+        assert.deepEqual(Buffer.from(await received), presence);
+        await delay(50);
+        assert.deepEqual(unexpected, []);
+        await collab.saveSnapshot(docId);
+        assert.equal(
+            (await prisma.document.findUniqueOrThrow({ where: { id: docId } })).yjsSnapshot,
+            null,
+        );
+        assert.equal(
+            (await prisma.document.findUniqueOrThrow({ where: { id: different } })).yjsSnapshot,
+            null,
+        );
+    } finally {
+        disconnect(a.socket);
+        disconnect(b.socket);
+        disconnect(c.socket);
+    }
+});
+
+test('document deletion disconnects active peers and cascades permissions and notifications', async () => {
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Delete fixture');
+    await grant(owner, editor, docId, 'EDITOR');
+    const a = await openDocument(owner, docId),
+        b = await openDocument(editor, docId);
+    const events = [
+        receive(a.socket, 'document-deleted'),
+        receive(b.socket, 'document-deleted'),
+        receive(a.socket, 'disconnect'),
+        receive(b.socket, 'disconnect'),
+    ];
+    try {
+        await request(server)
+            .delete(`/api/v1/docs/${docId}`)
+            .set('Authorization', bearer(owner))
+            .expect(200);
+        await Promise.all(events);
+        assert.equal(a.socket.connected, false);
+        assert.equal(b.socket.connected, false);
+        assert.equal(await prisma.document.findUnique({ where: { id: docId } }), null);
+        assert.equal(await prisma.docPermission.count({ where: { docId } }), 0);
+        assert.equal(await prisma.notification.count({ where: { docId } }), 0);
+        await request(server)
+            .get(`/api/v1/docs/${docId}`)
+            .set('Authorization', bearer(owner))
+            .expect(404);
+    } finally {
+        disconnect(a.socket);
+        disconnect(b.socket);
+    }
+});
+
+test('AI API validates and authorizes before contacting the provider; handles missing provider and model fallback', async () => {
+    const { AiService } = require('../dist/ai/ai.service');
+    const ai = app.get(AiService);
+    const [owner, , viewer, outsider] = users;
+    const docId = await createDocument(owner, 'AI access fixture');
+    const call = (user, data) =>
+        request(server).post('/api/v1/ai/action').set('Authorization', bearer(user)).send(data);
+    const body = { docId, action: 'SUMMARIZE', selectedText: 'Fixture material' };
+    await call(owner, body).expect(503); // no credentials or provider in this environment
+    let providerCalls = [];
+    const previous = ai.client;
+    ai.client = {
+        models: {
+            generateContent: async (config) => {
+                providerCalls.push(config);
+                if (providerCalls.length === 1) throw Error('503 model unavailable');
+                return { text: 'fixture summary' };
+            },
+        },
+    };
+    try {
+        await call(outsider, body).expect(403);
+        await call(owner, { ...body, docId: 'bad-uuid' }).expect(400);
+        await call(owner, { ...body, action: 'INVALID' }).expect(400);
+        await call(owner, { ...body, selectedText: 'x'.repeat(30001) }).expect(400);
+        await request(server)
+            .post('/api/v1/ai/chat')
+            .set('Authorization', bearer(owner))
+            .send({
+                docId,
+                message: 'question',
+                history: [{ role: 'system', content: 'bad role' }],
+            })
+            .expect(400);
+        assert.equal(providerCalls.length, 0);
+        await grant(owner, viewer, docId, 'VIEWER');
+        const response = await call(viewer, body).expect(200);
+        assert.equal(response.body.data.text, 'fixture summary');
+        assert.equal(response.body.data.action, 'SUMMARIZE');
+        assert.equal(providerCalls.length, 2);
+        assert.notEqual(providerCalls[0].model, providerCalls[1].model);
+        assert.equal(response.body.data.model, providerCalls[1].model);
+        providerCalls = [];
+        ai.client.models.generateContent = async (config) => {
+            providerCalls.push(config);
+            throw Error('429 quota');
+        };
+        await call(owner, body).expect(429);
+        assert.equal(providerCalls.length, 1);
+    } finally {
+        ai.client = previous;
+    }
+});
+
+test('AI SSE streams ordered provider chunks and marks partial failures without replay or false completion', async () => {
+    const { AiService } = require('../dist/ai/ai.service');
+    const ai = app.get(AiService);
+    const [owner, , , outsider] = users;
+    const docId = await createDocument(owner, 'AI streaming fixture');
+    let calls = 0;
+    const previous = ai.client;
+    ai.client = {
+        models: {
+            generateContentStream: async () => {
+                calls++;
+                return (async function* () {
+                    yield { text: 'one ' };
+                    yield { text: 'two' };
+                })();
+            },
+        },
+    };
+    const stream = (user) =>
+        request(server)
+            .post('/api/v1/ai/chat/stream')
+            .set('Authorization', bearer(user))
+            .send({ docId, message: 'fixture question' })
+            .buffer(true)
+            .parse((res, done) => {
+                let text = '';
+                res.setEncoding('utf8');
+                res.on('data', (chunk) => {
+                    text += chunk;
+                });
+                res.on('end', () => done(null, text));
+            });
+    try {
+        const denied = await stream(outsider).expect(201);
+        assert.match(denied.body, /"error"/);
+        assert.ok(!denied.body.includes('[DONE]'));
+        assert.equal(calls, 0);
+        const success = await stream(owner).expect(201);
+        assert.match(success.headers['content-type'], /text\/event-stream/);
+        assert.deepEqual(success.body.split('\n\n').filter(Boolean), [
+            'data: {"text":"one "}',
+            'data: {"text":"two"}',
+            'data: [DONE]',
+        ]);
+        assert.equal(calls, 1);
+        ai.client.models.generateContentStream = async () => {
+            calls++;
+            return (async function* () {
+                yield { text: 'partial' };
+                throw Error('503 overloaded');
+            })();
+        };
+        const partial = await stream(owner).expect(201);
+        assert.match(partial.body, /"text":"partial"/);
+        assert.match(partial.body, /"error"/);
+        assert.ok(!partial.body.includes('[DONE]'));
+        assert.equal(calls, 2);
+    } finally {
+        ai.client = previous;
+    }
+});
+
+test('malformed socket updates fail safely without changing persisted state; a later valid edit still succeeds', async () => {
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Malformed binary fixture');
+    await grant(owner, editor, docId, 'EDITOR');
+    const a = await openDocument(owner, docId),
+        b = await openDocument(editor, docId);
+    const local = new Y.Doc();
+    try {
+        const malformed = receive(a.socket, 'error');
+        assert.equal(await a.socket.timeout(5000).emitWithAck('update', { not: 'binary' }), false);
+        assert.match((await malformed).message, /Invalid payload structure/);
+        const corrupt = receive(a.socket, 'error');
+        assert.equal(
+            await a.socket.timeout(5000).emitWithAck('update', Buffer.from([255, 255])),
+            false,
+        );
+        assert.match((await corrupt).message, /Failed to process document update/);
+        assert.equal(a.socket.connected, true);
+        await collab.saveSnapshot(docId);
+        assert.equal(
+            (await prisma.document.findUniqueOrThrow({ where: { id: docId } })).yjsSnapshot,
+            null,
+        );
+        local.getText('body').insert(0, 'subsequent valid edit');
+        const valid = Buffer.from(Y.encodeStateAsUpdate(local));
+        const relayed = receive(b.socket, 'update');
+        assert.equal(await a.socket.timeout(5000).emitWithAck('update', valid), true);
+        assert.deepEqual(Buffer.from(await relayed), valid);
+        await collab.saveSnapshot(docId);
+        const hydrated = new Y.Doc();
+        try {
+            Y.applyUpdate(
+                hydrated,
+                new Uint8Array(
+                    (await prisma.document.findUniqueOrThrow({ where: { id: docId } })).yjsSnapshot,
+                ),
+            );
+            assert.equal(hydrated.getText('body').toString(), 'subsequent valid edit');
+        } finally {
+            hydrated.destroy();
+        }
+    } finally {
+        local.destroy();
+        disconnect(a.socket);
+        disconnect(b.socket);
+    }
+});
+
+test('AI nonstream chat uses structured history and streaming action retries before output only', async () => {
+    const { AiService } = require('../dist/ai/ai.service');
+    const ai = app.get(AiService);
+    const [owner] = users;
+    const docId = await createDocument(owner, 'AI provider fixture');
+    const previous = ai.client;
+    const calls = [];
+    ai.client = {
+        models: {
+            generateContent: async (config) => {
+                calls.push(config);
+                return { text: 'chat fixture answer' };
+            },
+            generateContentStream: async (config) => {
+                calls.push(config);
+                if (calls.length === 2) throw Error('503 unavailable');
+                return (async function* () {
+                    yield { text: 'fallback text' };
+                })();
+            },
+        },
+    };
+    try {
+        const response = await request(server)
+            .post('/api/v1/ai/chat')
+            .set('Authorization', bearer(owner))
+            .send({
+                docId,
+                message: 'new question',
+                documentContent: 'fixture context',
+                history: [
+                    { role: 'user', content: 'old question' },
+                    { role: 'model', content: 'old answer' },
+                ],
+            })
+            .expect(200);
+        assert.equal(response.body.data.action, 'CHAT');
+        assert.equal(response.body.data.text, 'chat fixture answer');
+        assert.equal(calls[0].contents[1].role, 'model');
+        assert.equal(calls[0].contents[1].parts[0].text, 'old answer');
+        assert.match(calls[0].contents[0].parts[0].text, /fixture context/);
+        const stream = await request(server)
+            .post('/api/v1/ai/action/stream')
+            .set('Authorization', bearer(owner))
+            .send({ docId, action: 'REWRITE', selectedText: 'fixture selection' })
+            .buffer(true)
+            .parse((res, done) => {
+                let text = '';
+                res.setEncoding('utf8');
+                res.on('data', (chunk) => {
+                    text += chunk;
+                });
+                res.on('end', () => done(null, text));
+            })
+            .expect(201);
+        assert.deepEqual(stream.body.split('\n\n').filter(Boolean), [
+            'data: {"text":"fallback text"}',
+            'data: [DONE]',
+        ]);
+        assert.equal(calls.length, 3);
+        assert.notEqual(calls[1].model, calls[2].model);
+        assert.match(calls[2].contents, /fixture selection/);
+    } finally {
+        ai.client = previous;
+    }
+});
