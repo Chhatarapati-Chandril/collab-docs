@@ -191,6 +191,20 @@
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery keeps request retryable and does not claim success after server rejection",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery offers access request instead of editor content for a 403; sends selected role and disables a completed request",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery renders not-found error, not an access request form, for missing documents",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog checks current authority synchronously in the print handler and beforeprint",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog clears a displayed snapshot on reactive loss of authority",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog does not render when access is already uncertain",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog keeps a successfully decoded local raster in the read-only snapshot",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog never prints an unfinished preview and closes it before browser printing",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog renders one unbound read-only copy and requests native print only when ready",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog replaces an undecodable raster by visible text rather than dropping content silently",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog reports a browser print error without claiming a successful print",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog reports a failed renderer and removes its retained snapshot",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog reports omitted media and formatting without loading a remote image",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot bounds oversized images and aggregate data and never converts them to a remote resource",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot drops unsupported attributes and retains all supported link schemes and valid formats",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot preserves all supported formats, plain text and the source Yjs state",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot uses only text inserts and local raster images; never embeds remote or active media",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs appends formatted content once per response, with no destructive replacement",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies once with no editor tab and never claims persistence",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies one insertion when two independent editor tabs receive converging updates",
@@ -263,6 +277,8 @@
         "src/app/layout/shell/shell.ts",
         "src/app/pages/editor/editor.constants.ts",
         "src/app/pages/editor/editor.ts",
+        "src/app/pages/editor/print-preview/print-preview.ts",
+        "src/app/pages/editor/print-preview/print-snapshot.ts",
         "src/app/pages/gemini-workspace/gemini-workspace.constants.ts",
         "src/app/pages/gemini-workspace/gemini-workspace.ts",
         "src/app/pages/home/home.constants.ts",
@@ -298,24 +314,24 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1515,
-          "total": 2381
+          "covered": 1646,
+          "total": 2541
         },
         "branches": {
-          "covered": 778,
-          "total": 1302
+          "covered": 887,
+          "total": 1439
         },
         "functions": {
-          "covered": 268,
-          "total": 491
+          "covered": 286,
+          "total": 518
         },
         "lines": {
-          "covered": 1342,
-          "total": 2092
+          "covered": 1458,
+          "total": 2232
         }
       }
     },
-    "measurement": "Maintenance UX on main a02cc99139a49668b68d32c1515c5ec287b3b8ef; two identical isolated Node 24.24.0 reports from 79 executed Angular/Vitest tests. No previous floor lowered."
+    "measurement": "Native print preview: two identical complete Node 24.24.0 frontend runs, all 91 prior cases and baseline ratios retained; 14 new required tests."
   },
   "postgres": {
     "integration": {

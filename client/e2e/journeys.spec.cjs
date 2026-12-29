@@ -212,8 +212,13 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
         await expect
             .poll(() => persistedText(id), { timeout: 20000 })
             .toContain('Preserve this draft');
+        await page.getByRole('button', { name: 'Print preview', exact: true }).click();
+        const printPreview = page.getByRole('dialog', { name: 'Print preview' });
+        await expect(printPreview.locator('.ql-editor')).toContainText('Preserve this draft');
         fenced = true;
         await switchFence(true);
+        await expect(printPreview).toHaveCount(0);
+        await expect(page.locator('.collabdocs-preview-paper')).toHaveCount(0);
         const modal = page.getByRole('dialog', { name: 'We’ll be right back.' });
         await expect(modal).toBeVisible({ timeout: 30000 });
         await expect(page).toHaveURL(new RegExp('/editor/' + id + '$'));
@@ -311,5 +316,184 @@ test('workspace AI append converges once with zero and two open editor tabs and 
             .toBe('Original text\nWorkspace first draft\nWorkspace second draft');
     } finally {
         await owner.close();
+    }
+});
+
+test('native print preview preserves the snapshot and closes on live permission changes', async ({
+    browser,
+}, testInfo) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser),
+        collaborator = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        await signIn(collaborator, 'browser-editor-fixture');
+        const a = await dashboard(owner),
+            b = await dashboard(collaborator);
+        const title = 'Native print snapshot fixture';
+        const { editor: editorA, id } = await createBlank(a, title);
+        const openPreview = async (page) => {
+            await page.getByRole('button', { name: 'Print preview', exact: true }).click();
+            const dialog = page.getByRole('dialog', { name: 'Print preview' });
+            await expect(dialog).toBeVisible();
+            await expect(
+                dialog.getByRole('button', { name: /Print \/ Save as PDF/ }),
+            ).toBeEnabled();
+            await expect(dialog.locator('.ql-editor')).toHaveAttribute('contenteditable', 'false');
+            return dialog;
+        };
+
+        const paragraphs = Array.from(
+            { length: 35 },
+            (_, i) =>
+                '<p>PRINT_SENTINEL_' +
+                i +
+                ' A document must retain every word while pagination flows naturally across pages. A clear document body with paragraph breaks, readable type, and normal margins is easier to print and review.</p>',
+        ).join('');
+        // Real Quill clipboard entry point, with known synthetic remote media.
+        // The ordinary editor may attempt to load it; the test network forbids it,
+        // and the preview never instantiates that embed or requests it.
+        const png =
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAAAgCAIAAAAKUWg7AAAAg0lEQVR4nGO8/eofw0gCTAPtAHqDUQ8Pd8CCzPGqfDtQ7qA12NYuDGGMuBge9fBwB6MeHu6ABY/cqckidHMHAwODWe4bOtgy4mJ41MPDHYx6eLiDUQ8PdzDq4eEORj083MGI8zC+zgN9WvN0BiMuhkc9PNzBqIeHO2AcnUwb5mDEeRgAP+ANWnirziMAAAAASUVORK5CYII=';
+        const html =
+            '<h1>Print fixture heading</h1>' +
+            paragraphs +
+            '<p><img src="' +
+            png +
+            '"></p>' +
+            '<p><img src="https://media.example.invalid/print-fixture.png"></p><p>PRINT_FINAL_MARKER</p>';
+        await editorA.click();
+        await editorA.evaluate((el, content) => {
+            const clipboardData = new DataTransfer();
+            clipboardData.setData('text/html', content);
+            el.dispatchEvent(
+                new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+            );
+        }, html);
+        await expect(editorA).toContainText('PRINT_FINAL_MARKER');
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('PRINT_FINAL_MARKER');
+        const persistedSnapshot = async () =>
+            (
+                await pool.query('SELECT "yjsSnapshot" FROM documents WHERE id=$1', [id])
+            ).rows[0].yjsSnapshot.toString('base64');
+        const before = await persistedSnapshot();
+
+        const previewExternal = [];
+        a.on('request', (req) => {
+            if (req.url().startsWith('https://media.example.invalid/'))
+                previewExternal.push(req.url());
+        });
+        const printDialog = await openPreview(a);
+        const snapshot = printDialog.locator('.ql-editor');
+        await expect(snapshot).toContainText('PRINT_SENTINEL_0');
+        await expect(snapshot).toContainText('PRINT_FINAL_MARKER');
+        await expect(printDialog).toContainText('1 media item(s) replaced');
+        await expect(snapshot.locator('iframe')).toHaveCount(0);
+        await expect(snapshot.locator('img')).toHaveCount(1);
+        await expect(snapshot.locator('img')).toHaveAttribute('src', png);
+        expect(
+            await snapshot.locator('img').evaluate((img) => img.complete && img.naturalWidth > 0),
+        ).toBe(true);
+        expect(previewExternal).toEqual([]);
+        if (process.env.COLLABDOCS_E2E_EVIDENCE === '1') {
+            await a.screenshot({ path: testInfo.outputPath('print-preview-desktop.png') });
+        }
+
+        // Observe the print button invoking native print (without stopping the
+        // headless browser in an OS dialog). Generate a real browser PDF with
+        // the same scoped print media rules, not a screenshot or mock output.
+        await a.evaluate(() => {
+            window.__printInvocations = 0;
+            window.print = () => window.__printInvocations++;
+        });
+        await printDialog.getByRole('button', { name: /Print \/ Save as PDF/ }).click();
+        expect(await a.evaluate(() => window.__printInvocations)).toBe(1);
+        await a.emulateMedia({ media: 'print' });
+        await expect(a.locator('.editor-page')).not.toBeVisible();
+        await expect(printDialog.locator('.collabdocs-preview-chrome').first()).not.toBeVisible();
+        const paper = printDialog.locator('.collabdocs-preview-paper');
+        await expect(paper).toBeVisible();
+        const pdf = await a.pdf({
+            path: testInfo.outputPath('native-print-preview.pdf'),
+            preferCSSPageSize: true,
+        });
+        const serialized = pdf.toString('latin1');
+        const pages = Number(serialized.match(/\/Type\s*\/Pages\b[\s\S]*?\/Count\s+(\d+)/)?.[1]);
+        expect(pages).toBeGreaterThan(1);
+        const mediaBoxes = [
+            ...serialized.matchAll(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\]/g),
+        ];
+        expect(mediaBoxes.length).toBeGreaterThan(0);
+        for (const box of mediaBoxes) {
+            expect(Math.abs(Number(box[1]) - 595.28)).toBeLessThan(1);
+            expect(Math.abs(Number(box[2]) - 841.89)).toBeLessThan(1);
+        }
+        await a.emulateMedia({ media: 'screen' });
+        await a.keyboard.press('Escape');
+        await expect(printDialog).toHaveCount(0);
+        await expect(a.locator('style[data-collabdocs-preview-page]')).toHaveCount(0);
+        await expect(a.getByRole('button', { name: 'Print preview', exact: true })).toBeFocused();
+        await expect(a.locator('.quill-container .ql-editor')).toContainText('PRINT_FINAL_MARKER');
+        expect(await persistedSnapshot()).toBe(before);
+        expect(previewExternal).toEqual([]);
+
+        // Real role transitions in a second signed-in browser context.
+        await a.getByRole('button', { name: /Share/ }).click();
+        let panel = a.getByRole('dialog');
+        await panel.getByPlaceholder('Email address').fill('browser-editor@example.invalid');
+        const shared = a.waitForResponse(
+            (r) => r.url().endsWith('/api/v1/share/email') && r.request().method() === 'POST',
+        );
+        await panel
+            .locator('form.share-form')
+            .getByRole('button', { name: 'Share', exact: true })
+            .click();
+        expect((await shared).status()).toBe(200);
+        await panel.getByRole('button', { name: 'Done' }).click();
+
+        await b.goto(FRONT + '/editor/' + id);
+        await editorReady(b);
+        await b.setViewportSize({ width: 390, height: 844 });
+        const collaboratorPreview = await openPreview(b);
+        await expect(collaboratorPreview.locator('.ql-editor')).toContainText('PRINT_FINAL_MARKER');
+        const dialogBox = await collaboratorPreview.boundingBox();
+        expect(dialogBox.width).toBeLessThanOrEqual(390);
+        await expect(
+            collaboratorPreview.getByRole('button', { name: 'Close preview' }),
+        ).toBeVisible();
+
+        // Peer can continue typing; preview remains a frozen copy.
+        await editorA.click();
+        await a.keyboard.press('Control+End');
+        await a.keyboard.type(' PRINT_PEER_EDIT');
+        await expect(b.locator('.quill-container .ql-editor')).toContainText('PRINT_PEER_EDIT');
+        await expect(collaboratorPreview.locator('.ql-editor')).not.toContainText(
+            'PRINT_PEER_EDIT',
+        );
+        // Viewer downgrade closes the stale authorized snapshot; a fresh viewer
+        // may still print the actual document they have permission to read.
+        await a.getByRole('button', { name: /Share/ }).click();
+        panel = a.getByRole('dialog');
+        const manage = panel
+            .locator('.user-row')
+            .filter({ hasText: 'browser-editor@example.invalid' });
+        await manage.locator('mat-select').click();
+        await a.getByRole('option', { name: 'Viewer', exact: true }).click();
+        await expect(collaboratorPreview).toHaveCount(0);
+        await expect(b.locator('.quill-container .ql-editor')).toHaveAttribute(
+            'contenteditable',
+            'false',
+        );
+        const viewerPreview = await openPreview(b);
+        await expect(viewerPreview.locator('.ql-editor')).toContainText('PRINT_PEER_EDIT');
+        await manage.locator('.revoke-button').click();
+        await a.getByRole('button', { name: 'Revoke', exact: true }).click();
+        await expect(viewerPreview).toHaveCount(0);
+        await expect(b.getByRole('button', { name: 'Print preview', exact: true })).toBeDisabled();
+        await expect(b.locator('.collabdocs-preview-paper')).toHaveCount(0);
+    } finally {
+        await Promise.all([owner.close(), collaborator.close()]);
     }
 });

@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "native print preview preserves the snapshot and closes on live permission changes",
     "workspace AI append converges once with zero and two open editor tabs and persists",
     "unauthenticated browser is redirected from protected editor",
     "owner creates, edits, checkpoints and reopens a document",

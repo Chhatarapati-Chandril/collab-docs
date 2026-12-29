@@ -36,7 +36,7 @@ Instead of sending entire documents on every keystroke or relying on last-write-
 | **Collaborative editing** | Edit rich text simultaneously with other authorized collaborators using Quill and Yjs. |
 | **Live presence** | See collaborators, cursor positions, and optional anonymous display identities. |
 | **Sharing and permissions** | Grant access to registered users by email, configure link access, or approve and deny access requests. |
-| **Document management** | Create, rename, duplicate, delete, and export documents as PDFs. |
+| **Document management** | Create, rename, duplicate, delete, [preview printing](docs/print-preview.md), and export documents as PDFs. |
 | **AI writing assistance** | Generate, summarize, rewrite, translate, or discuss document text with Gemini, including streamed responses. |
 | **Document covers** | Choose built-in templates or upload custom covers through Cloudinary. |
 | **Identity and notifications** | Sign in with Google, maintain sessions with JWTs, and receive in-app permission and access notifications. |

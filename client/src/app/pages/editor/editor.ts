@@ -17,7 +17,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { QuillEditorComponent, QuillModules } from 'ngx-quill';
 import Quill, { Delta } from 'quill';
 import QuillCursors from 'quill-cursors';
@@ -43,6 +43,8 @@ import {
     CoverDialogResult,
 } from '../../shared/cover-dialog/cover-dialog';
 import { AiSidebar } from '../../shared/ai-sidebar/ai-sidebar';
+import { PrintPreview, PrintPreviewData } from './print-preview/print-preview';
+import { createPrintSnapshot } from './print-preview/print-snapshot';
 
 Quill.register('modules/cursors', QuillCursors);
 
@@ -211,6 +213,18 @@ export class Editor implements OnInit, OnDestroy {
 
     // PDF Export
     readonly isDownloadingPdf = signal(false);
+    private printPreviewDialog: MatDialogRef<PrintPreview> | null = null;
+    readonly canPreviewPrint = computed(
+        () =>
+            this.collabService.ready() &&
+            (['OWNER', 'EDITOR', 'VIEWER'] as const).some((role) => role === this.role()) &&
+            this.document() !== null &&
+            !this.isLoading() &&
+            !this.fatalError() &&
+            !this.accessDeniedDocId() &&
+            !!this.quillInstance &&
+            !!this.binding,
+    );
 
     private shareService = inject(Share);
     private notifier = inject(Notifier);
@@ -296,6 +310,45 @@ export class Editor implements OnInit, OnDestroy {
                 }
             }
         });
+    }
+
+    openPrintPreview(): void {
+        const doc = this.document();
+        const role = this.role();
+        if (
+            !this.canPreviewPrint() ||
+            !this.quillInstance ||
+            !doc ||
+            !role ||
+            this.printPreviewDialog
+        )
+            return;
+        try {
+            const snapshot = createPrintSnapshot(this.quillInstance.getContents());
+            const dialog = this.dialog.open<PrintPreview, PrintPreviewData>(PrintPreview, {
+                data: {
+                    title: doc.title,
+                    snapshot,
+                    authorized: () =>
+                        this.canPreviewPrint() &&
+                        this.document()?.id === doc.id &&
+                        this.role() === role,
+                },
+                width: '960px',
+                maxWidth: '96vw',
+                maxHeight: '96dvh',
+                panelClass: 'collabdocs-print-preview-overlay',
+                autoFocus: 'first-heading',
+                restoreFocus: true,
+                ariaLabel: 'Print preview',
+            });
+            this.printPreviewDialog = dialog;
+            dialog.afterClosed().subscribe(() => {
+                this.printPreviewDialog = null;
+            });
+        } catch {
+            this.notifier.showError('Unable to prepare the print preview. Try Download as PDF.');
+        }
     }
 
     async downloadPdf(): Promise<void> {
@@ -491,6 +544,7 @@ export class Editor implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.printPreviewDialog?.componentInstance?.invalidate();
         this.binding?.destroy();
         this.collabService.disconnect();
     }

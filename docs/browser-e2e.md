@@ -10,6 +10,8 @@ Required workflow manifest:
 
 - Workspace sends two synthetic AI responses through the real authorized SSE endpoint, appends once without an editor and once with two live editor tabs, checks both replicas, disables repeat append, and independently checks exact PostgreSQL checkpoint content.
 
+- Native print preview uses real document content, generates multi-page A4 PDF in Chromium, preserves the persisted snapshot, refuses external media, retains readable inline raster images, restores focus on Escape, fits a narrow viewport, and closes on role change/revocation. The maintenance journey also verifies preview closure.
+
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 
 For local reproduction, install the locked dependencies, build the backend, apply migrations to a **fresh loopback** database named `collabdocs_test` with `TEST_DATABASE_URL` and `DIRECT_URL` set to that URL. Then run in `client`:

@@ -47,6 +47,17 @@
 
         <button
             mat-icon-button
+            type="button"
+            (click)="openPrintPreview()"
+            [disabled]="!canPreviewPrint()"
+            title="Print preview"
+            aria-label="Print preview"
+        >
+            <mat-icon>print</mat-icon>
+        </button>
+
+        <button
+            mat-icon-button
             class="gemini-toggle-btn"
             [class.active]="isAiSidebarOpen()"
             (click)="toggleAiSidebar()"
