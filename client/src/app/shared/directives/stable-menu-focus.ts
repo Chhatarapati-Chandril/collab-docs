@@ -27,7 +27,7 @@ export class StableMenuFocus implements AfterViewInit {
                 reason,
                 this.element.nativeElement,
                 this.trigger,
-                menu.panelId,
+                { id: menu.panelId },
                 this.injector,
             );
         });

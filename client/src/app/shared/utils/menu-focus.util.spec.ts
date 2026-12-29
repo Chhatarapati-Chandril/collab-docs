@@ -46,7 +46,7 @@ describe('Safe Material menu focus recovery', () => {
             'keydown',
             trigger,
             state,
-            'closing-panel',
+            { id: 'closing-panel' },
             fixture.componentInstance.injector,
         );
         await render();
@@ -58,7 +58,7 @@ describe('Safe Material menu focus recovery', () => {
             undefined,
             trigger,
             state,
-            'closing-panel',
+            { id: 'closing-panel' },
             fixture.componentInstance.injector,
         );
         await render();
@@ -71,7 +71,7 @@ describe('Safe Material menu focus recovery', () => {
             'tab',
             trigger,
             state,
-            'closing-panel',
+            { id: 'closing-panel' },
             fixture.componentInstance.injector,
         );
         outside.focus();
@@ -82,7 +82,7 @@ describe('Safe Material menu focus recovery', () => {
             'click',
             trigger,
             state,
-            'closing-panel',
+            { id: 'closing-panel' },
             fixture.componentInstance.injector,
         );
         await render();
@@ -95,7 +95,7 @@ describe('Safe Material menu focus recovery', () => {
             'keydown',
             trigger,
             state,
-            'closing-panel',
+            { id: 'closing-panel' },
             fixture.componentInstance.injector,
         );
         state.menuOpen = true;
@@ -107,7 +107,7 @@ describe('Safe Material menu focus recovery', () => {
             'keydown',
             trigger,
             state,
-            'closing-panel',
+            { id: 'closing-panel' },
             fixture.componentInstance.injector,
         );
         trigger.remove();
