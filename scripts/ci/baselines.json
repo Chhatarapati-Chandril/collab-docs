@@ -18,6 +18,9 @@
       "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects invalid token before DB access",
       "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects missing token before DB access",
       "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects non-string document ID before DB access",
+      "src/collab/collab.service.spec.ts :: CollabService point-in-time copy snapshots copies active edits by value without querying or checkpointing the source",
+      "src/collab/collab.service.spec.ts :: CollabService point-in-time copy snapshots preserves persisted bytes for cold documents and rejects deleted documents",
+      "src/collab/collab.service.spec.ts :: CollabService point-in-time copy snapshots uses the active room if hydration finished while a cold snapshot read was pending",
       "src/common/constants/permission.constants.spec.ts :: effective document permission always recognizes the actual owner without any grant",
       "src/common/constants/permission.constants.spec.ts :: effective document permission fails closed on legacy non-owner OWNER grants and invalid public OWNER",
       "src/common/constants/permission.constants.spec.ts :: effective document permission falls back to public access only when no explicit grant exists",
@@ -122,20 +125,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 309,
-          "total": 1689
+          "covered": 380,
+          "total": 1706
         },
         "branches": {
-          "covered": 175,
-          "total": 1145
+          "covered": 198,
+          "total": 1159
         },
         "functions": {
-          "covered": 36,
-          "total": 219
+          "covered": 51,
+          "total": 220
         },
         "lines": {
-          "covered": 285,
-          "total": 1558
+          "covered": 350,
+          "total": 1571
         }
       }
     }

@@ -12,7 +12,7 @@ describe('CollabService point-in-time copy snapshots', () => {
         const doc = new Y.Doc();
         try {
             if (snapshot) Y.applyUpdate(doc, snapshot);
-            return doc.getText('body').toString();
+            return doc.getText('body').toJSON();
         } finally {
             doc.destroy();
         }
