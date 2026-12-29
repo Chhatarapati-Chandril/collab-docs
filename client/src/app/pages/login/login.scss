@@ -652,6 +652,9 @@ h2 em {
     .hero h1 {
         margin: 10px 0 13px;
         font-size: clamp(3.15rem, 11.8vw, 4.7rem);
+        // Honor enlarged browser text rather than forcing the name outside the viewport.
+        white-space: normal;
+        text-wrap: balance;
     }
     .hero .dek {
         max-width: 40ch;

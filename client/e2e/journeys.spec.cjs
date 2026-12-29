@@ -591,6 +591,9 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             );
             await expect(page.getByRole('link', { name: 'Explore the notebook' })).toBeHidden();
         }
+        await page.setViewportSize({ width: 320, height: 720 });
+        await page.addStyleTag({ content: 'html { font-size: 125% !important; }' });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     } finally {
         await context.close();
     }
