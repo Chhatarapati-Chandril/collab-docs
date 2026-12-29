@@ -1,5 +1,7 @@
 import {
     Component,
+    Injector,
+    afterNextRender,
     inject,
     AfterViewInit,
     DestroyRef,
@@ -9,7 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger, MenuCloseReason } from '@angular/material/menu';
 import { NgTemplateOutlet } from '@angular/common';
 import { Auth } from '../../core/services/auth';
 import { Notifier } from '../../shared/services/notifier';
@@ -30,6 +32,7 @@ import { LoginEditorPreview } from './editor-preview/editor-preview';
     styleUrl: './login.scss',
 })
 export class Login implements AfterViewInit {
+    private readonly injector = inject(Injector);
     private authService = inject(Auth);
     private router = inject(Router);
     private notifier = inject(Notifier);
@@ -61,6 +64,32 @@ export class Login implements AfterViewInit {
             if (this.isGoogleInitialized) this.tryRenderGoogleButton(theme);
             else void this.initializeGoogle();
         });
+    }
+
+    restoreAppearanceFocus(
+        reason: MenuCloseReason,
+        button: HTMLButtonElement,
+        trigger: MatMenuTrigger,
+    ): void {
+        // Material normally restores focus itself. If its deferred first-item
+        // focus races an immediate close, repair only lost/detached menu focus.
+        // Tab and a visitor's deliberate outside focus are left alone.
+        if (reason === 'tab') return;
+        afterNextRender(
+            () => {
+                if (trigger.menuOpen || !button.isConnected) return;
+                const doc = button.ownerDocument;
+                const focused = doc.activeElement;
+                if (
+                    focused === doc.body ||
+                    focused === doc.documentElement ||
+                    focused?.closest('.login-appearance-menu')
+                ) {
+                    button.focus({ preventScroll: true });
+                }
+            },
+            { injector: this.injector },
+        );
     }
 
     ngAfterViewInit(): void {

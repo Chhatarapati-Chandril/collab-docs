@@ -15,6 +15,9 @@
             <button
                 type="button"
                 class="appearance"
+                #appearanceButton
+                #appearanceTrigger="matMenuTrigger"
+                (keydown.escape)="appearanceTrigger.closeMenu()"
                 [matMenuTriggerFor]="appearanceMenu"
                 [attr.aria-label]="'Appearance: ' + themeService.themeSig()"
                 title="Appearance"
@@ -33,6 +36,7 @@
                 xPosition="before"
                 class="login-appearance-menu"
                 aria-label="Appearance"
+                (closed)="restoreAppearanceFocus($event, appearanceButton, appearanceTrigger)"
             >
                 <div class="appearance-caption" aria-hidden="true">Theme</div>
                 @for (mode of appearances; track mode) {

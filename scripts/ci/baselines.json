@@ -218,6 +218,7 @@
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance reports loading and failed login, and ignores duplicate credentials while pending",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance rerenders only when effective theme changes without reinitializing Google",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance restores only lost appearance focus after rendering and leaves deliberate navigation alone",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a read access request in Needs response and prevents duplicate pending mutations",

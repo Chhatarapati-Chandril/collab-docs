@@ -851,6 +851,7 @@ test('guest appearance menu supports keyboard dismissal, exclusive choice and sy
     try {
         const page = await context.newPage();
         await page.goto(FRONT + '/login');
+        await page.locator('app-splash-screen').waitFor({ state: 'detached' });
         const trigger = page.getByRole('button', { name: /Appearance: / });
         const menu = page.getByRole('menu', { name: 'Appearance' });
         const landing = page.locator('.landing');
@@ -861,6 +862,7 @@ test('guest appearance menu supports keyboard dismissal, exclusive choice and sy
             'true',
         );
         await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
+        await expect(menu.getByRole('menuitemradio', { name: 'System' })).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(menu).toBeHidden();
         await expect(trigger).toBeFocused();
@@ -892,6 +894,7 @@ test('guest appearance menu supports keyboard dismissal, exclusive choice and sy
         await page.setViewportSize({ width: 320, height: 720 });
         await trigger.tap();
         await expect(menu).toBeInViewport();
+        await expect(menu.getByRole('menuitemradio', { name: 'System' })).toBeFocused();
         await expect(menu.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
             'aria-checked',
             'true',
