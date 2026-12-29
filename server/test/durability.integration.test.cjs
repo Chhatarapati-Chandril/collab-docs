@@ -216,12 +216,16 @@ test('liveness is independent of database probe; readiness keeps its existing re
     });
     try {
         for (const path of ['/api/v1/health', '/api/v1/health/live', '/api/v1/health/']) {
-            const live = await request(server).get(path).expect(200)
+            const live = await request(server)
+                .get(path)
+                .expect(200)
                 .expect('X-CollabDocs-Migration-Fence', 'false')
                 .expect('Cache-Control', 'no-store');
             assert.equal(live.body.status, 'ok');
             assert.equal('checks' in live.body, false);
-            await request(server).head(path).expect(200)
+            await request(server)
+                .head(path)
+                .expect(200)
                 .expect('X-CollabDocs-Boot-ID', 'durability-fixture-boot');
         }
         await request(server).get('/api/v1/health/ready/').expect(404);
@@ -247,7 +251,7 @@ test('room that rejoins during final checkpoint keeps its original active Yjs in
         await lock.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [row.id]);
         disconnect(first, second);
         // Explicitly exercise the same occupancy predicate used by the disconnect timer.
-        pending = collab.cleanupDoc(row.id, () => !gateway.server.adapter.rooms.get(row.id)?.size);
+        pending = collab.cleanupDoc(row.id, () => gateway.canEvict(row.id));
         for (let attempt = 0; attempt < 100; attempt++) {
             const waiting = await pool.query(
                 "SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%UPDATE%documents%'",
@@ -289,6 +293,76 @@ test('failed checkpoint leaves unsaved data in memory for retry and successful c
     }
     await collab.cleanupDoc(row.id);
     assert.equal(await content(row.id), 'retained edit');
+});
+
+test('pending admission pins the current Yjs instance across cleanup and an abandoned join releases it', async () => {
+    const row = await fixture();
+    const first = await open(row.id),
+        second = await open(row.id);
+    await append(first, second, 'pending admission checkpoint');
+    const active = await collab.getOrCreateDoc(row.id);
+    disconnect(first, second);
+    const original = collab.authorizeUserForDocument.bind(collab);
+    const entered = Promise.withResolvers(),
+        resume = Promise.withResolvers(),
+        completed = Promise.withResolvers();
+    let calls = 0;
+    const stub = mock.method(collab, 'authorizeUserForDocument', async (userId, docId) => {
+        if (docId === row.id && ++calls === 2) {
+            entered.resolve();
+            await resume.promise;
+            try {
+                return await original(userId, docId);
+            } finally {
+                completed.resolve();
+            }
+        }
+        return original(userId, docId);
+    });
+    const pending = io(`${baseUrl}/docs`, {
+        autoConnect: false,
+        reconnection: false,
+        transports: ['websocket'],
+        auth: { token, docId: row.id },
+    });
+    sockets.add(pending);
+    try {
+        pending.connect();
+        await Promise.race([
+            entered.promise,
+            delay(5000).then(() => {
+                throw Error('Pending admission not reached');
+            }),
+        ]);
+        assert.equal(gateway.server.adapter.rooms.get(row.id), undefined);
+        const error = event(pending, 'error');
+        assert.equal(await pending.timeout(5000).emitWithAck('update', Buffer.from([0])), false);
+        assert.match((await error).message, /uninitialized/);
+        await collab.cleanupDoc(row.id, () => gateway.canEvict(row.id));
+        assert.equal(await collab.getOrCreateDoc(row.id), active);
+        assert.equal(await content(row.id), 'pending admission checkpoint');
+        const socket = gateway.server.sockets.get(pending.id);
+        const closed = event(socket, 'disconnect');
+        pending.disconnect();
+        await closed;
+        resume.resolve();
+        await completed.promise;
+        await new Promise(setImmediate);
+        assert.equal(gateway.canEvict(row.id), true);
+        await collab.cleanupDoc(row.id, () => gateway.canEvict(row.id));
+        assert.notEqual(await collab.getOrCreateDoc(row.id), active);
+        const reopened = await open(row.id);
+        try {
+            assert.equal(reopened.doc.getText('body').toString(), 'pending admission checkpoint');
+        } finally {
+            disconnect(reopened);
+        }
+    } finally {
+        resume.resolve();
+        stub.mock.restore();
+        pending.disconnect();
+        sockets.delete(pending);
+    }
 });
 
 test('graceful shutdown checkpoints unsaved active edits before disconnecting PostgreSQL', async () => {

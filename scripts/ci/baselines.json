@@ -12,6 +12,12 @@
       "src/auth/token.service.spec.ts :: TokenService rejects non-positive token lifetime configuration",
       "src/auth/token.service.spec.ts :: TokenService signs and verifies access tokens with the configured lifetime",
       "src/auth/token.service.spec.ts :: TokenService signs refresh tokens with a separate key and a seven-day lifetime",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission admits only the updated permission and emits sync before session",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission distinguishes transient final authorization failure from terminal revocation",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission does not hydrate denied or disconnected clients",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects invalid token before DB access",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects missing token before DB access",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects non-string document ID before DB access",
       "src/common/constants/permission.constants.spec.ts :: effective document permission always recognizes the actual owner without any grant",
       "src/common/constants/permission.constants.spec.ts :: effective document permission fails closed on legacy non-owner OWNER grants and invalid public OWNER",
       "src/common/constants/permission.constants.spec.ts :: effective document permission falls back to public access only when no explicit grant exists",
@@ -116,20 +122,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 229,
-          "total": 1670
+          "covered": 309,
+          "total": 1689
         },
         "branches": {
-          "covered": 114,
-          "total": 1123
+          "covered": 175,
+          "total": 1145
         },
         "functions": {
-          "covered": 30,
-          "total": 215
+          "covered": 36,
+          "total": 219
         },
         "lines": {
-          "covered": 212,
-          "total": 1547
+          "covered": 285,
+          "total": 1558
         }
       }
     }
@@ -336,6 +342,7 @@
         "test/postgres.integration.test.cjs :: document CRUD, list, input validation, authorization and copying",
         "test/postgres.integration.test.cjs :: document and user socket namespaces reject unauthorized handshakes without disclosing snapshots",
         "test/postgres.integration.test.cjs :: document deletion disconnects active peers and cascades permissions and notifications",
+        "test/postgres.integration.test.cjs :: joining peer receives no room traffic or accepts writes before final authorization and syncs latest state",
         "test/postgres.integration.test.cjs :: malformed socket updates fail safely without changing persisted state; a later valid edit still succeeds",
         "test/postgres.integration.test.cjs :: nightly cleanup removes expired sessions and old resolved notifications but retains unread and recent records",
         "test/postgres.integration.test.cjs :: normal Nest scheduler registers exactly one nightly cleanup job and fenced startup registers none",
@@ -343,6 +350,7 @@
         "test/postgres.integration.test.cjs :: public link roles match REST and live sessions, including restriction and explicit precedence",
         "test/postgres.integration.test.cjs :: real WebSocket room relays Yjs updates, rejects viewer writes, revokes live access and persists binary snapshots",
         "test/postgres.integration.test.cjs :: refresh token is hashed at rest, rotated, rejected after rotation and logout",
+        "test/postgres.integration.test.cjs :: revoking a pending join prevents initial sync and a disconnected admission cannot leak a document",
         "test/postgres.integration.test.cjs :: role downgrade immediately rejects Yjs writes; removal falls back to public viewer",
         "test/postgres.integration.test.cjs :: same-second independent sessions and one-time concurrent refresh",
         "test/postgres.integration.test.cjs :: sharing enforces owner-only management and rejects malformed or elevated grants",
@@ -439,17 +447,17 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4631,
-            "total": 5276
+            "covered": 4656,
+            "total": 5298
           },
           "functions": {
-            "covered": 377,
-            "total": 424
+            "covered": 381,
+            "total": 428
           },
           "branches": {
-            "covered": 701,
-            "total": 1084,
-            "min_covered": 701
+            "covered": 721,
+            "total": 1104,
+            "min_covered": 721
           }
         }
       }
@@ -461,6 +469,7 @@
         "test/durability.integration.test.cjs :: graceful shutdown checkpoints unsaved active edits before disconnecting PostgreSQL",
         "test/durability.integration.test.cjs :: idle document does not write snapshots; real edit advances one checkpoint",
         "test/durability.integration.test.cjs :: liveness is independent of database probe; readiness keeps its existing response",
+        "test/durability.integration.test.cjs :: pending admission pins the current Yjs instance across cleanup and an abandoned join releases it",
         "test/durability.integration.test.cjs :: room that rejoins during final checkpoint keeps its original active Yjs instance"
       ],
       "coverage": {
@@ -553,16 +562,16 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 3164,
-            "total": 5276
+            "covered": 3202,
+            "total": 5298
           },
           "functions": {
-            "covered": 237,
-            "total": 389
+            "covered": 242,
+            "total": 395
           },
           "branches": {
-            "covered": 386,
-            "total": 709
+            "covered": 413,
+            "total": 736
           }
         }
       }
@@ -613,5 +622,10 @@
     "issue": 46,
     "observation": "Two independent final real PostgreSQL 17.12 and backend Jest executions on Node 24.24.0 matched exact counters. All prior test and source identities preserved. Four health unit cases and one real PostgreSQL transport-observer integration case added. Prior 156 product tests retained (new 161); no lower coverage ratio accepted. Native integration branch ratio now 701/1084 with minimum covered count 701. Historical 687/1071 ratio and 687 hit-count floor both exceeded.",
     "negativeControl": "Exact #45 legacy GET /api/v1/health produced one new PostgreSQL TCP connection and 89 bytes versus 0/0 before. Fixed subprocesses in both boot modes send zero new DB bytes/connections on repeated liveness GET/HEAD, explicit readiness sends real traffic and returns sanitized 503 if proxy is stopped."
+  },
+  "realtimeAdmissionMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "observation": "Node 24.24.0, real PostgreSQL 17.12; two identical complete PG integration/durability observations on final runtime; backend Jest 37 passed. Six new unit, two integration and one durability tests mandatory; all legacy test/source identities and every ratio floor retained or increased. Frontend/browser unchanged. Integration native branch floor now 721/1104 and minimum 721 covered counters.",
+    "negativeControl": "Same deterministic final-authorization barrier against unmodified main admitted=true, preReadyAck=true, events=[update,awareness-update]; fixed admission admitted=false, preReadyAck=false, events=[] before final authorization, then current snapshot and VIEWER role."
   }
 }

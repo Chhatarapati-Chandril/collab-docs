@@ -20,14 +20,14 @@ flowchart LR
 ```
 
 - **Backend validation:** lockfile install, Prisma generation, lint, build,
-  report-validator checks, 31 required unit tests and coverage. It uploads the
+  report-validator checks, 37 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
   Angular/Vitest tests (91 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
-  PostgreSQL 17.12 service, and runs 28 real HTTP/WebSocket/migration-fence tests
-  and 6 durability tests. The database is never a production service.
+  PostgreSQL 17.12 service, and runs 30 real HTTP/WebSocket/migration-fence tests
+  and 7 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
   and actual Playwright Chromium. All five browser journeys must run and pass;
@@ -53,8 +53,8 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 156 unit/component/integration tests and five required real browser
-journeys give 161 product tests. The Python report validators have 19 additional
+The 165 unit/component/integration tests and five required real browser
+journeys give 170 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -68,10 +68,10 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Backend Jest TS unit | 31 | 13.71% | 10.15% | 13.95% | 13.70% |
+| Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
 | Angular Vitest TS | 91 | 63.63% | 59.75% | 54.58% | 64.15% |
-| PostgreSQL HTTP/socket/fence compiled JS | 28 | n/a | 64.67%* | 88.92% | 87.77% |
-| PostgreSQL durability compiled JS | 6 | n/a | 54.44% | 60.93% | 59.97% |
+| PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
+| PostgreSQL durability compiled JS | 7 | n/a | 56.11% | 61.27% | 60.44% |
 | Playwright real Chromium journeys | 5 | n/a | n/a | n/a | n/a |
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
@@ -101,7 +101,7 @@ previously required **both ≥687 covered counters and ≥687/1071 (64.15%)**,
 the worst genuine measured ratio, still above the earlier 576/933 ratio.
 Dropping even one covered counter fails even with a better ratio; 687/1072
 also fails. This is not a general tolerance or a retry-to-green policy. No
-other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; the current gate requires both ≥701 covered counters and ≥701/1084 (64.67%).
+other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; that gate required both ≥701 covered counters and ≥701/1084 (64.67%). The realtime admission refactor measured 721/1104 in two independent real PostgreSQL runs; the current floor requires ≥721 covered counters and ≥721/1104 (65.31%).
 
 Add coverage and raise the baseline when coverage improves; a source/test
 rename or deliberate scope change requires explicit reviewed baseline changes
@@ -155,11 +155,11 @@ handling remain separate checks; no claim of complete coverage.
 
 ### Backend critical-path inventory
 
-31 backend JWT, authorization matrix/validation/error redaction, AI prompt,
-nightly sweeper and health probe unit cases; 28 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
+37 backend JWT, authorization matrix/validation/error redaction, AI prompt,
+nightly sweeper, health probe and admission unit cases; 30 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
 refresh/profile, owner-only permissions, notification recipient isolation,
 Yjs convergence, deletion persistence, awareness isolation, malformed update
-recovery, access revocation, AI SSE and migration-fence behavior); six checkpoint
+recovery, access revocation, AI SSE, pending admission authorization and migration-fence behavior); seven checkpoint
 and durability cases. See [backend test guide](../server/test/README.md). Local
 negative controls detected a removed recipient filter, an awareness broadcast
 leaking across rooms, and dropped delete-only Yjs persistence updates. Original
@@ -170,6 +170,8 @@ sessions and read notifications older than seven days except unresolved
 access requests, preserving valid sessions, unread, recent and pending records.
 
 The actual PostgreSQL transport observer failed on the exact prior backend: the first legacy health GET opened one database TCP connection and sent 89 bytes (from zero). The fixed normal and fenced boots send zero new bytes/connections for repeated GET/HEAD liveness; explicit readiness produces real traffic and returns DB down 503 after only the loopback proxy is stopped. This protects Neon against legacy recurring probes, not against real document traffic or deliberate readiness checks.
+
+The realtime admission refactor adds six unit, two real Socket.IO/PostgreSQL cases and one checkpoint durability case. Two complete local PG runs matched exact counters; the admission barrier verifies that no early traffic or invalid ACK escapes while final authorization is pending. See [realtime lifecycle](realtime-admission.md) for the architecture and negative control. Every prior test/source identity and ratio floor remains mandatory.
 
 ## Reproduce locally
 
