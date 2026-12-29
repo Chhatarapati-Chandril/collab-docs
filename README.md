@@ -1,104 +1,295 @@
 <div align="center">
 
-# collab-docs
+<img src="client/public/favicon.svg" width="72" height="90" alt="CollabDocs logo" />
 
-**A real-time collaborative rich-text editor, built on CRDTs.**
+# CollabDocs
 
-Multiple users edit the same document simultaneously. Conflicts are resolved with **Yjs**, not last-write-wins — every client converges to the same state regardless of edit order or network delay.
+### Write together. Stay in sync.
 
-[![Angular](https://img.shields.io/badge/Angular-DD0031?logo=angular&logoColor=white)](#)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](#)
-[![NestJS](https://img.shields.io/badge/NestJS-E0234E?logo=nestjs&logoColor=white)](#)
-[![Yjs](https://img.shields.io/badge/CRDT-Yjs-4A90D9)](#)
-[![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?logo=socket.io&logoColor=white)](#)
-[![PostgreSQL](https://img.shields.io/badge/Postgres-4169E1?logo=postgresql&logoColor=white)](#)
-[![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)](#)
-[![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)](#)
+A collaborative document workspace with real-time rich-text editing, granular access control, live presence, and an integrated AI writing assistant.
+
+[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [Report an issue](https://github.com/Chhatarapati-Chandril/collab-docs/issues)
+
+![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-CRDT-4A90D9) ![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)
+
+[![Production health monitor](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml/badge.svg)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml)
 
 </div>
 
 ---
 
-## Why this exists
+## Overview
 
-Most "Google Docs clone" projects stop at CRUD with a rich-text field. The actual hard problem: many clients editing concurrently and converging correctly, is usually skipped. collab-docs is built around that problem, not around it:
+CollabDocs explores the engineering behind a shared, interactive document editor: how concurrent edits converge, how collaborators see each other's changes, how access is enforced, and how document state survives beyond a live session.
 
-- **CRDT sync**, not last-write-wins or a hand-rolled OT implementation
-- **Permission enforcement at the WebSocket gateway**, not just hidden in the UI
-- **Explicit handling of the ugly edge cases** — access revoked mid-edit, offline reconnect, server restarts mid-session
+Instead of sending entire documents on every keystroke or relying on last-write-wins, CollabDocs exchanges binary Yjs updates between clients and a Socket.IO gateway. PostgreSQL stores document metadata, permissions, and snapshots of the collaborative state.
 
-## How it works
+## Capabilities
 
+| Capability | What you can do |
+| :--- | :--- |
+| **Collaborative editing** | Edit rich text simultaneously with other authorized collaborators using Quill and Yjs. |
+| **Live presence** | See collaborators, cursor positions, and optional anonymous display identities. |
+| **Sharing and permissions** | Grant access to registered users by email, configure link access, or approve and deny access requests. |
+| **Document management** | Create, rename, duplicate, delete, and export documents as PDFs. |
+| **AI writing assistance** | Generate, summarize, rewrite, translate, or discuss document text with Gemini, including streamed responses. |
+| **Document covers** | Choose built-in templates or upload custom covers through Cloudinary. |
+| **Identity and notifications** | Sign in with Google, maintain sessions with JWTs, and receive in-app permission and access notifications. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser · Angular 22"]
+        UI["Workspace / Quill editor"]
+        CRDT["Yjs document + awareness"]
+        UI <--> CRDT
+    end
+    subgraph Backend["Backend · NestJS 11"]
+        REST["REST API /api/v1"]
+        DOCS["Socket.IO /docs"]
+        USERS["Socket.IO /user"]
+        AUTH["Auth, sharing & permissions"]
+        MEMORY["In-memory Yjs documents"]
+        PRISMA["Prisma + pg adapter"]
+        AI["AI module"]
+        MEDIA["Cover image module"]
+    end
+    UI <-->|HTTPS / JSON| REST
+    CRDT <-->|Binary updates / presence| DOCS
+    UI <-->|Notifications| USERS
+    REST --> AUTH
+    AUTH --> USERS
+    AUTH --> PRISMA
+    AUTH -->|Access revocation| DOCS
+    DOCS --> AUTH
+    DOCS <--> MEMORY
+    MEMORY -->|Periodic snapshots| PRISMA
+    PRISMA <--> PG[("PostgreSQL")]
+    REST --> AI --> GEMINI["Gemini API"]
+    REST --> MEDIA --> CLOUD["Cloudinary"]
+    UI <-->|Google Identity| GOOGLE["Google Sign-In"]
 ```
-┌────────────┐        Yjs updates          ┌────────────┐
-│  Angular   │ ───────────────────────────▶│   NestJS   │
-│  Quill     │◀─────────────────────────── │   Gateway  │
-│  Yjs client│       Socket.IO room        │  (Yjs doc) │
-└────────────┘                             └──────┬─────┘
-                                                  │ permission check
-                                                  │ on every update
-                                                  ▼
-                                        ┌────────────────────┐
-                                        │ Postgres / Redis   │
-                                        │ snapshots · auth   │
-                                        └────────────────────┘
-```
 
-Each open document has one authoritative Yjs instance in server memory. Clients send local edits over Socket.IO; the gateway validates the sender's permission against the DB **before** applying and rebroadcasting, so a revoked editor's keystrokes never reach anyone else's screen. State is periodically snapshotted to Postgres and rehydrated on server restart.
+### Collaborative session lifecycle
 
-## Features
+1. A signed-in client connects to the `/docs` Socket.IO namespace with its access token and document ID.
+2. The gateway authenticates the token, resolves document access, joins the document room, and sends the current Yjs state and session role.
+3. Quill binds to a local Yjs document. Local binary updates flow through the gateway, which rejects updates from viewer sessions and broadcasts accepted updates to room peers.
+4. Yjs awareness messages carry cursor and presence information independently of persisted document data.
+5. While a document is active, the backend attempts to persist a binary snapshot every 15 seconds. A final save is attempted when the room becomes empty, before the in-memory document is released.
 
-| | |
-|---|---|
-| **Editing** | Live multi-cursor editing, headings, lists, blockquotes, code blocks, inline images |
-| **Presence** | Cursor labels, top-bar avatars, anonymous mode (random name/avatar per session) |
-| **Sharing** | Owner / Editor / Viewer roles, shareable links, direct email grant, access requests |
-| **Auth** | JWT access + rotated refresh tokens, Redis-backed instant revocation |
-| **Resilience** | Offline edit queueing with auto-sync on reconnect, mid-edit permission revocation handled live |
+### Permission model
 
-## Tech Stack
+| Role | Read | Edit content | Manage access / delete |
+| :--- | :---: | :---: | :---: |
+| `OWNER` | Yes | Yes | Yes |
+| `EDITOR` | Yes | Yes | No |
+| `VIEWER` | Yes | No | No |
 
-| | |
-|---|---|
-| **Frontend** | Angular (standalone, signals) · Quill · Yjs · Socket.IO client |
-| **Backend** | NestJS · Socket.IO Gateway · Prisma · `@nestjs/jwt` · `@nestjs/throttler` |
-| **Data** | PostgreSQL (Supabase) · Redis (Redis Cloud) |
-| **Deploy** | Vercel (frontend) · Railway / Render (backend) |
+The current document owner takes precedence, followed by a specific user grant and then the configured link-access role. Link access still requires authentication. Explicit revocation sends an access-revoked event and disconnects affected document sockets.
 
-## Getting Started
+### Persistence model
+
+| Table | Responsibility |
+| :--- | :--- |
+| `users` | Google identity, display name, and profile metadata |
+| `documents` | Owner, title, cover metadata, public access, and binary Yjs snapshot |
+| `doc_permissions` | Unique per-document/per-user permission grants |
+| `notifications` | Access requests, permission changes, and notification read state |
+| `refresh_tokens` | Hashed refresh session tokens and expiry |
+
+See the [Prisma schema](server/prisma/schema.prisma) and [database migrations](server/prisma/migrations/) for the source of truth.
+
+> **Operational scope:** Active documents and socket rooms currently live in the backend process. The design does not claim multi-instance coordination, offline durability across browser reloads, or zero-loss failover. A crash can lose updates not yet snapshotted. Additional coordination and durability work is required before horizontal scaling.
+
+## Technology stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| Frontend | Angular 22, Angular Material, TypeScript, SCSS, RxJS |
+| Editor and synchronization | Quill 2, ngx-quill, y-quill, Yjs, y-protocols, Socket.IO 4 |
+| Backend | NestJS 11, REST, Socket.IO gateways, class-validator, JWT, Swagger |
+| Persistence | PostgreSQL, Prisma 7, node-postgres |
+| External services | Google Identity, Gemini API, Cloudinary |
+| Tooling | npm, Angular CLI, ESLint, Prettier, Husky, Jest, Vitest |
+| Hosting | Vercel (client), Render (server), hosted PostgreSQL |
+
+## Local development
+
+Use an isolated development database and OAuth client. Do not point a local installation at the production database.
+
+### Prerequisites
+
+- Node.js **24.15 or newer in the 24.x line** (compatible with both applications’ current dependency engines), npm, and Git.
+- A PostgreSQL database, local or hosted.
+- A Google OAuth web client ID. Register `http://localhost:4200` as an authorized JavaScript origin.
+- Optional: Gemini API credentials for the AI workspace and Cloudinary credentials for custom cover uploads.
+
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Chhatarapati-Chandril/collab-docs.git
 cd collab-docs
-npm install
+npm ci
 ```
 
-**Backend**
+### 2. Configure and start the backend
+
+Create `server/.env` **before** installing server dependencies: Prisma's postinstall generation reads `DIRECT_URL`.
+
+```dotenv
+NODE_ENV=development
+PORT=3000
+CLIENT_URL=http://localhost:4200
+
+# Example local connection strings; replace with your own development database.
+DATABASE_URL=postgresql://USER:PASSWORD@localhost:5432/collabdocs
+DIRECT_URL=postgresql://USER:PASSWORD@localhost:5432/collabdocs
+
+GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID
+JWT_ACCESS_SECRET=REPLACE_WITH_RANDOM_ACCESS_SECRET
+JWT_REFRESH_SECRET=REPLACE_WITH_DIFFERENT_RANDOM_REFRESH_SECRET
+JWT_ACCESS_EXPIRES_IN_MINUTES=15
+JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS=7
+SALT_ROUNDS=12
+
+# Optional integrations:
+# GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+# GEMINI_MODEL=YOUR_SUPPORTED_MODEL
+# CLOUDINARY_CLOUD_NAME=YOUR_CLOUD_NAME
+# CLOUDINARY_API_KEY=YOUR_CLOUDINARY_KEY
+# CLOUDINARY_API_SECRET=YOUR_CLOUDINARY_SECRET
+# LOG_LEVEL=debug
+```
+
+| Setting | Purpose |
+| :--- | :--- |
+| `DATABASE_URL` | Application runtime connection; a provider’s pooled URL may be used. |
+| `DIRECT_URL` | Direct PostgreSQL connection for Prisma CLI and migrations. |
+| `GOOGLE_CLIENT_ID` | Must match the web client ID used by the frontend. |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Independent random signing secrets; generate each with `openssl rand -hex 32`. |
+| `JWT_ACCESS_EXPIRES_IN_MINUTES`, `JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS`, `SALT_ROUNDS` | Required token lifetime and hashing configuration. Values shown above are examples. |
+| `NODE_ENV`, `PORT`, `CLIENT_URL`, `LOG_LEVEL` | Runtime mode, listening port, allowed frontend origin, and logging. |
+| `GEMINI_*`, `CLOUDINARY_*` | Optional feature credentials and model override; keep all API secrets server-side. |
+
+Use the provider’s recommended TLS settings for hosted PostgreSQL. Never commit `.env` files or real credentials.
+
+Then run:
+
 ```bash
 cd server
-npm install
-npx prisma migrate dev
+npm ci
+npx prisma migrate deploy
 npm run start:dev
 ```
 
-**Frontend**
+`migrate deploy` applies the checked-in migrations to your development database. Use `npx prisma migrate dev` only for creating new migrations against an isolated development setup.
+
+### 3. Configure and start the frontend
+
+In a second terminal, open [`client/src/environments/environment.development.ts`](client/src/environments/environment.development.ts) and set `GOOGLE_CLIENT_ID` to the matching OAuth web client ID. Keep `apiUrl` as `/api/v1` (proxied by the Angular development server) and `socketUrl` as `http://localhost:3000` unless you changed the backend port.
+
 ```bash
-cd client
-npm install
+cd collab-docs/client
+npm ci
 npm start
 ```
 
-## Project Structure
+| Local endpoint | URL |
+| :--- | :--- |
+| Web application | `http://localhost:4200` |
+| REST API base | `http://localhost:3000/api/v1` |
+| Swagger (non-production only) | `http://localhost:3000/api/docs` |
+| Database-aware health check | `http://localhost:3000/api/v1/health` |
 
-<pre>
+## API and WebSocket interfaces
+
+REST routes are prefixed with `/api/v1`. For request and response schemas, use local Swagger documentation.
+
+| Domain | Representative routes |
+| :--- | :--- |
+| Authentication | `POST /auth/google`, `POST /auth/refresh`, `POST /auth/logout` |
+| Users | `GET /users/me`, `PATCH /users/me`, `GET /users/search` |
+| Documents | `GET /docs`, `POST /docs`, `GET /docs/:id`, `PATCH /docs/:id`, `DELETE /docs/:id`, `POST /docs/:id/copy` |
+| Sharing | `POST /share/email`, `POST /share/request-access`, `PATCH /share/resolve-request/:notificationId` |
+| Notifications | `GET /notifications`, `PATCH /notifications/:id/read` |
+| AI | `POST /ai/action`, `POST /ai/chat`, `POST /ai/action/stream`, `POST /ai/chat/stream` |
+| Health | `GET /health` |
+
+| Socket.IO namespace | Purpose | Event examples |
+| :--- | :--- | :--- |
+| `/docs` | Document room, collaborative state, and access lifecycle | `sync`, `session`, `update`, `awareness-update`, `access-revoked`, `document-deleted` |
+| `/user` | User-specific notifications | `notification` |
+
+## Repository layout
+
+```text
 collab-docs/
-├── <a href="./client/">client/</a>         # Angular frontend
-├── <a href="./server/">server/</a>         # NestJS backend
-├── <a href="./wiki/">wiki/</a>           # Project architechture
-├── <a href="./.husky/">.husky/</a>         # Git hooks
-├── <a href="./.vscode/">.vscode/</a>        # VS Code configuration
-├── <a href="./.gitignore">.gitignore</a>
-├── <a href="./package.json">package.json</a>
-├── <a href="./package-lock.json">package-lock.json</a>
-└── <a href="./README.md">README.md</a>
-</pre>
+├── client/                    # Angular application
+│   ├── public/                # Static assets and cover templates
+│   └── src/app/
+│       ├── core/               # API services, auth, guards, interceptors
+│       ├── layout/             # Application shell
+│       ├── pages/              # Workspace, editor, AI, login and profile
+│       └── shared/             # Reusable UI, presence and sharing components
+├── server/                    # NestJS application
+│   ├── prisma/                # Schema and versioned migrations
+│   └── src/                   # Feature modules and cross-cutting services
+│       ├── auth/              # Google sign-in and token lifecycle
+│       ├── collab/            # Socket gateway and Yjs lifecycle
+│       ├── docs/              # Document management
+│       ├── share/             # Grants and access requests
+│       ├── notifications/     # Stored and live notifications
+│       ├── ai/                 # Gemini integration
+│       ├── cloudinary/         # Cover image integration
+│       └── common/             # Shared validation, logging and utilities
+├── wiki/                      # Additional architecture material
+├── .github/workflows/         # Production health monitoring
+└── LICENSE
+```
+
+## Quality checks and testing
+
+Install dependencies for the root, server and client first. Run the following commands from the repository root:
+
+```bash
+npm run lint                        # Server + client lint
+npm run build --prefix server       # Compile NestJS
+npm run build --prefix client       # Production Angular build
+```
+
+The server provides Jest scripts (`npm test --prefix server`, `npm run test:cov --prefix server`) and the client provides Angular/Vitest (`npm test --prefix client`). These are configured entry points, but the repository does not currently contain tracked unit or integration spec files. A complete automated regression suite is not yet established; the root `npm test` is a placeholder.
+
+The [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled API/database probe, not a build or test pipeline. Husky runs formatting and linting on commits.
+
+### Manual smoke test
+
+When running an isolated environment, use distinct test Google accounts:
+
+1. Create a document and grant the second account `EDITOR` access.
+2. Open it in two sessions, type and format text in both, and verify convergence and presence.
+3. Grant `VIEWER` access to a separate account and confirm editing is blocked.
+4. Revoke access, verify the live session disconnects, and confirm reopening is denied (with link access disabled).
+5. Allow a snapshot to persist, reopen the document, and verify its content.
+6. Exercise notification, PDF export, AI, and cover upload flows where credentials are configured.
+
+## Deployment and security
+
+| Service | Configuration |
+| :--- | :--- |
+| Frontend · Vercel | Root directory `client`, Angular production build, SPA rewrites in [vercel.json](client/vercel.json). Set API and socket origins in the production environment file. |
+| Backend · Render | Root directory `server`, `npm ci` and `npm run build`, then `npm run start:prod`. Set production environment variables securely and apply reviewed Prisma migrations before starting a release. |
+| PostgreSQL | Separate runtime and migration credentials where possible; use supported TLS settings, and back up data before schema changes. |
+
+Authentication uses a Google identity token validated on the server, short-lived JWT access tokens, and rotated refresh tokens stored as hashes. The refresh cookie is `HttpOnly`, and production sets `Secure`. The application also has DTO validation, CORS origin configuration, REST throttling, and server-side document access checks.
+
+For production configuration, use HTTPS, register the frontend origin with Google, set `NODE_ENV=production`, and keep frontend and backend URLs consistent. Cross-site refresh cookies depend on browser policy. Avoid writing document content, access/refresh tokens, and provider keys to logs. Use only non-sensitive content when invoking external AI services; requests can include document context and prompts sent to Gemini.
+
+## License
+
+Copyright © 2026 **Chhatarapati Chandril**. All rights reserved.
+
+CollabDocs is publicly viewable for personal learning and educational reference under the [Chhatarapati Chandril Proprietary Project License (CCPPL)](LICENSE). It is not an open-source license; reuse, modification, redistribution, and commercial use require prior written permission from the copyright holder.
+
+Built by [Chhatarapati Chandril](https://github.com/Chhatarapati-Chandril).
