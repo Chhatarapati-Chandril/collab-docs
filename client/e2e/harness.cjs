@@ -49,21 +49,78 @@ const mime = {
 };
 let backendChild,
     staticServer,
-    stopping = false;
+    stopping = false,
+    switching = false;
+const expectedStops = new WeakSet();
+const running = (child) => child && child.exitCode === null && child.signalCode === null;
+async function stopBackend() {
+    const child = backendChild;
+    if (!running(child)) return;
+    expectedStops.add(child);
+    child.kill('SIGTERM');
+    for (let i = 0; i < 100 && running(child); i++) await delay(50);
+    if (running(child)) {
+        child.kill('SIGKILL');
+        throw new Error('Backend failed to stop within 5s');
+    }
+}
 const cleanup = async () => {
     if (stopping) return;
     stopping = true;
     if (staticServer) staticServer.close();
-    if (backendChild && backendChild.exitCode === null) {
-        backendChild.kill('SIGTERM');
-        for (let i = 0; i < 100 && backendChild.exitCode === null; i++) await delay(50);
-        if (backendChild.exitCode === null) {
-            console.error('Backend failed to stop within 5s');
-            backendChild.kill('SIGKILL');
-            process.exitCode = 1;
-        }
+    try {
+        await stopBackend();
+    } catch (error) {
+        console.error(error.message);
+        process.exitCode = 1;
     }
 };
+async function startBackend(fenced) {
+    const child = spawn(
+        process.execPath,
+        ['--require', resolve(__dirname, 'mock-google.cjs'), resolve(backend, 'dist/main.js')],
+        {
+            cwd: backend,
+            env: { ...env, COLLABDOCS_MIGRATION_FENCE: String(fenced) },
+            stdio: 'inherit',
+        },
+    );
+    backendChild = child;
+    child.once('exit', (status) => {
+        if (!stopping && !expectedStops.has(child)) {
+            console.error('Backend exited unexpectedly:', status);
+            process.exit(1);
+        }
+    });
+    for (let i = 0; i < 100; i++) {
+        if (!running(child)) throw new Error('Backend did not start');
+        try {
+            const response = await fetch('http://127.0.0.1:3000/api/v1/health/live', {
+                signal: AbortSignal.timeout(500),
+            });
+            if (
+                response.ok &&
+                response.headers.get('X-CollabDocs-Migration-Fence') === String(fenced)
+            ) {
+                // Only normal-mode setup needs readiness. Fence status is
+                // process-only; never wake the DB to detect maintenance.
+                if (
+                    fenced ||
+                    (
+                        await fetch('http://127.0.0.1:3000/api/v1/health', {
+                            signal: AbortSignal.timeout(500),
+                        })
+                    ).ok
+                )
+                    return;
+            }
+        } catch {
+            /* wait for process boot */
+        }
+        await delay(200);
+    }
+    throw new Error('Real backend startup failed');
+}
 async function start() {
     const pool = new Pool({ connectionString: testUrl });
     try {
@@ -82,35 +139,30 @@ async function start() {
     } finally {
         await pool.end();
     }
-    backendChild = spawn(
-        process.execPath,
-        ['--require', resolve(__dirname, 'mock-google.cjs'), resolve(backend, 'dist/main.js')],
-        {
-            cwd: backend,
-            env,
-            stdio: 'inherit',
-        },
-    );
-    backendChild.once('exit', (status) => {
-        if (!stopping) {
-            console.error('Backend exited unexpectedly:', status);
-            process.exit(1);
-        }
-    });
-    let ready = false;
-    for (let i = 0; i < 100; i++) {
-        if (backendChild.exitCode !== null) throw new Error('Backend did not start');
-        try {
-            ready = (await fetch('http://127.0.0.1:3000/api/v1/health')).ok;
-            if (ready) break;
-        } catch {
-            /* wait for process boot */
-        }
-        await delay(200);
-    }
-    assert.ok(ready, 'Real backend readiness failed');
-    staticServer = createServer((req, res) => {
+    await startBackend(false);
+    staticServer = createServer(async (req, res) => {
         const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1:4200').pathname);
+        // Test harness only, bound to loopback and never part of the production
+        // Angular/Nest runtime. Restart real backend processes, not a fake flag.
+        if (req.method === 'POST' && /^\/__e2e\/fence\/(true|false)$/.test(pathname)) {
+            if (switching || stopping) {
+                res.writeHead(409).end();
+                return;
+            }
+            switching = true;
+            try {
+                await stopBackend();
+                await startBackend(pathname.endsWith('/true'));
+                res.writeHead(204).end();
+            } catch (error) {
+                console.error('E2E backend restart failed:', error.message);
+                res.writeHead(500).end();
+            } finally {
+                switching = false;
+            }
+            return;
+        }
+
         let file = resolve(frontend, '.' + pathname);
         if (!file.startsWith(frontend + sep) && file !== frontend) {
             res.writeHead(403).end();

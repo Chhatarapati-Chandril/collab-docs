@@ -1,0 +1,52 @@
+<dialog
+    #page
+    class="maintenance-page"
+    aria-modal="true"
+    aria-labelledby="maintenance-title"
+    aria-describedby="maintenance-description"
+    (cancel)="$event.preventDefault()"
+>
+    <main class="maintenance-content">
+        <p class="wordmark">CollabDocs</p>
+        <div class="maintenance-icon" aria-hidden="true">
+            <svg
+                viewBox="0 0 64 64"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+            >
+                <path d="M15 7h24l10 10v35a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5V12a5 5 0 0 1 5-5Z" />
+                <path d="M39 7v10h10M19 27h21M19 36h15M19 45h10" />
+                <circle cx="49" cy="49" r="9" fill="var(--mat-sys-surface)" />
+                <path d="M49 44v5l3 2" />
+            </svg>
+        </div>
+        <p class="eyebrow">Maintenance in progress</p>
+        <h1 id="maintenance-title">We’ll be right back.</h1>
+        <p id="maintenance-description">
+            CollabDocs is temporarily unavailable while maintenance is in progress. This page will
+            return to the app automatically when the service is ready.
+        </p>
+        <p class="keep-open">
+            If you were editing a document, keep this tab open so your local changes can reconnect.
+            Please don’t refresh or close it.
+        </p>
+        <button
+            type="button"
+            class="retry-button"
+            [disabled]="maintenance.checking()"
+            (click)="maintenance.retry()"
+        >
+            {{ maintenance.checking() ? 'Checking…' : 'Check again' }}
+        </button>
+        <p class="status" aria-live="polite">
+            {{
+                maintenance.checking()
+                    ? 'Checking service status…'
+                    : 'Waiting for maintenance to finish'
+            }}
+        </p>
+    </main>
+</dialog>

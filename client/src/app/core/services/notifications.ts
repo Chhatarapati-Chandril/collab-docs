@@ -5,6 +5,7 @@ import { ApiResponse } from '../models/api-response.model';
 import { AppNotification } from '../models/notification.model';
 import { environment } from '../../../environments/environment';
 import { Auth } from './auth';
+import { Maintenance } from './maintenance';
 import { io, Socket } from 'socket.io-client';
 
 @Injectable({ providedIn: 'root' })
@@ -45,6 +46,7 @@ export class Notifications {
 
     private socket: Socket | null = null;
     private auth = inject(Auth);
+    private maintenance = inject(Maintenance);
     private zone = inject(NgZone);
 
     async requestNotificationPermission(): Promise<void> {
@@ -77,16 +79,17 @@ export class Notifications {
     }
 
     connectSocket(_token: string) {
-        if (this.socket) return;
+        if (this.socket || this.maintenance.active()) return;
         const generation = this.auth.sessionGeneration;
         let attemptedToken: string | null = null;
         let retriedAuth = false;
         const socket = io(`${environment.socketUrl}/user`, {
             autoConnect: false,
             auth: (callback) => {
+                if (this.maintenance.active()) return;
                 void firstValueFrom(this.auth.socketToken$()).then(
                     (token) => {
-                        if (this.socket === socket) {
+                        if (this.socket === socket && !this.maintenance.active()) {
                             attemptedToken = token;
                             callback({ token });
                         }
@@ -100,16 +103,29 @@ export class Notifications {
         this.socket = socket;
         // This gateway disconnects the namespace explicitly on auth failure.
         // A transport disconnect is handled by Socket.IO's own reconnect.
+        socket.on('connect_error', () => this.maintenance.checkSoon());
         socket.on('disconnect', (reason) => {
+            this.maintenance.checkSoon();
             if (reason !== 'io server disconnect') {
                 retriedAuth = false;
                 return;
             }
-            if (retriedAuth || this.socket !== socket || !this.auth.accessToken) return;
+            if (
+                this.maintenance.active() ||
+                retriedAuth ||
+                this.socket !== socket ||
+                !this.auth.accessToken
+            )
+                return;
             retriedAuth = true;
             void firstValueFrom(this.auth.refreshRejectedToken$(attemptedToken, generation)).then(
                 () => {
-                    if (this.socket === socket && this.auth.accessToken) socket.connect();
+                    if (
+                        this.socket === socket &&
+                        this.auth.accessToken &&
+                        !this.maintenance.active()
+                    )
+                        socket.connect();
                 },
                 () => {
                     if (this.socket === socket) this.disconnectSocket();

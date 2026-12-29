@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { Router } from '@angular/router';
@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api-response.model';
 import { AiActionPayload, AiChatPayload, AiResponse } from '../models/ai.model';
 import { Auth } from './auth';
+import { Maintenance, MAINTENANCE_HEADER, MAINTENANCE_MESSAGE } from './maintenance';
 import { sanitizeAiErrorMessage } from '../utils/markdown-to-html.util';
 
 export interface StreamCallbacks {
@@ -18,6 +19,7 @@ export interface StreamCallbacks {
 export class Ai {
     private http = inject(HttpClient);
     private authService = inject(Auth);
+    private maintenance = inject(Maintenance);
     private router = inject(Router);
     private baseUrl = `${environment.apiUrl}/ai`;
 
@@ -74,6 +76,10 @@ export class Ai {
 
         try {
             signal?.throwIfAborted();
+            if (this.maintenance.active()) {
+                callbacks.onError(MAINTENANCE_MESSAGE);
+                return;
+            }
             const originalToken = this.authService.accessToken;
             const generation = this.authService.sessionGeneration;
             let response = await send(originalToken);
@@ -96,9 +102,24 @@ export class Ai {
                     throw err;
                 }
                 signal?.throwIfAborted();
+                if (this.maintenance.active()) {
+                    callbacks.onError(MAINTENANCE_MESSAGE);
+                    return;
+                }
                 response = await send(token);
             }
 
+            if (response.status === 503 && response.headers.get(MAINTENANCE_HEADER) === 'true') {
+                this.maintenance.observeError(
+                    new HttpErrorResponse({
+                        status: response.status,
+                        headers: new HttpHeaders({ [MAINTENANCE_HEADER]: 'true' }),
+                    }),
+                );
+                callbacks.onError(MAINTENANCE_MESSAGE);
+                return;
+            }
+            if (response.status === 503) this.maintenance.checkSoon();
             if (!response.ok) {
                 let errorMsg = `Server returned ${response.status}: ${response.statusText}`;
                 try {
@@ -174,6 +195,10 @@ export class Ai {
             if (signal?.aborted) {
                 // Aborted by user - complete cleanly
                 callbacks.onComplete();
+                return;
+            }
+            if (this.maintenance.active()) {
+                callbacks.onError(MAINTENANCE_MESSAGE);
                 return;
             }
             const message = err instanceof Error ? err.message : String(err);

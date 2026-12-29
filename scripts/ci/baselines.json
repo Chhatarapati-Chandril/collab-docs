@@ -130,6 +130,10 @@
   },
   "frontend": {
     "tests": [
+      "src/app/app-maintenance.spec.ts :: App maintenance startup and route preservation checks an opaque refresh failure before routing when the backend fences between initial probe and auth",
+      "src/app/app-maintenance.spec.ts :: App maintenance startup and route preservation keeps the routed editor mounted/inert under maintenance and restores the same element and URL",
+      "src/app/app-maintenance.spec.ts :: App maintenance startup and route preservation lets ordinary unavailable initial probe follow normal bootstrap rather than showing maintenance",
+      "src/app/app-maintenance.spec.ts :: App maintenance startup and route preservation starts with maintenance probe, holds auth and bootstrap while fenced, restores session after explicit false",
       "src/app/core/guards/guards.spec.ts :: Route access after bootstrap allows a restored authenticated session and redirects away from login",
       "src/app/core/guards/guards.spec.ts :: Route access after bootstrap lets a visitor enter login after bootstrap without redirecting",
       "src/app/core/guards/guards.spec.ts :: Route access after bootstrap waits for bootstrap before redirecting anonymous visitors to login",
@@ -139,7 +143,9 @@
       "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary retries a failed request exactly once preserving method, URL and body after profile restoration",
       "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary reuses already rotated credentials for a late original 401",
       "src/app/core/services/ai.spec.ts :: AI stream authentication cancels the waiting stream without retrying or interrupting shared rotation",
+      "src/app/core/services/ai.spec.ts :: AI stream authentication detects explicit maintenance from the streaming HTTP response without replaying the request",
       "src/app/core/services/ai.spec.ts :: AI stream authentication does not retry after receiving partial output",
+      "src/app/core/services/ai.spec.ts :: AI stream authentication does not start external AI streaming transport while maintenance is confirmed",
       "src/app/core/services/ai.spec.ts :: AI stream authentication reassembles split UTF-8 stream events and respects the terminal marker",
       "src/app/core/services/ai.spec.ts :: AI stream authentication redirects on expired refresh session without retry",
       "src/app/core/services/ai.spec.ts :: AI stream authentication refreshes once on initial 401 and streams the retried response",
@@ -150,10 +156,22 @@
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle logout waits for pending cookie rotation and cannot restore session",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle settles every waiter on failure and allows a new attempt",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle temporary refresh failure preserves the previous session for collaboration recovery",
+      "src/app/core/services/google-identity.spec.ts :: Deferred Google identity SDK does not create a script while maintenance is confirmed",
+      "src/app/core/services/google-identity.spec.ts :: Deferred Google identity SDK removes failed script and permits a fresh retry",
+      "src/app/core/services/google-identity.spec.ts :: Deferred Google identity SDK single-flights the normal SDK request and uses loaded identity without duplicate script",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling blocks further writes and auth refresh after explicit API response; preserves original error",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling cancels an in-flight health check and all timers when the application is destroyed",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling coalesces repeated transport errors into one bounded liveness check",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling does not classify healthy legacy response, network or ordinary server failures as maintenance",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling enters verified maintenance without credentials; recovery waits for explicit false",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling ignores an earlier normal probe when newer explicit maintenance evidence arrived",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling single-flights manual retry and suppresses polling while hidden, resumes upon visibility",
+      "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling times out an unknown bootstrap check without falsely declaring maintenance",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect applies remote Yjs updates idempotently without echoing them to the server",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not complete a disconnected socket handshake after refresh",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect keeps unacknowledged Yjs edits through transient authorization failure and replays after authorized sync",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect never sends local Yjs updates from a viewer and stops reconnect after document deletion",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect pauses transport during confirmed maintenance and replays local edits without destroying the Y.Doc",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect reconnects both namespaces with one refreshed token and no duplicate notification socket",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains pending local revisions when an acknowledgement is lost and replays idempotently",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries an explicit auth rejection once, not a revoked document",
@@ -170,6 +188,8 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard optimistic rename rolls back on server rejection",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders loading, sorted documents and owned/shared filters; opens a selected document",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions prepends new realtime notification and drops component subscription on destroy",
@@ -180,6 +200,7 @@
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing validates input without mutating profile and cancels to original identity",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog renders the caller-provided title and labels",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
+      "src/app/shared/maintenance-page/maintenance-page.spec.ts :: Branded maintenance overlay uses a non-dismissable modal, accessible title and manual retry; avoids fake ETA or reload",
       "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator does not display before the first successful connection",
       "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator shows loss of connectivity, reconnecting, and hides on recovery",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls blocks invalid email and displays failed invite without claiming success",
@@ -199,6 +220,7 @@
         "src/app/core/guards/no-auth-guard.ts",
         "src/app/core/interceptors/auth-interceptor.ts",
         "src/app/core/interceptors/logging-interceptor.ts",
+        "src/app/core/interceptors/maintenance-interceptor.ts",
         "src/app/core/models/ai.model.ts",
         "src/app/core/models/api-response.model.ts",
         "src/app/core/models/doc.model.ts",
@@ -211,6 +233,8 @@
         "src/app/core/services/auth.ts",
         "src/app/core/services/collab.ts",
         "src/app/core/services/docs.ts",
+        "src/app/core/services/google-identity.ts",
+        "src/app/core/services/maintenance.ts",
         "src/app/core/services/notifications.ts",
         "src/app/core/services/share.ts",
         "src/app/core/services/theme.ts",
@@ -236,6 +260,7 @@
         "src/app/shared/confirm-dialog/confirm-dialog.ts",
         "src/app/shared/cover-dialog/cover-dialog.ts",
         "src/app/shared/doc-card/doc-card.ts",
+        "src/app/shared/maintenance-page/maintenance-page.ts",
         "src/app/shared/navbar/navbar.ts",
         "src/app/shared/notification-badge/notification-badge.ts",
         "src/app/shared/offline-indicator/offline-indicator.constants.ts",
@@ -255,24 +280,24 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1095,
-          "total": 2149
+          "covered": 1384,
+          "total": 2376
         },
         "branches": {
-          "covered": 512,
-          "total": 1086
+          "covered": 721,
+          "total": 1282
         },
         "functions": {
-          "covered": 190,
-          "total": 449
+          "covered": 243,
+          "total": 486
         },
         "lines": {
-          "covered": 971,
-          "total": 1910
+          "covered": 1218,
+          "total": 2087
         }
       }
     },
-    "measurement": "Test-only frontend expansion on release 87c9e9bfac4cc248fce096e9720ea89e2443c9cd; two identical isolated Node 24.24.0 runs."
+    "measurement": "Maintenance UX on main a02cc99139a49668b68d32c1515c5ec287b3b8ef; two identical isolated Node 24.24.0 reports from 79 executed Angular/Vitest tests. No previous floor lowered."
   },
   "postgres": {
     "integration": {

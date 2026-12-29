@@ -9,6 +9,40 @@ The immutable process-start environment flag is **`COLLABDOCS_MIGRATION_FENCE=tr
 - Everything else, including GET application endpoints, auth/refresh/logout, other HTTP methods even on health paths, CORS preflight, Engine.IO polling and raw websocket/CONNECT upgrades, receives 503 with `Retry-After: 60`, a maintenance message, and `Cache-Control: no-store`. CORS for the configured frontend is applied before the fence so the browser can process the 503. No socket authentication or session is created.
 - Health responses in either mode contain `X-CollabDocs-Migration-Fence: true|false` and `X-CollabDocs-Boot-ID` (random per process; not a credential). Fenced denial responses carry the same headers. Boot logs record `mode=normal|fenced bootId=...`. Normal graceful shutdown logs `Collaboration drain complete: all active checkpoints flushed` before `Database disconnected`; a flush error is not success.
 
+## Branded frontend maintenance page
+
+After both frontend and fence-capable backend builds are deployed, the Angular
+app detects deliberate maintenance automatically using the existing exposed
+`X-CollabDocs-Migration-Fence` header on `GET /api/v1/health/live` (not database
+readiness and not a generic HTTP 503). Confirmed `true` displays a modal
+CollabDocs maintenance page and holds auth/normal API calls. Only an explicit
+`false` response dismisses a known fence; network or database failure does not
+invent a maintenance state or clear a confirmed fence.
+
+The app checks on startup, on visible-tab transport failures (throttled), every
+60 seconds while visible in normal mode and approximately every 10 seconds
+while visibly fenced, or when the user chooses **Check again**. Checks are
+single-flight and bounded to 10 seconds; hidden tabs do not poll and recheck
+when visible. The probe has no bearer token or credentialed CORS request and
+does not invoke Prisma or Neon readiness. Active visible tabs do incur a small
+process-only heartbeat; no background tab or DB wake is necessary. No ETA is
+displayed and **Check again** cannot change backend mode.
+
+For an already opened document, the modal leaves the router and editor/Yjs
+instance mounted, pauses the realtime transport without discarding pending
+local revisions, and resumes authorized sync on normal restart. Keep the tab
+open; closing/reloading, expired sessions or revoked access still have their
+normal recovery limits. The page is not a guarantee of browser-local
+durability. A deliberate maintenance response also blocks new frontend writes,
+refresh and AI requests; the backend fence remains the authoritative write
+barrier. Google identity SDK loads lazily only when the normal Login view is
+ready, rather than when a fenced tab first opens.
+
+Enabling/disabling remains an explicit operator boot setting and restart:
+`true` on the intended backend instance, `false` on a fresh normal one. During
+overlapping deployments, a public maintenance page is **not** proof that a prior
+normal writer has drained or stopped. Follow the release order below.
+
 ## Required release order
 
 **No production migration should occur without an independently verified backup and explicit cutover approval.** The fence is not a paid Render maintenance-mode feature or a database ACL. Keep connection URLs, credentials, cookies, dump contents and row values in protected channels/files only; never print them in logs, terminal output, PRs or chat. Use only non-sensitive boot headers, aggregate checks and status codes as deployment evidence.

@@ -1,11 +1,12 @@
 # Browser end-to-end verification
 
-The required `Browser end-to-end` job uses Playwright Chromium, a built Angular app with a loopback-only E2E environment, the exact backend artifact produced by the validated backend job, and a fresh PostgreSQL 17 database with all migrations. The actual Nest bootstrap, auth routes, HTTP-only refresh cookie, database, Angular router, Quill and Socket.IO are exercised. Only external Google ID token verification is stubbed, in the test harness process; no production auth bypass or test endpoint exists. Browser network is restricted to the two local application origins. AI and Cloudinary credentials are blank. Tests use no live accounts or content.
+The required `Browser end-to-end` job uses Playwright Chromium, a built Angular app with a loopback-only E2E environment, the exact backend artifact produced by the validated backend job, and a fresh PostgreSQL 17 database with all migrations. The actual Nest bootstrap, auth routes, HTTP-only refresh cookie, database, Angular router, Quill and Socket.IO are exercised. External Google ID token verification is stubbed in the test harness process, and the maintenance recovery journey fulfills the SDK script request with a local synthetic script that renders and clicks a test identity button. No external network is contacted; browser network is restricted to the two local application origins. No production auth bypass or test endpoint exists. AI and Cloudinary credentials are blank. Tests use no live accounts or content.
 
 Required workflow manifest:
 - Unauthenticated navigation to a protected editor redirects to sign-in.
 - Owner dashboard → blank creation → rename → actual editor typing → checkpoint → dashboard/fresh editor reopen, with scoped PostgreSQL snapshot verification.
 - Two isolated browser contexts share through the UI, synchronize edits and enforce a live Editor→Viewer downgrade.
+- Real normal→fenced→normal backend processes: active editor gets the maintenance modal in the same tab; fresh visitor keeps protected URL without auth/Google SDK traffic while fenced, automatically recovers to normal Google button and actual synthetic login; existing editor reconnects Live. The harness-only loopback control restarts the actual backend, never a production runtime toggle.
 
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 

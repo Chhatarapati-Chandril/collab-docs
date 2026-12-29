@@ -261,6 +261,17 @@ test(
         const normal = await launch('false');
         const normalLive = await waitLive(normal);
         assert.equal(normalLive.headers['x-collabdocs-migration-fence'], 'false');
+        // The browser's credential-free probe relies on the explicit exposed
+        // header, not readiness, generic 503s or the process status body.
+        const browserNormal = await request(normal.baseUrl)
+            .get('/api/v1/health/live')
+            .set('Origin', 'http://localhost:4200')
+            .expect(200)
+            .expect('X-CollabDocs-Migration-Fence', 'false')
+            .expect('Cache-Control', 'no-store')
+            .expect('Access-Control-Allow-Origin', 'http://localhost:4200');
+        assert.match(browserNormal.headers['access-control-expose-headers'], /X-CollabDocs-Migration-Fence/i);
+
         const oldBootId = normalLive.headers['x-collabdocs-boot-id'];
         assert.ok(oldBootId);
         await request(normal.baseUrl).get('/api/v1/health').expect(200);
@@ -312,6 +323,15 @@ test(
             const live = await waitLive(fenced);
             const bootId = live.headers['x-collabdocs-boot-id'];
             assert.equal(live.headers['x-collabdocs-migration-fence'], 'true');
+            const browserProbe = await request(fenced.baseUrl)
+                .get('/api/v1/health/live')
+                .set('Origin', 'http://localhost:4200')
+                .expect(200)
+                .expect('X-CollabDocs-Migration-Fence', 'true')
+                .expect('Cache-Control', 'no-store')
+                .expect('Access-Control-Allow-Origin', 'http://localhost:4200');
+            assert.match(browserProbe.headers['access-control-expose-headers'], /X-CollabDocs-Migration-Fence/i);
+
             assert.notEqual(bootId, oldBootId);
             const ready = await request(fenced.baseUrl).get('/api/v1/health').expect(200);
             assert.equal(ready.body.checks.database.status, 'ok');
@@ -391,6 +411,13 @@ test(
         try {
             const live = await waitLive(resumed);
             assert.equal(live.headers['x-collabdocs-migration-fence'], 'false');
+            await request(resumed.baseUrl).get('/api/v1/health/live')
+                .set('Origin', 'http://localhost:4200')
+                .expect(200)
+                .expect('X-CollabDocs-Migration-Fence', 'false')
+                .expect('Cache-Control', 'no-store')
+                .expect('Access-Control-Expose-Headers', /X-CollabDocs-Migration-Fence/i);
+
             await request(resumed.baseUrl)
                 .get('/api/v1/docs')
                 .set('Authorization', bearer)
