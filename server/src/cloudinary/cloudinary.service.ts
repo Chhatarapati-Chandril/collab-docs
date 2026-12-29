@@ -1,4 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import { Cron } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary, UploadApiResponse } from 'cloudinary';
 import { PrismaService } from '../prisma/prisma.service';
@@ -44,7 +47,7 @@ export class CloudinaryService {
      * Upload an image buffer to Cloudinary under folder `collabdocs/covers/`
      * Enforces 16:9 responsive optimizations, max 5MB, and allowed image MIME types.
      */
-    async uploadCover(file: Express.Multer.File): Promise<CloudinaryUploadResult> {
+    async uploadCover(userId: string, file: Express.Multer.File): Promise<CloudinaryUploadResult> {
         if (!this.isConfigured) {
             throw new BadRequestException('Cloudinary service is not configured');
         }
@@ -65,10 +68,12 @@ export class CloudinaryService {
             throw new BadRequestException('Image exceeds the maximum upload limit of 5 MB');
         }
 
-        return new Promise<CloudinaryUploadResult>((resolve, reject) => {
+        const publicId = `collabdocs/covers/${randomUUID()}`;
+        const uploaded = await new Promise<CloudinaryUploadResult>((resolve, reject) => {
             const uploadStream = cloudinary.uploader.upload_stream(
                 {
-                    folder: 'collabdocs/covers',
+                    public_id: publicId,
+                    overwrite: false,
                     resource_type: 'image',
                     allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
                     transformation: [
@@ -77,7 +82,7 @@ export class CloudinaryService {
                     ],
                 },
                 (error, result: UploadApiResponse | undefined) => {
-                    if (error || !result) {
+                    if (error || !result || result.public_id !== publicId) {
                         this.logger.error('Failed to upload image to Cloudinary', error);
                         return reject(
                             new BadRequestException('Failed to upload image to Cloudinary'),
@@ -97,41 +102,73 @@ export class CloudinaryService {
 
             uploadStream.end(file.buffer);
         });
+        // Only IDs issued by a successful server upload enter the trusted registry.
+        // If this DB write fails, leave the unattached asset rather than risking an unsafe deletion.
+        await this.prisma.coverAsset.create({
+            data: { publicId, ownerId: userId, secureUrl: uploaded.secureUrl },
+        });
+        return uploaded;
     }
 
-    /**
-     * Safely delete an asset from Cloudinary.
-     * Prevents deleting assets that are still referenced by other documents.
-     */
-    async deleteCover(publicId: string): Promise<boolean> {
-        if (!this.isConfigured || !publicId || !publicId.startsWith('collabdocs/covers/')) {
-            return false;
+    /** Lock registry rows in a stable order before changing document references. */
+    async lockAssets(tx: Prisma.TransactionClient, ids: (string | null | undefined)[]) {
+        for (const publicId of [...new Set(ids.filter((id): id is string => !!id))].sort()) {
+            await tx.$queryRaw`SELECT "publicId" FROM cover_assets WHERE "publicId" = ${publicId} FOR UPDATE`;
         }
+    }
 
+    /** Retire atomically with detaching the last reference; retired IDs cannot be attached again. */
+    async retireUnused(
+        tx: Prisma.TransactionClient,
+        publicId: string | null,
+    ): Promise<string | null> {
+        if (!publicId) return null;
+        const asset = await tx.coverAsset.findUnique({ where: { publicId } });
+        if (!asset || asset.retiredAt) return null; // Legacy / unknown IDs are never deleted.
+        if (await tx.document.count({ where: { coverPublicId: publicId } })) return null;
+        await tx.coverAsset.update({ where: { publicId }, data: { retiredAt: new Date() } });
+        return publicId;
+    }
+
+    /** Only committed, trusted, unreferenced assets can reach the external delete API. */
+    async deleteRetiredCover(publicId: string | null): Promise<void> {
+        if (
+            !this.isConfigured ||
+            !publicId ||
+            !/^collabdocs\/covers\/[0-9a-f-]{36}$/i.test(publicId)
+        )
+            return;
         try {
-            // Check if other documents are referencing this same publicId
-            const usageCount = await this.prisma.document.count({
-                where: { coverPublicId: publicId },
-            });
-
-            // If referenced by more than 1 document, do NOT delete from Cloudinary
-            if (usageCount > 1) {
-                this.logger.log(
-                    `Asset ${publicId} is shared by ${usageCount} documents. Retaining asset.`,
-                );
-                return false;
-            }
-
+            const asset = await this.prisma.coverAsset.findUnique({ where: { publicId } });
+            if (!asset?.retiredAt || asset.deletedAt) return;
+            if (await this.prisma.document.count({ where: { coverPublicId: publicId } })) return;
             const response = (await cloudinary.uploader.destroy(publicId, {
                 resource_type: 'image',
             })) as { result?: string };
-            const resultStatus = response?.result ?? 'unknown';
-            this.logger.log(`Cloudinary asset destroyed: ${publicId} (result: ${resultStatus})`);
-            return resultStatus === 'ok';
+            if (response.result === 'ok' || response.result === 'not found') {
+                await this.prisma.coverAsset.update({
+                    where: { publicId },
+                    data: { deletedAt: new Date() },
+                });
+            } else {
+                this.logger.warn(`Cloudinary cleanup pending for ${publicId}`);
+            }
         } catch (error) {
-            this.logger.error(`Failed to delete Cloudinary asset ${publicId}`, error);
-            return false;
+            // The document mutation already committed. Keep a durable pending retirement for retry.
+            this.logger.error(`Cloudinary cleanup pending for ${publicId}`, error);
         }
+    }
+
+    @Cron('0 3 * * *')
+    async retryRetiredCovers(): Promise<void> {
+        if (!this.isConfigured) return;
+        const pending = await this.prisma.coverAsset.findMany({
+            where: { retiredAt: { not: null }, deletedAt: null },
+            select: { publicId: true },
+            orderBy: { retiredAt: 'asc' },
+            take: 20,
+        });
+        for (const asset of pending) await this.deleteRetiredCover(asset.publicId);
     }
 
     /**
