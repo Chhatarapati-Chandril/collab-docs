@@ -1,11 +1,28 @@
 {
   "backend-unit": {
     "tests": [
+      "src/ai/ai.prompts.spec.ts :: AI prompt boundaries bounds chat document context and includes a first-turn question",
+      "src/ai/ai.prompts.spec.ts :: AI prompt boundaries continues from the latest context rather than its beginning",
+      "src/ai/ai.prompts.spec.ts :: AI prompt boundaries includes the generation request and bounds existing context",
+      "src/ai/ai.prompts.spec.ts :: AI prompt boundaries keeps chat history roles and final question, with context only in first user message",
+      "src/ai/ai.prompts.spec.ts :: AI prompt boundaries passes requested language and tone to their respective instructions",
+      "src/ai/ai.prompts.spec.ts :: AI prompt boundaries summarizes the selection rather than unrelated document text",
       "src/auth/token.service.spec.ts :: TokenService issues distinct refresh JWTs within the same second",
       "src/auth/token.service.spec.ts :: TokenService rejects invalid or expired JWTs",
       "src/auth/token.service.spec.ts :: TokenService rejects non-positive token lifetime configuration",
       "src/auth/token.service.spec.ts :: TokenService signs and verifies access tokens with the configured lifetime",
       "src/auth/token.service.spec.ts :: TokenService signs refresh tokens with a separate key and a seven-day lifetime",
+      "src/common/constants/permission.constants.spec.ts :: effective document permission always recognizes the actual owner without any grant",
+      "src/common/constants/permission.constants.spec.ts :: effective document permission fails closed on legacy non-owner OWNER grants and invalid public OWNER",
+      "src/common/constants/permission.constants.spec.ts :: effective document permission falls back to public access only when no explicit grant exists",
+      "src/common/constants/permission.constants.spec.ts :: effective document permission gives an explicit viewer precedence over an editor link",
+      "src/common/constants/permission.constants.spec.ts :: effective document permission orders owner, editor and viewer from most to least privilege",
+      "src/common/filters/exception-response.spec.ts :: HTTP exception response classifies errors and extracts only existing exception stacks",
+      "src/common/filters/exception-response.spec.ts :: HTTP exception response handles a string-valued HTTP exception",
+      "src/common/filters/exception-response.spec.ts :: HTTP exception response keeps local diagnostics and handles non-Error thrown values",
+      "src/common/filters/exception-response.spec.ts :: HTTP exception response preserves an explicit unauthorized status and message",
+      "src/common/filters/exception-response.spec.ts :: HTTP exception response preserves explicit validation message arrays and status",
+      "src/common/filters/exception-response.spec.ts :: HTTP exception response redacts unexpected internal errors in production",
       "src/common/hash/hash.service.spec.ts :: HashService hashes and verifies passwords without storing plaintext",
       "src/common/hash/hash.service.spec.ts :: HashService hashes full high-entropy refresh tokens deterministically",
       "src/migration-fence/migration-fence.config.spec.ts :: migration fence configuration requires an explicit true or false, defaulting only an absent flag to false"
@@ -93,19 +110,19 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 45,
+          "covered": 163,
           "total": 1662
         },
         "branches": {
-          "covered": 25,
+          "covered": 93,
           "total": 1116
         },
         "functions": {
-          "covered": 10,
+          "covered": 22,
           "total": 213
         },
         "lines": {
-          "covered": 39,
+          "covered": 155,
           "total": 1540
         }
       }
@@ -113,24 +130,64 @@
   },
   "frontend": {
     "tests": [
+      "src/app/core/guards/guards.spec.ts :: Route access after bootstrap allows a restored authenticated session and redirects away from login",
+      "src/app/core/guards/guards.spec.ts :: Route access after bootstrap lets a visitor enter login after bootstrap without redirecting",
+      "src/app/core/guards/guards.spec.ts :: Route access after bootstrap waits for bootstrap before redirecting anonymous visitors to login",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary clears session and redirects when profile lookup rejects rotated credentials without another refresh",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary does not recurse on profile 401, explicit skip requests, or retry 401",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary reports network/server failures without retrying or treating forbidden as session expiry",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary retries a failed request exactly once preserving method, URL and body after profile restoration",
+      "src/app/core/interceptors/interceptors.spec.ts :: HTTP interception at the transport boundary reuses already rotated credentials for a late original 401",
       "src/app/core/services/ai.spec.ts :: AI stream authentication cancels the waiting stream without retrying or interrupting shared rotation",
       "src/app/core/services/ai.spec.ts :: AI stream authentication does not retry after receiving partial output",
+      "src/app/core/services/ai.spec.ts :: AI stream authentication reassembles split UTF-8 stream events and respects the terminal marker",
       "src/app/core/services/ai.spec.ts :: AI stream authentication redirects on expired refresh session without retry",
       "src/app/core/services/ai.spec.ts :: AI stream authentication refreshes once on initial 401 and streams the retried response",
+      "src/app/core/services/ai.spec.ts :: AI stream authentication reports quota pressure without attempting auth refresh or completing the stream",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle cannot restore a cleared session from a late response",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle fans out a failed refresh to multiple original 401 requests",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle holds a single refresh through profile lookup even if the leader unsubscribes",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle logout waits for pending cookie rotation and cannot restore session",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle settles every waiter on failure and allows a new attempt",
       "src/app/core/services/auth.spec.ts :: Auth refresh lifecycle temporary refresh failure preserves the previous session for collaboration recovery",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect applies remote Yjs updates idempotently without echoing them to the server",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not complete a disconnected socket handshake after refresh",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect keeps unacknowledged Yjs edits through transient authorization failure and replays after authorized sync",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect never sends local Yjs updates from a viewer and stops reconnect after document deletion",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect reconnects both namespaces with one refreshed token and no duplicate notification socket",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains pending local revisions when an acknowledgement is lost and replays idempotently",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries an explicit auth rejection once, not a revoked document",
+      "src/app/core/utils/http-error.util.spec.ts :: API error extraction extracts structured validation and authorization errors",
+      "src/app/core/utils/http-error.util.spec.ts :: API error extraction uses caller fallback for non-JSON, missing and non-string errors",
+      "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary converts structured provider failure into readable error without raw JSON or provider quota detail",
+      "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary renders Markdown headings, emphasis and lists as semantic elements",
+      "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary retains rich text and safe HTTPS link while removing dangerous elements and attributes",
+      "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery keeps request retryable and does not claim success after server rejection",
+      "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery offers access request instead of editor content for a 403; sends selected role and disables a completed request",
+      "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery renders not-found error, not an access request form, for missing documents",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard navigates only after successful blank creation and surfaces creation failure",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard never deletes on cancel, and removes the confirmed document only after server success",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard optimistic rename rolls back on server rejection",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders loading, sorted documents and owned/shared filters; opens a selected document",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions prepends new realtime notification and drops component subscription on destroy",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders previously resolved requests without new mutation controls",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders unread access request, marks read once and updates the service counter only on acknowledgement",
+      "src/app/pages/profile/profile.spec.ts :: Rendered profile editing keeps input actionable and old global identity when update fails",
+      "src/app/pages/profile/profile.spec.ts :: Rendered profile editing updates profile only after PATCH and profile refetch; reflects identity globally",
+      "src/app/pages/profile/profile.spec.ts :: Rendered profile editing validates input without mutating profile and cancels to original identity",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog renders the caller-provided title and labels",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
       "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator does not display before the first successful connection",
-      "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator shows loss of connectivity, reconnecting, and hides on recovery"
+      "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator shows loss of connectivity, reconnecting, and hides on recovery",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls blocks invalid email and displays failed invite without claiming success",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls hides mutation controls from non-owners and disables all role selections",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps existing permission after failed update and renders new permission only upon successful change",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps link access unchanged on failed mutation and sends null for explicit restriction",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls revokes only after confirmation and server success",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success"
     ],
     "coverage": {
       "files": [
@@ -198,40 +255,54 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 461,
-          "total": 1953
+          "covered": 1095,
+          "total": 2149
         },
         "branches": {
-          "covered": 227,
-          "total": 839
+          "covered": 512,
+          "total": 1086
         },
         "functions": {
-          "covered": 75,
-          "total": 423
+          "covered": 190,
+          "total": 449
         },
         "lines": {
-          "covered": 416,
-          "total": 1776
+          "covered": 971,
+          "total": 1910
         }
       }
-    }
+    },
+    "measurement": "Test-only frontend expansion on release 87c9e9bfac4cc248fce096e9720ea89e2443c9cd; two identical isolated Node 24.24.0 runs."
   },
   "postgres": {
     "integration": {
       "tests": [
         "test/migration-fence.integration.test.cjs :: actual normal process drains and exits before a fenced startup; no HTTP/socket mutation survives",
         "test/migration-fence.integration.test.cjs :: fenced liveness is independent of unavailable PostgreSQL, and malformed flag refuses boot",
+        "test/postgres.integration.test.cjs :: AI API validates and authorizes before contacting the provider; handles missing provider and model fallback",
+        "test/postgres.integration.test.cjs :: AI SSE streams ordered provider chunks and marks partial failures without replay or false completion",
+        "test/postgres.integration.test.cjs :: AI nonstream chat uses structured history and streaming action retries before output only",
         "test/postgres.integration.test.cjs :: access request, duplicate protection, owner approval and revocation",
         "test/postgres.integration.test.cjs :: access requests resolve exactly once even when read and when decisions race",
+        "test/postgres.integration.test.cjs :: authenticated profile update and email search validate input, exclude self and hide stored credentials",
+        "test/postgres.integration.test.cjs :: authentication rejects missing and wrong-kind tokens; database-expired refresh session is consumed safely",
+        "test/postgres.integration.test.cjs :: awareness relays binary presence only inside its document and does not write document data",
+        "test/postgres.integration.test.cjs :: concurrent Yjs edits converge, replay is idempotent, and delete-only updates survive snapshot rehydration",
         "test/postgres.integration.test.cjs :: database health, Google identity verification and guarded routes",
         "test/postgres.integration.test.cjs :: document CRUD, list, input validation, authorization and copying",
+        "test/postgres.integration.test.cjs :: document and user socket namespaces reject unauthorized handshakes without disclosing snapshots",
+        "test/postgres.integration.test.cjs :: document deletion disconnects active peers and cascades permissions and notifications",
+        "test/postgres.integration.test.cjs :: malformed socket updates fail safely without changing persisted state; a later valid edit still succeeds",
+        "test/postgres.integration.test.cjs :: nightly cleanup removes expired sessions and old resolved notifications but retains unread and recent records",
         "test/postgres.integration.test.cjs :: pending requests survive read retention, duplicate creation is serialized, and failed approval rolls back",
         "test/postgres.integration.test.cjs :: public link roles match REST and live sessions, including restriction and explicit precedence",
         "test/postgres.integration.test.cjs :: real WebSocket room relays Yjs updates, rejects viewer writes, revokes live access and persists binary snapshots",
         "test/postgres.integration.test.cjs :: refresh token is hashed at rest, rotated, rejected after rotation and logout",
         "test/postgres.integration.test.cjs :: role downgrade immediately rejects Yjs writes; removal falls back to public viewer",
         "test/postgres.integration.test.cjs :: same-second independent sessions and one-time concurrent refresh",
-        "test/postgres.integration.test.cjs :: temporary PG permission lookup failure disconnects without revocation and permits authorized replay"
+        "test/postgres.integration.test.cjs :: sharing enforces owner-only management and rejects malformed or elevated grants",
+        "test/postgres.integration.test.cjs :: temporary PG permission lookup failure disconnects without revocation and permits authorized replay",
+        "test/postgres.integration.test.cjs :: user notification sockets deliver only to the recipient and REST read mutation is owner scoped"
       ],
       "coverage": {
         "files": [
@@ -256,7 +327,6 @@
           "dist/auth/guards/jwt-auth.guard.js",
           "dist/auth/strategies/jwt.strategy.js",
           "dist/auth/token.service.js",
-          "dist/auth/token.service.spec.js",
           "dist/auth/types/current-user-payload.type.js",
           "dist/auth/types/jwt-payload.type.js",
           "dist/auth/types/login-result.type.js",
@@ -280,7 +350,6 @@
           "dist/common/filters/exception-response.js",
           "dist/common/filters/exception-utils.js",
           "dist/common/hash/hash.service.js",
-          "dist/common/hash/hash.service.spec.js",
           "dist/common/intercepters/serialize.interceptor.js",
           "dist/common/services/database-sweeper.service.js",
           "dist/common/types/request-with-user.type.js",
@@ -300,7 +369,6 @@
           "dist/health/health.types.js",
           "dist/main.js",
           "dist/migration-fence/migration-fence.config.js",
-          "dist/migration-fence/migration-fence.config.spec.js",
           "dist/migration-fence/migration-fence.http.js",
           "dist/migration-fence/migration-fence.module.js",
           "dist/my-logger/my-logger.module.js",
@@ -326,16 +394,16 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4140,
-            "total": 5349
+            "covered": 4604,
+            "total": 5259
           },
           "functions": {
-            "covered": 337,
-            "total": 418
+            "covered": 372,
+            "total": 420
           },
           "branches": {
-            "covered": 576,
-            "total": 933
+            "covered": 687,
+            "total": 1070
           }
         }
       }
@@ -372,7 +440,6 @@
           "dist/auth/guards/jwt-auth.guard.js",
           "dist/auth/strategies/jwt.strategy.js",
           "dist/auth/token.service.js",
-          "dist/auth/token.service.spec.js",
           "dist/auth/types/current-user-payload.type.js",
           "dist/auth/types/jwt-payload.type.js",
           "dist/auth/types/login-result.type.js",
@@ -396,7 +463,6 @@
           "dist/common/filters/exception-response.js",
           "dist/common/filters/exception-utils.js",
           "dist/common/hash/hash.service.js",
-          "dist/common/hash/hash.service.spec.js",
           "dist/common/intercepters/serialize.interceptor.js",
           "dist/common/services/database-sweeper.service.js",
           "dist/common/types/request-with-user.type.js",
@@ -416,7 +482,6 @@
           "dist/health/health.types.js",
           "dist/main.js",
           "dist/migration-fence/migration-fence.config.js",
-          "dist/migration-fence/migration-fence.config.spec.js",
           "dist/migration-fence/migration-fence.http.js",
           "dist/migration-fence/migration-fence.module.js",
           "dist/my-logger/my-logger.module.js",
@@ -443,7 +508,7 @@
         "metrics": {
           "lines": {
             "covered": 3088,
-            "total": 5349
+            "total": 5259
           },
           "functions": {
             "covered": 228,
@@ -458,5 +523,6 @@
     }
   },
   "measuredRelease": "8557b96d017969be1279ae5447d413f831eceba0",
-  "measurement": "Node 24.24.0, PostgreSQL 17.12; lowest observed ratio between two integration/frontend executions; backend unit measured once."
+  "measurement": "Node 24.24.0, PostgreSQL 17.12; lowest observed ratio between two integration/frontend executions; backend unit measured once.",
+  "backendExpansionMeasurement": "Node 24.24.0 and PostgreSQL 17.12; repeated final real PostgreSQL suites twice; backend unit measured twice. Production dist excludes *.spec.ts, so only unexecuted compiled test artifacts were removed from PostgreSQL coverage inventory; no old ratio floor lowered. Frontend baseline unchanged."
 }

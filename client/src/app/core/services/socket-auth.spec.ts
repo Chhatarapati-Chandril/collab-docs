@@ -190,4 +190,85 @@ describe('Socket authentication on reconnect', () => {
             vi.useRealTimers();
         }
     });
+    it('applies remote Yjs updates idempotently without echoing them to the server', () => {
+        const local = collab.connect('synthetic');
+        const socket = sockets[0];
+        const remote = new Y.Doc();
+        try {
+            remote.getText('body').insert(0, 'initial');
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            expect(collab.status()).toBe('connecting');
+            socket.handlers.get('session')!({ role: 'EDITOR', isAnonymous: false });
+            expect(collab.status()).toBe('connected');
+            expect(local.getText('body').toString()).toBe('initial');
+            const vector = Y.encodeStateVector(remote);
+            remote.getText('body').insert(7, ' plus');
+            const update = Y.encodeStateAsUpdate(remote, vector);
+            socket.handlers.get('update')!(update);
+            socket.handlers.get('update')!(update);
+            expect(local.getText('body').toString()).toBe('initial plus');
+            expect(socket.emit.mock.calls.filter((call) => call[0] === 'update')).toHaveLength(0);
+            expect(collab.hasPendingChanges()).toBe(false);
+        } finally {
+            remote.destroy();
+        }
+    });
+
+    it('never sends local Yjs updates from a viewer and stops reconnect after document deletion', async () => {
+        vi.useFakeTimers();
+        const local = collab.connect('synthetic');
+        const socket = sockets[0];
+        const remote = new Y.Doc();
+        try {
+            socket.handlers.get('connect')!();
+            socket.handlers.get('session')!({ role: 'VIEWER', isAnonymous: false });
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            expect(collab.canEdit()).toBe(false);
+            local.getText('body').insert(0, 'must not leave this tab');
+            expect(socket.emit.mock.calls.filter((call) => call[0] === 'update')).toHaveLength(0);
+            socket.handlers.get('document-deleted')!({ message: 'Deleted' });
+            socket.handlers.get('disconnect')!('io server disconnect');
+            expect(collab.documentDeleted()).toBe(true);
+            expect(collab.canEdit()).toBe(false);
+            await vi.advanceTimersByTimeAsync(60000);
+            expect(socket.connect).toHaveBeenCalledTimes(1);
+            expect(socket.disconnect).toHaveBeenCalled();
+        } finally {
+            remote.destroy();
+            vi.useRealTimers();
+        }
+    });
+
+    it('retains pending local revisions when an acknowledgement is lost and replays idempotently', async () => {
+        vi.useFakeTimers();
+        const local = collab.connect('synthetic');
+        const socket = sockets[0];
+        const remote = new Y.Doc();
+        try {
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            socket.handlers.get('session')!({ role: 'EDITOR', isAnonymous: false });
+            local.getText('body').insert(0, 'once');
+            const sent = socket.emit.mock.calls.filter((call) => call[0] === 'update').at(-1)!;
+            // The server accepted the operation but its acknowledgement was lost.
+            Y.applyUpdate(remote, sent[1] as Uint8Array);
+            (sent[2] as (error: Error, accepted: boolean) => void)(new Error('timeout'), false);
+            expect(collab.hasPendingChanges()).toBe(true);
+            expect(collab.status()).toBe('disconnected');
+            await vi.advanceTimersByTimeAsync(1000);
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            socket.handlers.get('session')!({ role: 'EDITOR', isAnonymous: false });
+            const replay = socket.emit.mock.calls.filter((call) => call[0] === 'update').at(-1)!;
+            Y.applyUpdate(remote, replay[1] as Uint8Array);
+            expect(remote.getText('body').toString()).toBe('once');
+            (replay[2] as (error: null, accepted: boolean) => void)(null, true);
+            expect(collab.hasPendingChanges()).toBe(false);
+            expect(collab.status()).toBe('connected');
+        } finally {
+            remote.destroy();
+            vi.useRealTimers();
+        }
+    });
 });
