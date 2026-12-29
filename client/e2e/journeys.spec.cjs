@@ -167,3 +167,97 @@ test('two authenticated browser contexts share, sync and downgrade live editor',
         await Promise.all([owner.close(), collaborator.close()]);
     }
 });
+
+test('real maintenance boot overlays active editor and blocks fresh bootstrap until automatic recovery', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    const visitor = await isolated(browser);
+    let sdkRequests = 0;
+    // Stub the external browser SDK only. No network to Google; clicking the
+    // synthetic button still exercises Angular's ordinary login and backend.
+    await visitor.route('https://accounts.google.com/gsi/client', async (route) => {
+        sdkRequests++;
+        await route.fulfill({
+            status: 200,
+            contentType: 'application/javascript',
+            body: `
+            window.google = {accounts:{id:{
+                initialize(config){window.__fixtureGoogleConfig=config;},
+                renderButton(host){const b=document.createElement("button");
+                    b.textContent="Sign in with Google (fixture)";
+                    b.onclick=()=>window.__fixtureGoogleConfig.callback({credential:"browser-editor-fixture"});
+                    host.replaceChildren(b);},
+                disableAutoSelect(){}
+            }}};
+        `,
+        });
+    });
+    const switchFence = async (enabled) => {
+        const response = await owner.request.post(FRONT + '/__e2e/fence/' + enabled);
+        expect(response.status()).toBe(204);
+    };
+    let fenced = false;
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const page = await dashboard(owner);
+        const { editor, id } = await createBlank(page, 'Maintenance fixture');
+        await editor.pressSequentially('Preserve this draft');
+        await expect(editor).toContainText('Preserve this draft');
+        await page.evaluate(() => {
+            window.__maintenanceFixtureMarker = 'same-page';
+        });
+        // Verify committed initial state independently before stopping the normal boot.
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Preserve this draft');
+        fenced = true;
+        await switchFence(true);
+        const modal = page.getByRole('dialog', { name: 'We’ll be right back.' });
+        await expect(modal).toBeVisible({ timeout: 30000 });
+        await expect(page).toHaveURL(new RegExp('/editor/' + id + '$'));
+        expect(await page.evaluate(() => window.__maintenanceFixtureMarker)).toBe('same-page');
+        await expect(page.locator('dialog')).toHaveJSProperty('open', true);
+        expect(await page.locator('dialog').evaluate((el) => el.matches(':modal'))).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeVisible();
+        await expect(page.locator('.app-content')).toHaveAttribute('inert', '');
+        // Fresh visitor must only probe liveness while boot is proven fenced.
+        const fresh = await visitor.newPage();
+        const authTraffic = [];
+        fresh.on('request', (req) => {
+            if (req.url().startsWith(API + '/auth/')) authTraffic.push(req.url());
+        });
+        await fresh.goto(FRONT + '/editor/' + id);
+        await expect(fresh.getByRole('dialog', { name: 'We’ll be right back.' })).toBeVisible();
+        await expect(fresh).toHaveURL(new RegExp('/editor/' + id + '$'));
+        const checked = fresh.waitForResponse((res) => res.url() === API + '/health/live');
+        await fresh.getByRole('button', { name: 'Check again' }).click();
+        await checked;
+        expect(authTraffic).toEqual([]);
+        expect(sdkRequests).toBe(0);
+        // Restore normal boot. The visitor auto-recovers, then existing editor
+        // recovers in the same tab (no reload, no re-created Yjs document).
+        await switchFence(false);
+        fenced = false;
+        await expect(fresh.getByRole('dialog')).toHaveCount(0, { timeout: 20000 });
+        await expect(fresh).toHaveURL(/\/login$/);
+        await expect(
+            fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }),
+        ).toBeVisible();
+        expect(sdkRequests).toBe(1);
+        await fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }).click();
+        await expect(fresh).toHaveURL(/\/home$/);
+        await page.bringToFront();
+        await expect(modal).toHaveCount(0, { timeout: 20000 });
+        expect(await page.evaluate(() => window.__maintenanceFixtureMarker)).toBe('same-page');
+        await expect(page).toHaveURL(new RegExp('/editor/' + id + '$'));
+        await editorReady(page);
+        await expect(editor).toContainText('Preserve this draft');
+    } finally {
+        if (fenced) await switchFence(false);
+        await visitor.close();
+        await owner.close();
+    }
+});

@@ -21,6 +21,11 @@
         </div>
         <div class="login-card">
             <div id="googleButtonContainer"></div>
+            @if (googleLoadFailed()) {
+                <button type="button" class="google-retry" (click)="initializeGoogle()">
+                    Retry Google sign-in
+                </button>
+            }
         </div>
     </div>
     <div class="login-right">

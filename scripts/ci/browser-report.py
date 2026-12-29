@@ -7,6 +7,7 @@ EXPECTED = {
     "unauthenticated browser is redirected from protected editor",
     "owner creates, edits, checkpoints and reopens a document",
     "two authenticated browser contexts share, sync and downgrade live editor",
+    "real maintenance boot overlays active editor and blocks fresh bootstrap until automatic recovery",
 }
 
 def specs(suite):

@@ -4,6 +4,7 @@ import { io, Socket } from 'socket.io-client';
 import * as Y from 'yjs';
 import { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } from 'y-protocols/awareness';
 import { Auth } from './auth';
+import { Maintenance } from './maintenance';
 import { appLogger } from '../utils/app-logger.util';
 import { Permission } from '../models/doc.model';
 import { environment } from '../../../environments/environment';
@@ -17,6 +18,8 @@ const REMOTE_ORIGIN = 'remote';
 @Injectable({ providedIn: 'root' })
 export class Collab {
     private authService = inject(Auth);
+    private maintenance = inject(Maintenance);
+    private pausedForMaintenance = false;
 
     private socket: Socket | null = null;
     private ydoc: Y.Doc | null = null;
@@ -42,13 +45,38 @@ export class Collab {
     readonly errorMessage = this.errorMessageSig.asReadonly();
     readonly role = this.roleSig.asReadonly();
     readonly isAnonymous = this.isAnonymousSig.asReadonly();
-    readonly canEdit = computed(() => this.roleSig() !== 'VIEWER' && this.roleSig() !== null);
+    readonly canEdit = computed(
+        () => !this.maintenance.active() && this.roleSig() !== 'VIEWER' && this.roleSig() !== null,
+    );
 
     readonly getAwareness = () => this.awareness;
 
     constructor() {
         effect(() => {
             if (!this.authService.accessToken && this.socket) this.disconnect();
+            if (this.maintenance.active()) {
+                if (this.socket && !this.pausedForMaintenance) {
+                    this.pausedForMaintenance = true;
+                    if (this.retryTimer) clearTimeout(this.retryTimer);
+                    this.retryTimer = undefined;
+                    this.roleSig.set(null);
+                    this.statusSig.set('disconnected');
+                    // Leave the Y.Doc, binding and pending acknowledgement set
+                    // intact; disconnect only the transport and its auto-retry.
+                    this.socket.disconnect();
+                }
+            } else if (this.pausedForMaintenance) {
+                this.pausedForMaintenance = false;
+                if (
+                    this.socket &&
+                    this.authService.accessToken &&
+                    !this.accessRevokedSig() &&
+                    !this.documentDeletedSig()
+                ) {
+                    this.statusSig.set('connecting');
+                    this.socket.connect();
+                }
+            }
         });
     }
 
@@ -74,10 +102,12 @@ export class Collab {
         const socket = io(`${environment.socketUrl}/docs`, {
             autoConnect: false,
             auth: (callback) => {
+                if (this.maintenance.active()) return;
                 void firstValueFrom(this.authService.socketToken$()).then(
                     (token) => {
                         if (
                             this.socket === socket &&
+                            !this.maintenance.active() &&
                             !this.accessRevokedSig() &&
                             !this.documentDeletedSig()
                         ) {
@@ -96,7 +126,10 @@ export class Collab {
         });
         this.socket = socket;
         const retryConnection = this.registerListeners(() => attemptedToken);
-        socket.connect();
+        if (this.maintenance.active()) {
+            this.pausedForMaintenance = true;
+            this.statusSig.set('disconnected');
+        } else socket.connect();
         return this.ydoc;
     }
 
@@ -146,6 +179,7 @@ export class Collab {
         const scheduleReconnect = () => {
             if (
                 this.socket !== socket ||
+                this.maintenance.active() ||
                 this.retryTimer ||
                 this.accessRevokedSig() ||
                 this.documentDeletedSig() ||
@@ -157,6 +191,7 @@ export class Collab {
                 this.retryTimer = undefined;
                 if (
                     this.socket === socket &&
+                    !this.maintenance.active() &&
                     this.authService.accessToken &&
                     !this.accessRevokedSig() &&
                     !this.documentDeletedSig()
@@ -168,7 +203,8 @@ export class Collab {
             retryDelay = Math.min(retryDelay * 2, 30000);
         };
         const finishHandshake = () => {
-            if (!receivedSync || !receivedSession || !socket.connected) return;
+            if (this.maintenance.active() || !receivedSync || !receivedSession || !socket.connected)
+                return;
             retryDelay = 1000;
             if (!pending.size) {
                 this.statusSig.set('connected');
@@ -206,12 +242,14 @@ export class Collab {
             receivedSession = false;
             serverVector = null;
             appLogger.warn(`Socket disconnected: ${reason}`);
+            this.maintenance.checkSoon();
             if (reason !== 'io server disconnect') {
                 retriedAuth = false;
                 authRejected = false;
                 return;
             }
             if (
+                this.maintenance.active() ||
                 !authRejected ||
                 retriedAuth ||
                 this.socket !== socket ||
@@ -228,6 +266,7 @@ export class Collab {
                 () => {
                     if (
                         this.socket === socket &&
+                        !this.maintenance.active() &&
                         this.authService.accessToken &&
                         !this.accessRevokedSig() &&
                         !this.documentDeletedSig()
@@ -245,6 +284,7 @@ export class Collab {
 
         socket.on('connect_error', (err: Error) => {
             this.statusSig.set('disconnected');
+            this.maintenance.checkSoon();
             appLogger.error(`Socket connection failed: ${err.message}`);
         });
 
@@ -338,7 +378,7 @@ export class Collab {
                 }: { added: number[]; updated: number[]; removed: number[] },
                 origin: unknown,
             ) => {
-                if (origin === REMOTE_ORIGIN) return; // don't re-broadcast remote-originated changes
+                if (origin === REMOTE_ORIGIN || this.maintenance.active()) return; // don't re-broadcast remote-originated changes
                 const changedClients = [...added, ...updated, ...removed];
                 const update = encodeAwarenessUpdate(awareness, changedClients);
                 socket.emit('awareness-update', update);
@@ -375,6 +415,7 @@ export class Collab {
         if (this.retryTimer) clearTimeout(this.retryTimer);
         this.retryTimer = undefined;
         this.pendingChangesSig.set(false);
+        this.pausedForMaintenance = false;
         this.socket?.disconnect();
         this.socket = null;
         this.awareness?.destroy();

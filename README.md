@@ -276,6 +276,8 @@ npm run build --prefix client       # Production Angular build
 
 The [Build and test workflow](.github/workflows/ci.yml) validates backend and frontend in parallel, then runs genuine PostgreSQL integration and Chromium browser tests against the validated backend build. The final **Quality gate** requires every functional stage to pass and provides a consolidated engineering dashboard with tested revision, verified test counts, actual/floor coverage and artifact links. No production credentials are required. See [CI pipeline, coverage baselines and troubleshooting](docs/ci.md) for the complete graph and exact commands. Inspect the reports attached to your specific Actions run for measured coverage; no aggregate coverage percentage is claimed. Do not use the root `npm test` placeholder as test evidence.
 
+For deliberate maintenance, the frontend automatically displays a branded overlay from the backend's explicit process-only maintenance header and resumes when the normal boot is confirmed. See the [maintenance fence guide](server/MIGRATION-FENCE.md#branded-frontend-maintenance-page) for the operator-controlled flag and restart procedure; the frontend does not toggle the backend.
+
 The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled process-liveness probe; it does not query PostgreSQL. Use the database-aware readiness endpoint for on-demand verification, not frequent host probes. Husky runs formatting and linting on commits.
 
 ### Manual smoke test

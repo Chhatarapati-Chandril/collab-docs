@@ -23,14 +23,14 @@ flowchart LR
   report-validator checks, 25 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (58 required) and coverage.
+  Angular/Vitest tests (79 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
   PostgreSQL 17.12 service, and runs 26 real HTTP/WebSocket/migration-fence tests
   and 6 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All three browser journeys must run and pass;
+  and actual Playwright Chromium. All four browser journeys must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,14 +53,14 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 115 unit/component/integration tests and three required real browser
-journeys give 118 product tests. The Python report validators have 19 additional
+The 136 unit/component/integration tests and four required real browser
+journeys give 140 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
-All product-suite coverage floors remeasured after test expansions based on
+Backend product-suite coverage floors were measured after test expansions based on
 release `87c9e9bf`, using Node 24.24.0 and real PostgreSQL 17.12. Backend and
-frontend reports were repeated twice; browser journeys have an exact scenario
+maintenance-expanded frontend reports were repeated twice; browser journeys have an exact scenario
 manifest rather than source coverage. The three unexecuted compiled spec files
 are now excluded from the backend production build. Original runtime coverage
 was 78.72% integration and 58.72% durability lines after accounting for that
@@ -69,10 +69,13 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 25 | 9.81% | 8.33% | 10.33% | 10.06% |
-| Angular Vitest TS | 58 | 50.95% | 47.15% | 42.32% | 50.84% |
+| Angular Vitest TS | 79 | 58.25% | 56.24% | 50.00% | 58.36% |
 | PostgreSQL HTTP/socket/fence compiled JS | 26 | n/a | 64.15%* | 88.57% | 87.55% |
 | PostgreSQL durability compiled JS | 6 | n/a | 53.29% | 60.32% | 58.72% |
-| Playwright real Chromium journeys | 3 | n/a | n/a | n/a | n/a |
+| Playwright real Chromium journeys | 4 | n/a | n/a | n/a | n/a |
+
+The frontend floor was remeasured after the maintenance expansion on main
+`a02cc991`; previous required identities and all backend coverage floors remain.
 
 These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
@@ -100,7 +103,7 @@ failing build.
 
 ### Frontend critical-path inventory
 
-The 58 Angular/Vitest cases include the original 18 plus 40 added regressions.
+The 79 Angular/Vitest cases include the original 58 plus 21 maintenance/auth-transport regressions.
 TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
 templates, and Yjs documents; only transport/external I/O or dialog boundaries
 are controlled. No real Google verification, Gemini request, or production data
@@ -122,6 +125,11 @@ is used.
   lost acknowledgement, viewer transmission denial, and terminal deletion.
 - AI auth/retry, streaming chunk boundaries (including split UTF-8), quota
   errors, sanitized rich text and dangerous HTML/URL removal.
+- Explicit maintenance state and bounded process-only polling, initial auth
+  hold and opaque preflight failure recovery, actual modal retaining route and
+  Yjs revisions, API/AI blocking, deferred Google SDK single-flight and retry.
+  Real Chromium adds a normal→fenced→normal boot journey with active editor
+  and fresh visitor, automatic recovery and actual login UI restored.
 
 Isolated negative controls proved sensitivity: temporarily invert the auth
 guard (two tests fail), remove the remote-origin Yjs echo guard (one fails),

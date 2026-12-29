@@ -1,10 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { Ai } from './ai';
 import { Auth } from './auth';
+import { Maintenance, MAINTENANCE_HEADER } from './maintenance';
 import { environment } from '../../../environments/environment';
 
 describe('AI stream authentication', () => {
@@ -142,6 +143,38 @@ describe('AI stream authentication', () => {
         expect(cb.onChunk).not.toHaveBeenCalled();
         expect(cb.onComplete).not.toHaveBeenCalled();
         expect(fetchMock).toHaveBeenCalledTimes(1);
+        http.expectNone(refresh);
+    });
+    it('does not start external AI streaming transport while maintenance is confirmed', async () => {
+        const maintenance = TestBed.inject(Maintenance);
+        maintenance.observeError(
+            new HttpErrorResponse({
+                status: 503,
+                headers: new HttpHeaders({ [MAINTENANCE_HEADER]: 'true' }),
+            }),
+        );
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const cb = callbacks();
+        await ai.streamChat(payload, cb);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(cb.onError).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('maintenance'));
+        http.expectNone(refresh);
+    });
+
+    it('detects explicit maintenance from the streaming HTTP response without replaying the request', async () => {
+        const maintenance = TestBed.inject(Maintenance);
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValue(
+                new Response('', { status: 503, headers: { [MAINTENANCE_HEADER]: 'true' } }),
+            );
+        vi.stubGlobal('fetch', fetchMock);
+        const cb = callbacks();
+        await ai.streamChat(payload, cb);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(maintenance.active()).toBe(true);
+        expect(cb.onError).toHaveBeenCalledTimes(1);
         http.expectNone(refresh);
     });
 });

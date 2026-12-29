@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +6,7 @@ import { io } from 'socket.io-client';
 import * as Y from 'yjs';
 import { Auth } from './auth';
 import { Collab } from './collab';
+import { Maintenance, MAINTENANCE_HEADER } from './maintenance';
 import { Notifications } from './notifications';
 import { environment } from '../../../environments/environment';
 
@@ -269,6 +270,58 @@ describe('Socket authentication on reconnect', () => {
         } finally {
             remote.destroy();
             vi.useRealTimers();
+        }
+    });
+    it('pauses transport during confirmed maintenance and replays local edits without destroying the Y.Doc', async () => {
+        const maintenance = TestBed.inject(Maintenance);
+        const local = collab.connect('fixture-maintenance');
+        const socket = sockets[0];
+        const remote = new Y.Doc();
+        try {
+            TestBed.tick();
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            socket.handlers.get('session')!({ role: 'OWNER', isAnonymous: false });
+            local.getText('body').insert(0, 'pending');
+            expect(collab.hasPendingChanges()).toBe(true);
+            const before = socket.emit.mock.calls.filter((call) => call[0] === 'update').length;
+            maintenance.observeError(
+                new HttpErrorResponse({
+                    status: 503,
+                    headers: new HttpHeaders({ [MAINTENANCE_HEADER]: 'true' }),
+                }),
+            );
+            TestBed.tick();
+            expect(collab.canEdit()).toBe(false);
+            expect(socket.disconnect).toHaveBeenCalledTimes(1);
+            expect(local.getText('body').toString()).toBe('pending');
+            expect(collab.hasPendingChanges()).toBe(true);
+            socket.handshake(vi.fn());
+            http.expectNone(`${environment.apiUrl}/auth/refresh`);
+            expect(socket.connect).toHaveBeenCalledTimes(1);
+            local.getText('body').insert(7, ' held locally');
+            expect(socket.emit.mock.calls.filter((call) => call[0] === 'update')).toHaveLength(
+                before,
+            );
+            const check = maintenance.retry();
+            http.expectOne(`${environment.apiUrl}/health/live`).flush(
+                {},
+                { headers: { [MAINTENANCE_HEADER]: 'false' } },
+            );
+            await check;
+            TestBed.tick();
+            expect(socket.connect).toHaveBeenCalledTimes(2);
+            expect(collab.connect('fixture-maintenance')).toBe(local);
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            socket.handlers.get('session')!({ role: 'OWNER', isAnonymous: false });
+            const replay = socket.emit.mock.calls.filter((call) => call[0] === 'update').at(-1)!;
+            Y.applyUpdate(remote, replay[1] as Uint8Array);
+            expect(remote.getText('body').toString()).toBe('pending held locally');
+            (replay[2] as (error: null, accepted: boolean) => void)(null, true);
+            expect(collab.hasPendingChanges()).toBe(false);
+        } finally {
+            remote.destroy();
         }
     });
 });
