@@ -18,7 +18,7 @@ describe('Fold plate', () => {
         const fixture = TestBed.createComponent(FoldPlate);
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement,
-            slider = host.querySelector('input')!,
+            slider = host.querySelector<HTMLInputElement>('input[type="range"]')!,
             page = host.querySelector('path')!;
         const before = page.getAttribute('d');
         slider.value = '35';
