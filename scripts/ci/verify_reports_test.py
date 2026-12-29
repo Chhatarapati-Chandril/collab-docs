@@ -25,6 +25,35 @@ class ReportValidation(unittest.TestCase):
             with self.subTest(actual=actual), self.assertRaises(ValueError):
                 verify.compare_coverage(actual, baseline, "fixture")
 
+    def integration_branches(self, hits, total, **metadata):
+        return {
+            "files": ["dist/my-logger/my-logger.service.js"],
+            "metrics": {"branches": {"covered": hits, "total": total, **metadata}},
+        }
+
+    def test_observed_native_branch_denominator_drift_keeps_same_covered_count(self):
+        baseline = self.integration_branches(687, 1071, min_covered=687)
+        for total in (1070, 1071):
+            with self.subTest(total=total):
+                verify.compare_coverage(self.integration_branches(687, total), baseline, "native")
+
+    def test_native_branch_covered_count_loss_fails_even_when_ratio_improves(self):
+        baseline = self.integration_branches(687, 1071, min_covered=687)
+        # 686/1069 is a better ratio than 687/1071; it still lost a hit.
+        with self.assertRaisesRegex(ValueError, "covered-count regressed"):
+            verify.compare_coverage(self.integration_branches(686, 1069), baseline, "native")
+
+    def test_native_branch_ratio_regression_fails_even_with_same_hit_count(self):
+        baseline = self.integration_branches(687, 1071, min_covered=687)
+        with self.assertRaisesRegex(ValueError, "coverage regressed"):
+            verify.compare_coverage(self.integration_branches(687, 1072), baseline, "native")
+
+    def test_invalid_explicit_covered_count_floor_fails_closed(self):
+        for invalid in (True, None, 686, 1072):
+            baseline = self.integration_branches(687, 1071, min_covered=invalid)
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "invalid covered-count floor"):
+                verify.compare_coverage(self.integration_branches(687, 1070), baseline, "native")
+
     def test_junit_rejects_skipped_and_absent(self):
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "test.xml"
