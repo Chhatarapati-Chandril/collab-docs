@@ -89,3 +89,52 @@ mutation guards. This is targeted accessibility and responsive verification, not
 a claim of blanket WCAG conformance. No dependencies or production settings changed.
 
 The remaining editor canvas and websocket architecture work is separate.
+
+## Mobile-only refinement after desktop review
+
+The reviewed desktop still uses the established four-column 256px cards at
+1365px. On a 390px phone the first candidate used one full-width 358px
+card per row, and at 320px the New document button wrapped below the view
+toggle. That meant much of the initial viewport was controls and decorative
+thumbnail area rather than documents.
+
+Additional mobile references:
+[Google Drive Android layout and sort controls](https://support.google.com/drive/answer/2375177?co=GENIE.Platform%3DAndroid),
+[Google Drive Android search and filters](https://support.google.com/drive/answer/2375114?co=GENIE.Platform%3DAndroid),
+[Apple Files icon/list views and sorting](https://support.apple.com/guide/iphone/modify-files-and-folders-iphc61044c11/ios),
+and [Apple HIG buttons](https://developer.apple.com/design/human-interface-guidelines/buttons).
+These favour discoverable compact layouts while keeping search, sort, list and
+grid choices, and comfortable touch targets. They are design references rather
+than a claim of exact platform-native behavior.
+
+- Use the existing creation control with a concise visible "New" label on screen
+  widths up to 480px, retaining its "New document" accessible name, icon,
+  menu and both creation modes. This avoids a wasted row around the view toggle.
+- At 380–620px use two grid columns and compact thumbnails; at narrower widths
+  retain one readable column with a shorter thumbnail. Long titles wrap fully
+  at 16px rather than being clipped; the accessible Open name includes the
+  complete title. The native action menu remains a 44×44 CSS px target.
+- No owner labels or badges reintroduced. List view, search/sort, permissions,
+  navbar, login, inbox and backend remain unchanged. No device-specific schema,
+  duplicated component or template, or device detection. The mobile-only rules
+  are maintained separately in `_home.mobile.scss` and `_doc-card.mobile.scss`,
+  included by each component's base Sass stylesheet.
+
+Actual synthetic Chromium evidence:
+
+| Viewport | #52 card width | Touch refinement card width | Document scroll width |
+| --- | ---: | ---: | ---: |
+| 1365px desktop | 256px × 4 columns | 256px × 4 columns | 1365px |
+| 390px light | 358px × 1 column | 173px × 2 columns | 390px |
+| 320px dark | 288px × 1 column | 288px × 1 column, shorter preview | 320px |
+
+The existing browser workspace journey now tests actual touch-enabled Chromium:
+long titles remain fully rendered at 16px, the create/view controls share a row,
+menu target dimensions are at least 44×44 CSS px, touch opens the create and action
+menus without accidental navigation, and a genuine shared Viewer sees only the
+permitted Make a copy action. The test failed against the pre-refinement build
+(390px: first card y373, second card y715.875), then passed with the two-column
+layout. It retains its original test identity and all keyboard, inbox, light/dark,
+list and editor-open assertions. Desktop geometry is explicitly asserted.
+Synthetic images were visually inspected at 1365px, 390px, and 320px;
+no real phone hardware or production data accessed.

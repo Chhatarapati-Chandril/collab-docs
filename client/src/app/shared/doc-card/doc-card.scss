@@ -1,3 +1,5 @@
+@use './doc-card.mobile' as mobile;
+
 :host {
     display: block;
     min-width: 0;
@@ -193,31 +195,8 @@ article {
     gap: 3px;
     min-width: 0;
 }
-@media (max-width: 620px) {
-    .doc-title {
-        white-space: normal;
-    }
-    .card-strip {
-        padding: 16px;
-    }
-    .doc-card-list {
-        padding: 0 8px;
-        gap: 4px;
-        .document-open {
-            grid-template-columns: 38px minmax(0, 1fr);
-            gap: 5px 8px;
-        }
-    }
-    .list-avatar {
-        width: 38px;
-        height: 38px;
-        grid-row: span 2;
-        align-self: start;
-    }
-    .list-dates {
-        grid-column: 2;
-    }
-}
+@include mobile.rules;
+
 @media (prefers-reduced-motion: reduce) {
     .doc-card-grid {
         transition: none;

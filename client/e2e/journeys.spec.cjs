@@ -21,8 +21,8 @@ test.afterAll(async () => {
     await pool?.end();
 });
 
-async function isolated(browser) {
-    const context = await browser.newContext({ serviceWorkers: 'block' });
+async function isolated(browser, options = {}) {
+    const context = await browser.newContext({ ...options, serviceWorkers: 'block' });
     await context.route('**/*', (route) => {
         // No Google/Gemini/Cloudinary/CDN calls can leave the browser fixture.
         if (allowed.has(new URL(route.request().url()).origin)) return route.continue();
@@ -228,7 +228,7 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
         // Fresh visitor must only probe liveness while boot is proven fenced.
         const fresh = await visitor.newPage();
         await fresh.setViewportSize({ width: 320, height: 720 });
-        await fresh.emulateMedia({ reducedMotion: "reduce" });
+        await fresh.emulateMedia({ reducedMotion: 'reduce' });
         const authTraffic = [];
         fresh.on('request', (req) => {
             if (req.url().startsWith(API + '/auth/')) authTraffic.push(req.url());
@@ -251,12 +251,16 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
             fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }),
         ).toBeVisible();
         expect(sdkRequests).toBe(1);
-        const signInBounds = await fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }).boundingBox();
+        const signInBounds = await fresh
+            .getByRole('button', { name: 'Sign in with Google (fixture)' })
+            .boundingBox();
         expect(signInBounds.x).toBeGreaterThanOrEqual(0);
         expect(signInBounds.x + signInBounds.width).toBeLessThanOrEqual(320);
         expect(signInBounds.y + signInBounds.height).toBeLessThanOrEqual(720);
         expect(await fresh.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-        expect(await fresh.locator('.cursor-1').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+        expect(
+            await fresh.locator('.cursor-1').evaluate((el) => getComputedStyle(el).animationName),
+        ).toBe('none');
         await fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }).click();
         await expect(fresh).toHaveURL(/\/home$/);
         await page.bringToFront();
@@ -327,8 +331,8 @@ test('workspace AI append converges once with zero and two open editor tabs and 
 test('workspace discovery, action menus and inbox reflow with keyboard and mobile themes', async ({
     browser,
 }) => {
-    const owner = await isolated(browser);
-    const guest = await isolated(browser);
+    const owner = await isolated(browser, { hasTouch: true });
+    const guest = await isolated(browser, { hasTouch: true });
     try {
         const ownerToken = await signIn(owner, 'browser-owner-fixture');
         const guestToken = await signIn(guest, 'browser-editor-fixture');
@@ -342,21 +346,31 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             return (await response.json()).data.id;
         };
         const id = await create('Workspace QA Zebra');
-        await create('Workspace QA Alpha');
+        const longTitle = 'Workspace QA Alpha: project architecture and implementation decisions';
+        const viewerDocId = await create(longTitle);
+        const viewerShare = await owner.request.post(API + '/share/email', {
+            headers: headers(ownerToken),
+            data: {
+                docId: viewerDocId,
+                email: 'browser-editor@example.invalid',
+                permission: 'VIEWER',
+            },
+        });
+        expect(viewerShare.status()).toBe(200);
         const request = await guest.request.post(API + '/share/request-access', {
             headers: headers(guestToken),
             data: { docId: id, permission: 'EDITOR' },
         });
         expect(request.ok()).toBe(true);
         const page = await dashboard(owner);
+        await page.setViewportSize({ width: 1365, height: 768 });
         const search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
         await search.fill('Workspace QA');
         await expect(page.locator('app-doc-card')).toHaveCount(2);
         await page.getByRole('combobox', { name: 'Sort documents' }).selectOption('title');
-        await expect(page.locator('.doc-title')).toHaveText([
-            'Workspace QA Alpha',
-            'Workspace QA Zebra',
-        ]);
+        await expect(page.locator('.doc-title')).toHaveText([longTitle, 'Workspace QA Zebra']);
+        const desktopCard = await page.locator('app-doc-card').first().boundingBox();
+        expect(desktopCard.width).toBe(256);
         const menu = page.getByRole('button', {
             name: 'Actions for Workspace QA Zebra',
             exact: true,
@@ -370,7 +384,7 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await search.fill('no matching fixture');
         await expect(page.getByRole('heading', { name: 'No matching documents' })).toBeVisible();
         await page.getByRole('button', { name: 'Clear search', exact: true }).first().click();
-        await search.fill('Workspace QA Zebra');
+        await search.fill('Workspace QA');
         const noOverflow = async () => {
             await expect
                 .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -384,6 +398,45 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
             await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
             await noOverflow();
+            const cards = page.locator('app-doc-card');
+            await expect(cards).toHaveCount(2);
+            const first = await cards.nth(0).boundingBox();
+            const second = await cards.nth(1).boundingBox();
+            if (width === 390) {
+                expect(first.y).toBe(second.y);
+                expect(second.x).toBeGreaterThan(first.x);
+                expect(first.width).toBeGreaterThanOrEqual(160);
+            } else {
+                expect(first.x).toBe(second.x);
+                expect(second.y).toBeGreaterThan(first.y);
+            }
+            const create = page.getByRole('button', { name: 'New document', exact: true });
+            const createBounds = await create.boundingBox();
+            const modeBounds = await page.getByRole('radio', { name: 'Grid view' }).boundingBox();
+            expect(Math.abs(createBounds.y - modeBounds.y)).toBeLessThan(3);
+            expect(createBounds.height).toBeGreaterThanOrEqual(44);
+            expect(
+                await menu.evaluate((el) => {
+                    const r = el.getBoundingClientRect();
+                    return r.width >= 44 && r.height >= 44;
+                }),
+            ).toBe(true);
+            const title = page.locator('.doc-title').first();
+            await expect(title).toHaveText(longTitle);
+            expect(
+                await title.evaluate(
+                    (el) =>
+                        el.scrollHeight <= el.clientHeight + 1 &&
+                        getComputedStyle(el).fontSize === '16px',
+                ),
+            ).toBe(true);
+            await create.tap();
+            await expect(page.getByRole('menuitem', { name: 'Blank document' })).toBeVisible();
+            await page.keyboard.press('Escape');
+            await menu.tap();
+            await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+            await expect(page).toHaveURL(/\/home$/);
+            await page.keyboard.press('Escape');
             await page.getByRole('radio', { name: 'List view' }).click();
             await noOverflow();
             await expect(
@@ -391,6 +444,17 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             ).toBeVisible();
             await page.getByRole('radio', { name: 'Grid view' }).click();
         }
+        const viewerPage = await dashboard(guest);
+        await viewerPage.setViewportSize({ width: 390, height: 844 });
+        await viewerPage
+            .getByRole('searchbox', { name: 'Search documents by title or owner' })
+            .fill(longTitle);
+        await viewerPage
+            .getByRole('button', { name: 'Actions for ' + longTitle, exact: true })
+            .tap();
+        await expect(viewerPage.getByRole('menuitem')).toHaveCount(1);
+        await expect(viewerPage.getByRole('menuitem', { name: 'Make a copy' })).toBeVisible();
+        await viewerPage.keyboard.press('Escape');
         const open = page.getByRole('button', { name: 'Open Workspace QA Zebra' });
         await open.focus();
         await page.keyboard.press('Space');

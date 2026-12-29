@@ -1,3 +1,5 @@
+@use './home.mobile' as mobile;
+
 .content-container {
     max-width: 1200px;
     margin: 0 auto;
@@ -221,56 +223,8 @@ select:focus-visible {
         padding-top: 60px;
     }
 }
-@media (max-width: 760px) {
-    .content-container {
-        padding: 24px 16px 48px;
-    }
-    .page-title {
-        font-size: 2rem;
-    }
-    .home-toolbar {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 12px;
-        padding-bottom: 14px;
-    }
-    .toolbar-actions {
-        width: 100%;
-        gap: 10px;
-    }
-    .filter-group {
-        width: 100%;
-        flex-wrap: wrap;
-    }
-    .filter-group ::ng-deep .mat-button-toggle {
-        flex: 1 1 auto;
-    }
-    .filter-group ::ng-deep .mat-button-toggle-label-content {
-        padding: 0 6px;
-        line-height: 44px;
-    }
-    .view-mode-group ::ng-deep .mat-button-toggle-label-content {
-        line-height: 44px;
-        padding: 0 10px;
-    }
-    .new-doc-btn {
-        padding: 0 12px;
-    }
-    .search-field {
-        max-width: none;
-        flex: 1 1 100%;
-        min-height: 44px;
-    }
-    .search-field input,
-    .sort-control select {
-        min-height: 44px;
-    }
-    .doc-grid {
-        gap: 16px;
-    }
+.new-doc-label-short {
+    display: none;
 }
-@media (max-width: 620px) {
-    .list-header {
-        display: none;
-    }
-}
+
+@include mobile.rules;
