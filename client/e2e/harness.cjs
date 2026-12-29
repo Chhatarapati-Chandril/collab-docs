@@ -33,7 +33,7 @@ const env = {
     JWT_ACCESS_EXPIRES_IN_MINUTES: '15',
     JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS: '7',
     SALT_ROUNDS: '4',
-    GEMINI_API_KEY: '',
+    GEMINI_API_KEY: 'disposable-browser-gemini-fixture',
     CLOUDINARY_CLOUD_NAME: '',
     CLOUDINARY_API_KEY: '',
     CLOUDINARY_API_SECRET: '',

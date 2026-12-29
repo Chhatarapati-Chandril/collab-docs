@@ -5,6 +5,7 @@ export const HOME_CONSTANTS = {
         confirmLabel: 'Delete',
         cancelLabel: 'Cancel',
     },
+    errorFetching: 'Failed to load documents',
     emptyStateAll: 'No documents yet',
     emptyStateShared: 'Nothing shared with you yet',
     viewModeKey: 'collabdocs_view_mode',
