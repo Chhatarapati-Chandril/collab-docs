@@ -441,7 +441,7 @@ h2 {
 .chapter-edge {
     display: none;
 }
-// Only roomy windows are paged. Intrinsic content can make a section taller:
+// Only roomy windows use full-height chapters. Intrinsic content can make a section taller:
 // nothing clips at large font sizes or when the notebook receives extra text.
 @media (min-width: 960px) and (min-height: 620px) {
     .folio,
@@ -449,7 +449,6 @@ h2 {
     .workspace {
         min-block-size: 100svh;
         box-sizing: border-box;
-        scroll-snap-align: start;
     }
     .folio {
         display: flex;

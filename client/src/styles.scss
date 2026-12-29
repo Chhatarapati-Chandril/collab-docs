@@ -193,6 +193,9 @@ body {
 }
 
 app-login-editor-preview .demo-editor .ql-editor {
+    height: auto;
+    min-height: 100%;
+    overflow-y: visible;
     padding: 3px 2px 8px;
     h2 {
         margin: 0 0 6px;
@@ -208,15 +211,6 @@ app-login-editor-preview .demo-editor .ql-editor {
 app-login-editor-preview ::highlight(collabdocs-local-peer-edit) {
     background: #d6e2ff;
     color: #132963;
-}
-
-// Apply native document scrolling only to the standalone guest landing, never
-// to the editor route or nested editable surfaces. Proximity is not mandatory.
-@media (min-width: 960px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) {
-    html:has(app-login .landing) {
-        scroll-snap-type: y proximity;
-        scroll-behavior: smooth;
-    }
 }
 
 // Material's connected overlay is outside the guest component. Keep its
@@ -240,6 +234,9 @@ app-login-editor-preview .demo-editor .ql-editor:focus {
     // the UA's large blue rectangle. No blanket outline or selection reset.
     outline: none;
 }
+// Keep chapter navigation smooth without asking the browser to snap back to
+// a section after a native wheel or trackpad gesture. This is guest-only;
+// the authenticated editor keeps its own scrolling and caret behavior.
 @media (prefers-reduced-motion: no-preference) {
     html:has(app-login .landing) {
         scroll-behavior: smooth;

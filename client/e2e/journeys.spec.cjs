@@ -542,19 +542,45 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                 snap: getComputedStyle(document.documentElement).scrollSnapType,
                 behavior: getComputedStyle(document.documentElement).scrollBehavior,
             }));
-            // Browsers may omit the default proximity keyword when serializing CSS.
-            expect(policy.snap).toMatch(/^y(?: proximity)?$/);
+            expect(policy.snap).toBe('none');
             expect(policy.behavior).toBe('smooth');
-            // One actual wheel gesture near the next boundary; snap is proximity, not mandatory.
-            await page.mouse.move(85, size.height / 2);
-            await page.mouse.wheel(0, size.height - 18);
-            await expect
-                .poll(() =>
-                    page
-                        .locator('#playground')
-                        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
-                )
-                .toBeLessThan(3);
+            // Real small trackpad-like wheel pulses can stop anywhere. The former
+            // proximity snap reached the next chapter, then repeatedly pulled both
+            // positive and negative deltas back to the same boundary.
+            await page.mouse.move(35, size.height / 2);
+            for (const delta of [
+                Math.round(size.height * 0.75),
+                80,
+                60,
+                -50,
+                Math.round(size.height * 0.25),
+            ]) {
+                const start = await page.evaluate(() => scrollY);
+                const samples = page.evaluate(async () => {
+                    const initial = performance.now();
+                    const values = [];
+                    do {
+                        await new Promise(requestAnimationFrame);
+                        values.push(scrollY);
+                    } while (performance.now() - initial < 440);
+                    return values;
+                });
+                await page.mouse.wheel(0, delta);
+                const positions = await samples;
+                await expect
+                    .poll(async () =>
+                        Math.abs((await page.evaluate(() => scrollY)) - start - delta),
+                    )
+                    .toBeLessThanOrEqual(2);
+                expect(Math.abs(positions.at(-1) - start - delta)).toBeLessThanOrEqual(2);
+                // A normal wheel gesture may animate, but must not reverse itself
+                // toward the chapter just because the browser has stopped receiving input.
+                expect(
+                    positions.every(
+                        (value, i) => i < 1 || Math.sign(delta) * (value - positions[i - 1]) >= -1,
+                    ),
+                ).toBe(true);
+            }
             await expect(heading).toBeInViewport();
             await page.keyboard.press('Home');
             await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
@@ -996,6 +1022,96 @@ test('guest writing retains selection and visible keyboard focus without rectang
         );
         expect(motion.split(', ').some((x) => parseFloat(x) > 0)).toBe(true);
         await expect(second.locator('p')).toBeVisible();
+    } finally {
+        await context.close();
+    }
+});
+
+test('guest anchor and lazy notebook keep stable layout with native scroll momentum', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, { reducedMotion: 'no-preference' });
+    try {
+        const page = await context.newPage();
+        for (const size of [
+            { width: 1440, height: 900 },
+            { width: 1280, height: 720 },
+            { width: 390, height: 844 },
+            { width: 667, height: 375 },
+        ]) {
+            await page.setViewportSize(size);
+            await page.goto(FRONT + '/login');
+            await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+            await expect(page.getByRole('button', { name: 'Retry Google sign-in' })).toBeVisible();
+            const sample = page.getByRole('region', { name: 'Sample document preview' });
+            await expect(sample).toBeVisible();
+            const trace = page.evaluate(async () => {
+                const initial = performance.now();
+                const positions = [];
+                do {
+                    await new Promise(requestAnimationFrame);
+                    const frame = document.querySelector('.demo-frame').getBoundingClientRect();
+                    positions.push({
+                        scrollY,
+                        frameTop: frame.top + scrollY,
+                        frameHeight: frame.height,
+                        workspaceTop:
+                            document.querySelector('#workspace').getBoundingClientRect().top +
+                            scrollY,
+                    });
+                } while (performance.now() - initial < 950);
+                return positions;
+            });
+            await page.getByRole('link', { name: 'Try the editor' }).click();
+            const editor = page.getByRole('textbox', { name: 'Sample document' });
+            await expect(editor).toBeVisible();
+            const positions = await trace;
+            const axis = ['frameTop', 'frameHeight', 'workspaceTop'];
+            for (const key of axis) {
+                const values = positions.map((p) => p[key]);
+                expect(
+                    Math.max(...values) - Math.min(...values),
+                    key + ' ' + JSON.stringify(size),
+                ).toBeLessThanOrEqual(2);
+            }
+            // Anchor uses native smooth scrolling: positions between the origin and
+            // destination actually render, with no synthetic wheel handler.
+            expect(new Set(positions.map((p) => Math.round(p.scrollY))).size).toBeGreaterThan(3);
+            const desiredTop =
+                size.width >= 960 && size.height >= 620
+                    ? 0
+                    : await page
+                          .locator('.masthead-shell')
+                          .evaluate((e) => e.getBoundingClientRect().height);
+            await expect
+                .poll(() =>
+                    page.locator('#playground').evaluate((e) => e.getBoundingClientRect().top),
+                )
+                .toBeCloseTo(desiredTop, 0);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+                size.width,
+            );
+            if (size.width === 1440) {
+                const scrollport = page.locator('.demo-editor');
+                await editor.fill(
+                    Array.from({ length: 80 }, (_, i) => 'Local sample text ' + i).join('\n'),
+                );
+                await expect
+                    .poll(() => scrollport.evaluate((e) => e.scrollHeight > e.clientHeight))
+                    .toBe(true);
+                const height = await page
+                    .locator('.demo-frame')
+                    .evaluate((e) => e.getBoundingClientRect().height);
+                expect(Math.abs(height - positions.at(-1).frameHeight)).toBeLessThanOrEqual(2);
+                await scrollport.evaluate((e) => (e.scrollTop = e.scrollHeight));
+                const r = await scrollport.boundingBox();
+                await page.mouse.move(r.x + 20, r.y + 20);
+                const before = await page.evaluate(() => scrollY);
+                await page.mouse.wheel(0, 200);
+                // Scroll chains to the surrounding page at the writing area's edge.
+                await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
+            }
+        }
     } finally {
         await context.close();
     }
