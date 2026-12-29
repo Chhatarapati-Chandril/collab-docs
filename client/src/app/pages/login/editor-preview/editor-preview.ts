@@ -22,10 +22,13 @@ export class LoginEditorPreview {
     private teammate?: Doc;
     readonly teammateEdited = signal(false);
     private destroyed = false;
+    private clearMarkTimer?: ReturnType<typeof setTimeout>;
+    private readonly markName = 'collabdocs-local-peer-edit';
 
     constructor() {
         this.destroyRef.onDestroy(() => {
             this.destroyed = true;
+            this.clearPeerMark();
             this.editor?.root.removeEventListener('paste', this.pasteText, true);
             this.editor?.root.removeEventListener('drop', this.blockDrop, true);
             this.binding?.destroy();
@@ -97,6 +100,7 @@ export class LoginEditorPreview {
     reset(): void {
         const editor = this.editor;
         if (!editor) return;
+        this.clearPeerMark();
         editor.setContents([
             { insert: this.sample.title },
             { insert: '\n', attributes: { header: 2 } },
@@ -119,9 +123,29 @@ export class LoginEditorPreview {
         const text = this.teammate.getText('demo');
         const firstBreak = text.toString().indexOf('\n');
         const index = firstBreak < 0 ? text.length : firstBreak + 1;
-        const note = 'New idea from the local teammate: take the riverside path.';
+        const note = 'Meet at the old bookshop at nine.';
         text.insert(index, firstBreak < 0 ? '\n' + note : note + '\n', { italic: true });
         this.teammateEdited.set(true);
+        this.markPeerNote(index + (firstBreak < 0 ? 1 : 0), note.length);
+    }
+
+    // Highlight the real inserted characters in this tab only. Do not write a temporary
+    // format into the CRDT or move the visitor's caret. The live footer is the fallback.
+    private markPeerNote(index: number, length: number): void {
+        if (!this.editor || typeof Highlight === 'undefined' || !globalThis.CSS?.highlights) return;
+        const [leaf, offset] = this.editor.getLeaf(index + 1);
+        const node = leaf?.domNode;
+        if (!(node instanceof Text) || offset < 1 || offset - 1 + length > node.length) return;
+        const range = node.ownerDocument.createRange();
+        range.setStart(node, offset - 1);
+        range.setEnd(node, offset - 1 + length);
+        CSS.highlights.set(this.markName, new Highlight(range));
+        this.clearMarkTimer = setTimeout(() => this.clearPeerMark(), 3200);
+    }
+
+    private clearPeerMark(): void {
+        clearTimeout(this.clearMarkTimer);
+        globalThis.CSS?.highlights?.delete(this.markName);
     }
 
     async tryTeammateEdit(): Promise<void> {

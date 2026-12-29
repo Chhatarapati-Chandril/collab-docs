@@ -2,15 +2,15 @@
     display: block;
 }
 .landing {
-    --page: #f5f2e9;
-    --ink: #27251f;
-    --muted: #59584d;
-    --rule: #c4c0af;
+    --page: #f7f4ef;
+    --ink: #252426;
+    --muted: #605c5c;
+    --rule: #cdc7c1;
     --accent: #a43323;
-    --warm: #f2cf9a;
-    --stage: #252822;
-    --stage-ink: #f7f4e8;
-    --stage-muted: #c4c6b8;
+    --warm: #f1c8aa;
+    --stage: #252525;
+    --stage-ink: #faf7f3;
+    --stage-muted: #ccc7c5;
     --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
     --serif: Georgia, 'Times New Roman', serif;
     color: var(--ink);
@@ -21,14 +21,14 @@
         sans-serif;
 }
 .landing.night {
-    --page: #191b18;
-    --ink: #f4f1e5;
-    --muted: #c2c1b4;
-    --rule: #494b40;
+    --page: #191919;
+    --ink: #f7f4f1;
+    --muted: #c8c3c1;
+    --rule: #4d4948;
     --accent: #ffac80;
     --warm: #704a37;
-    --stage: #10130f;
-    --stage-muted: #c3c8b8;
+    --stage: #111111;
+    --stage-muted: #c7c4c3;
 }
 .folio,
 .workspace {
@@ -102,7 +102,7 @@ a:hover {
     display: grid;
     grid-template-columns: 1fr 0.99fr;
     align-items: center;
-    min-height: clamp(430px, 37vw, 550px);
+    min-height: clamp(430px, 35vw, 530px);
     padding-block: 32px;
     box-sizing: border-box;
 }
@@ -112,8 +112,6 @@ a:hover {
     min-width: 0;
 }
 .eyebrow,
-figcaption,
-.colophon,
 .margin-note small {
     font: 500 0.68rem/1.5 var(--mono);
     letter-spacing: 0.095em;
@@ -227,25 +225,6 @@ h1 em {
     height: 1px;
     background: var(--rule);
 }
-.colophon {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 0;
-    color: var(--muted);
-    border-top: 1px solid var(--rule);
-    font-size: 0.62rem;
-}
-.colophon span {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-}
-.cross {
-    color: var(--accent);
-    font-size: 0.95rem;
-    font-style: normal;
-}
 .playground {
     background: var(--stage);
     color: var(--stage-ink);
@@ -279,7 +258,7 @@ h2 {
     margin: 18px 0;
 }
 .margin-note h2 em {
-    color: #ffd3a7;
+    color: #efb89b;
 }
 .margin-note p {
     color: var(--stage-muted);
@@ -295,41 +274,65 @@ h2 {
     font-size: 0.62rem;
 }
 .margin-note small span {
-    color: #cfdf95;
+    color: #e9b69b;
 }
 .workspace {
     padding-block: clamp(42px, 6vw, 84px) 20px;
 }
+.guide {
+    display: grid;
+    grid-template-columns: minmax(0, 0.77fr) minmax(0, 1.4fr);
+    gap: clamp(24px, 5vw, 80px);
+}
 .workspace h2 {
-    margin: 18px 0 34px;
+    margin: 16px 0 0;
 }
 .workspace h2 em {
     color: var(--accent);
 }
-.workspace dl {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: clamp(18px, 4vw, 66px);
-}
-.workspace dl div {
+.contents {
     border-top: 1px solid var(--rule);
-    padding-top: 14px;
 }
-.workspace dt {
+.contents details {
+    border-bottom: 1px solid var(--rule);
+}
+.contents summary {
     display: flex;
-    gap: 14px;
-    font-size: 1.1rem;
-    font-weight: 600;
+    gap: 18px;
     align-items: center;
+    list-style: none;
+    cursor: pointer;
+    min-height: 58px;
+    font-size: 1.05rem;
+    font-weight: 600;
 }
-.workspace b {
-    color: var(--accent);
+.contents summary::-webkit-details-marker {
+    display: none;
+}
+.contents summary::after {
+    content: '+';
+    margin-left: auto;
+    font-size: 1.1rem;
+    font-weight: 400;
+    color: var(--muted);
+}
+.contents details[open] summary::after {
+    content: '−';
+}
+.contents summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.contents summary b {
     font: 400 0.68rem var(--mono);
+    color: var(--accent);
 }
-.workspace dd {
-    margin-top: 9px;
-    font-size: 0.9rem;
-    max-width: 38ch;
+.contents details p {
+    max-width: 47ch;
+    padding: 0 22px 20px 34px;
+    color: var(--muted);
+    font-size: 0.94rem;
+    line-height: 1.5;
 }
 .workspace footer {
     display: flex;
@@ -392,9 +395,6 @@ h2 {
     .login-card {
         width: min(100%, 205px);
     }
-    .colophon {
-        margin-top: 10px;
-    }
     .spread {
         grid-template-columns: 1fr;
         gap: 24px;
@@ -415,8 +415,14 @@ h2 {
     .margin-note small {
         margin-top: 12px;
     }
-    .workspace dl {
+    .guide {
         grid-template-columns: 1fr;
+    }
+    .workspace h2 br {
+        display: none;
+    }
+    .workspace h2 em::before {
+        content: ' ';
     }
 }
 @media (max-height: 600px) and (min-width: 500px) {
@@ -438,7 +444,13 @@ h2 {
     .actions {
         margin-top: 4px;
     }
-    .colophon {
-        margin-top: 0;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .demo-link svg {
+        transition: transform 0.18s ease-out;
+    }
+    .demo-link:hover svg {
+        transform: translate(2px, 2px);
     }
 }

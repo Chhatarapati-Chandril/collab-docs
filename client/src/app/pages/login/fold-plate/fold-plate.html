@@ -49,8 +49,10 @@
                 max="100"
                 step="1"
                 [value]="open()"
+                [style.--fan]="open() + '%'"
                 (input)="open.set(range.valueAsNumber)"
                 [attr.aria-valuetext]="open() + '% open'"
-        /></label>
+            /><output aria-hidden="true">{{ open() }}%</output></label
+        >
     </figcaption>
 </figure>

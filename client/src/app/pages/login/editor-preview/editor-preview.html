@@ -42,47 +42,55 @@
             </button>
         }
     </header>
-    <div
-        #toolbar
-        class="demo-toolbar"
-        role="group"
-        aria-label="Demo text formatting"
-        [hidden]="state() !== 'ready'"
-    >
-        <button class="ql-bold" type="button" title="Bold" aria-label="Bold" aria-pressed="false">
-            <strong>B</strong>
-        </button>
-        <button
-            class="ql-italic"
-            type="button"
-            title="Italic"
-            aria-label="Italic"
-            aria-pressed="false"
+    <div class="demo-bar" [class.editing]="state() === 'ready'">
+        <div
+            #toolbar
+            class="demo-toolbar"
+            role="group"
+            aria-label="Demo text formatting"
+            [hidden]="state() !== 'ready'"
         >
-            <em>I</em>
-        </button>
-        <button
-            class="ql-underline"
-            type="button"
-            title="Underline"
-            aria-label="Underline"
-            aria-pressed="false"
-        >
-            <u>U</u>
-        </button>
-    </div>
-    <div class="demo-collab">
-        <span class="demo-replica"><i></i> You</span>
-        <span class="demo-replica teammate"><i></i> Local teammate</span>
-        <button
-            type="button"
-            class="demo-teammate"
-            [disabled]="teammateEdited() || state() === 'loading'"
-            (click)="tryTeammateEdit()"
-        >
-            <span aria-hidden="true">{{ teammateEdited() ? '✓' : '+' }}</span>
-            {{ teammateEdited() ? 'Edit merged' : 'Try teammate edit' }}
-        </button>
+            <button
+                class="ql-bold"
+                type="button"
+                title="Bold"
+                aria-label="Bold"
+                aria-pressed="false"
+            >
+                <strong>B</strong>
+            </button>
+            <button
+                class="ql-italic"
+                type="button"
+                title="Italic"
+                aria-label="Italic"
+                aria-pressed="false"
+            >
+                <em>I</em>
+            </button>
+            <button
+                class="ql-underline"
+                type="button"
+                title="Underline"
+                aria-label="Underline"
+                aria-pressed="false"
+            >
+                <u>U</u>
+            </button>
+        </div>
+        <div class="demo-collab">
+            <span class="demo-replica"><i></i> You</span>
+            <span class="demo-replica teammate"><i></i> Local teammate</span>
+            <button
+                type="button"
+                class="demo-teammate"
+                [disabled]="teammateEdited() || state() === 'loading'"
+                (click)="tryTeammateEdit()"
+            >
+                <span aria-hidden="true">{{ teammateEdited() ? '✓' : '+' }}</span>
+                {{ teammateEdited() ? 'Edit merged' : 'Try teammate edit' }}
+            </button>
+        </div>
     </div>
     <div class="demo-paper">
         <p class="preview-kicker"><span>Field notes</span><i></i> No. 001</p>
@@ -111,7 +119,7 @@
             <p>
                 {{
                     teammateEdited()
-                        ? 'Your local teammate’s edit is now in this draft.'
+                        ? 'Your local teammate added a line to the draft.'
                         : 'Try the editor. Your changes stay here and are never saved.'
                 }}
             </p>

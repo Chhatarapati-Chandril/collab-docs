@@ -4,24 +4,26 @@
     width: 100%;
 }
 .demo-frame {
-    --paper: #fffaf0;
-    --paper-ink: #292c25;
-    --paper-muted: #5d6055;
-    --paper-rule: #d4d0c3;
-    --dot: #55652f;
+    --paper: #fffaf6;
+    --paper-ink: #292727;
+    --paper-muted: #605a59;
+    --paper-rule: #d8cfca;
+    --dot: #4d4949;
+    --peer: #a24c2c;
     color: var(--paper-ink);
     background: var(--paper);
-    border: 1px solid #808575;
+    border: 1px solid #777373;
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 14px 44px rgb(0 0 0 / 18%);
 }
 :host-context(.night) .demo-frame {
-    --paper: #30342d;
-    --paper-ink: #f4f0e3;
-    --paper-muted: #c8cbbf;
-    --paper-rule: #515749;
-    --dot: #b6d58c;
+    --paper: #303030;
+    --paper-ink: #f8f5f2;
+    --paper-muted: #c8c4c2;
+    --paper-rule: #575251;
+    --dot: #dfdbd8;
+    --peer: #e6a68a;
 }
 .demo-header,
 .demo-brand,
@@ -45,8 +47,8 @@
     justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
-    background: #30372d;
-    color: #fffaf0;
+    background: #333333;
+    color: #fffaf6;
     padding-block: 7px;
 }
 .demo-brand {
@@ -64,9 +66,9 @@
     font:
         700 17px/19px Georgia,
         serif;
-    border: 1px solid #cbd4b9;
+    border: 1px solid #d6ceca;
     border-radius: 2px;
-    color: #d9e8bc;
+    color: #eee6e1;
     width: 16px;
     height: 19px;
     text-align: center;
@@ -75,8 +77,8 @@
     font: 500 0.59rem var(--mono);
     letter-spacing: 0.055em;
     text-transform: uppercase;
-    color: #d6dfcc;
-    border: 1px solid #656e5b;
+    color: #e0dcd9;
+    border: 1px solid #777170;
     border-radius: 10px;
     padding: 4px 7px;
 }
@@ -96,8 +98,8 @@ button:focus-visible,
 .demo-start,
 .demo-reset {
     gap: 9px;
-    background: #e0eac4;
-    color: #20291c;
+    background: #f5ebe4;
+    color: #282525;
     border: 0;
     border-radius: 5px;
     padding: 5px 14px;
@@ -109,7 +111,7 @@ button:focus-visible,
     gap: 12px;
     flex-wrap: wrap;
     border-bottom: 1px solid var(--paper-rule);
-    background: color-mix(in srgb, var(--paper) 93%, #637746);
+    background: color-mix(in srgb, var(--paper) 93%, #655d5a);
     padding-block: 3px;
 }
 .demo-replica {
@@ -127,7 +129,8 @@ button:focus-visible,
     flex: none;
 }
 .demo-replica.teammate i {
-    background: #b15b36;
+    background: var(--peer);
+    border-radius: 2px;
 }
 .demo-teammate {
     margin-left: auto;
@@ -260,5 +263,32 @@ button:focus-visible,
     }
     .demo-replica {
         font-size: 0.65rem;
+    }
+}
+
+.demo-bar {
+    display: flex;
+    align-items: center;
+    background: color-mix(in srgb, var(--paper) 93%, #655d5a);
+    border-bottom: 1px solid var(--paper-rule);
+    min-height: 50px;
+}
+.demo-bar .demo-collab {
+    min-width: 0;
+    flex: 1;
+    border-bottom: 0;
+    padding-block: 0;
+}
+.demo-bar .demo-toolbar {
+    border: 0;
+    padding: 0 0 0 8px;
+    gap: 2px;
+}
+.demo-toolbar button {
+    min-width: 44px;
+}
+@media (max-width: 1000px) {
+    .demo-bar.editing .demo-replica {
+        display: none;
     }
 }

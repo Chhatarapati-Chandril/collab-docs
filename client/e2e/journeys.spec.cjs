@@ -258,7 +258,7 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
         expect(await fresh.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
         expect(
             await fresh
-                .locator('.login-wrapper')
+                .getByRole('main')
                 .evaluate(
                     (el) =>
                         el
@@ -544,7 +544,15 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         await preview.getByRole('button', { name: 'Italic', exact: true }).click();
         await expect(editor.locator('em')).toContainText('Fixture draft');
         await preview.getByRole('button', { name: 'Try teammate edit' }).click();
-        await expect(editor).toContainText('New idea from the local teammate:');
+        await expect(editor).toContainText('Meet at the old bookshop at nine');
+        await expect
+            .poll(() =>
+                page.evaluate(() => {
+                    const mark = CSS.highlights.get('collabdocs-local-peer-edit');
+                    return mark ? Array.from(mark)[0]?.toString() : '';
+                }),
+            )
+            .toBe('Meet at the old bookshop at nine.');
         await expect(editor).toContainText('Fixture draft');
         await expect(preview.getByRole('button', { name: 'Edit merged' })).toBeDisabled();
         await editor.focus();
@@ -568,7 +576,7 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         await preview.getByRole('button', { name: 'Reset' }).click();
         await expect(editor).toContainText('A walk without a map');
         await expect(editor).not.toContainText('Fixture draft');
-        await expect(editor).not.toContainText('New idea from the local teammate:');
+        await expect(editor).not.toContainText('Meet at the old bookshop at nine');
         await expect(preview.getByRole('button', { name: 'Try teammate edit' })).toBeEnabled();
         expect(traffic).toEqual([]);
         await page.setViewportSize({ width: 390, height: 844 });
@@ -589,6 +597,43 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         await page.setViewportSize({ width: 1365, height: 768 });
         await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();
         await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
+    } finally {
+        await context.close();
+    }
+});
+
+test('guest studio preserves neutral surfaces and readable controls in both themes', async ({
+    browser,
+}) => {
+    const context = await isolated(browser);
+    try {
+        const page = await context.newPage();
+        const { inspectStudioPalette } = require('./studio-palette.cjs');
+        await page.goto(FRONT + '/login');
+        for (const mode of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
+            await expect(page.locator('.landing')).toHaveClass(
+                mode === 'dark' ? /night/ : /^landing$/,
+            );
+            const { textPairs, surfaces, presence } = await page.evaluate(inspectStudioPalette);
+            for (const { ink, ratio } of textPairs)
+                expect(ratio, mode + ' ' + ink).toBeGreaterThanOrEqual(4.5);
+            for (const color of surfaces)
+                expect(
+                    Math.max(...color) - Math.min(...color),
+                    mode + ' graphite surface must remain achromatic',
+                ).toBeLessThanOrEqual(2);
+            for (const ratio of presence)
+                expect(ratio, mode + ' presence marker').toBeGreaterThanOrEqual(3);
+        }
+        const access = page
+            .locator('details')
+            .filter({ has: page.locator('summary', { hasText: 'Choose who edits' }) });
+        await access.locator('summary').focus();
+        await access.locator('summary').press('Enter');
+        await expect(access.locator('p')).toBeVisible();
+        await access.locator('summary').press('Space');
+        await expect(access.locator('p')).toBeHidden();
     } finally {
         await context.close();
     }

@@ -80,10 +80,6 @@
             </div>
             <app-fold-plate />
         </section>
-        <div class="colophon" aria-hidden="true">
-            <span><i class="cross">+</i> CollabDocs / Studio</span
-            ><span>01 <i class="line"></i> 02</span>
-        </div>
     </div>
     <section class="playground" aria-labelledby="playground-title" id="playground" tabindex="-1">
         <div class="spread">
@@ -102,22 +98,26 @@
         </div>
     </section>
     <section id="workspace" class="workspace" aria-labelledby="workspace-title" tabindex="-1">
-        <span class="eyebrow"><i></i> 02 / The workspace</span>
-        <h2 id="workspace-title">From first line to <em>shared draft.</em></h2>
-        <dl>
+        <div class="guide">
             <div>
-                <dt><b>01</b> Write together</dt>
-                <dd>Work on the same document and see changes as your teammates type.</dd>
+                <span class="eyebrow"><i></i> 02 / The workspace</span>
+                <h2 id="workspace-title">After you<br /><em>sign in.</em></h2>
             </div>
-            <div>
-                <dt><b>02</b> Choose who edits</dt>
-                <dd>Invite someone to read or edit. Change their access as the work moves on.</dd>
+            <div class="contents">
+                <details open>
+                    <summary><b>01</b> Write together</summary>
+                    <p>Work on the same document and see changes as your teammates type.</p>
+                </details>
+                <details>
+                    <summary><b>02</b> Choose who edits</summary>
+                    <p>Invite someone to read or edit. Change their access as the work moves on.</p>
+                </details>
+                <details>
+                    <summary><b>03</b> Pick up the thread</summary>
+                    <p>Return to your workspace to find your documents and sharing requests.</p>
+                </details>
             </div>
-            <div>
-                <dt><b>03</b> Pick up the thread</dt>
-                <dd>Return to your workspace to find your documents and sharing requests.</dd>
-            </div>
-        </dl>
+        </div>
         <footer><span>CollabDocs</span><a href="/login#top">Back to top</a></footer>
     </section>
 </main>

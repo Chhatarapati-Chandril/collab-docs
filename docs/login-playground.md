@@ -13,3 +13,9 @@ The public login has two distinct entry points. **Sign in with Google** uses the
 Run `npm run lint --prefix client` and `bash scripts/ci/frontend-tests.sh` with the locked dependencies installed. The standard browser CI uses a synthetic Google identity and local PostgreSQL. It tests anonymous-to-protected navigation, narrow/landscape sign-in geometry, keyboard access, rich-text formatting, replica merge, reset, plain-text paste and non-persistence. It does not certify a real Google account sign-in on a deployed domain.
 
 For visual review, open `/login` at 1440×900, 390×844, 320×720 and 667×375. Check both themes. Use the range with arrow keys; enter the playground without signing in; type a line, add a teammate edit, then reload. No site account or live document is required.
+
+## Art direction
+
+The composition uses warm paper, neutral graphite surfaces and a copper accent. A single original sculpture gives the page an identity; the notebook proves what the app does. [Craft](https://www.craft.do/) and [Pentagram](https://www.pentagram.com/) informed the relationship between type, one featured object and its caption. [Linear](https://linear.app/) and [Framer](https://www.framer.com/) informed the transition from the first promise into a readable, working product rather than a logo wall. The workspace index uses native disclosures, and the hero control works with touch, a mouse or the arrow keys. There is no scroll hijacking or autoplay.
+
+The browser gate measures nine rendered text/background pairs and the two collaborator markers under both color schemes, and verifies the two graphite surfaces do not shift towards green.

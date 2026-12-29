@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "guest studio preserves neutral surfaces and readable controls in both themes",
     "login demo edits rich text and merges a separate local teammate replica without persistence",
     "login adapts to viewport and system theme without clipping or duplicate authentication",
     "workspace discovery, action menus and inbox reflow with keyboard and mobile themes",
