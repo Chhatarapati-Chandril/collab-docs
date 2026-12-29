@@ -331,7 +331,8 @@ test('workspace AI append converges once with zero and two open editor tabs and 
 test('workspace discovery, action menus and inbox reflow with keyboard and mobile themes', async ({
     browser,
 }) => {
-    const owner = await isolated(browser, { hasTouch: true });
+    const owner = await isolated(browser);
+    const mobileOwner = await isolated(browser, { hasTouch: true });
     const guest = await isolated(browser, { hasTouch: true });
     try {
         const ownerToken = await signIn(owner, 'browser-owner-fixture');
@@ -362,19 +363,20 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             data: { docId: id, permission: 'EDITOR' },
         });
         expect(request.ok()).toBe(true);
-        const page = await dashboard(owner);
+        let page = await dashboard(owner);
         await page.setViewportSize({ width: 1365, height: 768 });
-        const search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
+        let search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
         await search.fill('Workspace QA');
         await expect(page.locator('app-doc-card')).toHaveCount(2);
         await page.getByRole('combobox', { name: 'Sort documents' }).selectOption('title');
         await expect(page.locator('.doc-title')).toHaveText([longTitle, 'Workspace QA Zebra']);
         const desktopCard = await page.locator('app-doc-card').first().boundingBox();
         expect(desktopCard.width).toBe(256);
-        const menu = page.getByRole('button', {
+        let menu = page.getByRole('button', {
             name: 'Actions for Workspace QA Zebra',
             exact: true,
         });
+        await page.bringToFront();
         await menu.focus();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
@@ -384,7 +386,15 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await search.fill('no matching fixture');
         await expect(page.getByRole('heading', { name: 'No matching documents' })).toBeVisible();
         await page.getByRole('button', { name: 'Clear search', exact: true }).first().click();
+        // Desktop keyboard focus behavior and real touch differ by input modality.
+        // Keep the original keyboard focus assertion in desktop, then use a
+        // separately authenticated touch-capable browser context for taps.
+        await signIn(mobileOwner, 'browser-owner-fixture');
+        page = await dashboard(mobileOwner);
+        search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
+        menu = page.getByRole('button', { name: 'Actions for Workspace QA Zebra', exact: true });
         await search.fill('Workspace QA');
+        await page.getByRole('combobox', { name: 'Sort documents' }).selectOption('title');
         const noOverflow = async () => {
             await expect
                 .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -455,6 +465,7 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await expect(viewerPage.getByRole('menuitem')).toHaveCount(1);
         await expect(viewerPage.getByRole('menuitem', { name: 'Make a copy' })).toBeVisible();
         await viewerPage.keyboard.press('Escape');
+        await page.bringToFront();
         const open = page.getByRole('button', { name: 'Open Workspace QA Zebra' });
         await open.focus();
         await page.keyboard.press('Space');
@@ -474,6 +485,6 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await expect(row.getByText('Denied', { exact: true })).toBeVisible();
         await noOverflow();
     } finally {
-        await Promise.all([owner.close(), guest.close()]);
+        await Promise.all([owner.close(), mobileOwner.close(), guest.close()]);
     }
 });
