@@ -25,6 +25,8 @@
       "src/common/filters/exception-response.spec.ts :: HTTP exception response redacts unexpected internal errors in production",
       "src/common/hash/hash.service.spec.ts :: HashService hashes and verifies passwords without storing plaintext",
       "src/common/hash/hash.service.spec.ts :: HashService hashes full high-entropy refresh tokens deterministically",
+      "src/common/services/database-sweeper.service.spec.ts :: DatabaseSweeperService rejects token deletion failure before starting notification cleanup",
+      "src/common/services/database-sweeper.service.spec.ts :: DatabaseSweeperService uses exclusive expiry and seven-day read-retention cutoffs while excluding pending requests",
       "src/migration-fence/migration-fence.config.spec.ts :: migration fence configuration requires an explicit true or false, defaulting only an absent flag to false"
     ],
     "coverage": {
@@ -110,20 +112,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 163,
-          "total": 1662
+          "covered": 189,
+          "total": 1663
         },
         "branches": {
-          "covered": 93,
+          "covered": 99,
           "total": 1116
         },
         "functions": {
-          "covered": 22,
+          "covered": 24,
           "total": 213
         },
         "lines": {
-          "covered": 155,
-          "total": 1540
+          "covered": 177,
+          "total": 1541
         }
       }
     }
@@ -253,6 +255,7 @@
         "test/postgres.integration.test.cjs :: document deletion disconnects active peers and cascades permissions and notifications",
         "test/postgres.integration.test.cjs :: malformed socket updates fail safely without changing persisted state; a later valid edit still succeeds",
         "test/postgres.integration.test.cjs :: nightly cleanup removes expired sessions and old resolved notifications but retains unread and recent records",
+        "test/postgres.integration.test.cjs :: normal Nest scheduler registers exactly one nightly cleanup job and fenced startup registers none",
         "test/postgres.integration.test.cjs :: pending requests survive read retention, duplicate creation is serialized, and failed approval rolls back",
         "test/postgres.integration.test.cjs :: public link roles match REST and live sessions, including restriction and explicit precedence",
         "test/postgres.integration.test.cjs :: real WebSocket room relays Yjs updates, rejects viewer writes, revokes live access and persists binary snapshots",
@@ -353,8 +356,8 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4604,
-            "total": 5259
+            "covered": 4606,
+            "total": 5261
           },
           "functions": {
             "covered": 372,
@@ -466,16 +469,16 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 3088,
-            "total": 5259
+            "covered": 3126,
+            "total": 5261
           },
           "functions": {
-            "covered": 228,
-            "total": 378
+            "covered": 232,
+            "total": 383
           },
           "branches": {
-            "covered": 364,
-            "total": 683
+            "covered": 373,
+            "total": 694
           }
         }
       }
@@ -483,5 +486,6 @@
   },
   "measuredRelease": "8557b96d017969be1279ae5447d413f831eceba0",
   "measurement": "Node 24.24.0, PostgreSQL 17.12; lowest observed ratio between two integration/frontend executions; backend unit measured once.",
-  "backendExpansionMeasurement": "Node 24.24.0 and PostgreSQL 17.12; repeated final real PostgreSQL suites twice; backend unit measured twice. Production dist excludes *.spec.ts, so only unexecuted compiled test artifacts were removed from PostgreSQL coverage inventory; no old ratio floor lowered. Frontend baseline unchanged."
+  "backendExpansionMeasurement": "Node 24.24.0 and PostgreSQL 17.12; repeated final real PostgreSQL suites twice; backend unit measured twice. Production dist excludes *.spec.ts, so only unexecuted compiled test artifacts were removed from PostgreSQL coverage inventory; no old ratio floor lowered. Frontend baseline unchanged.",
+  "sweeperRegistrationMeasurement": "Node 24.24.0, PostgreSQL 17.12; two comparable PostgreSQL executions and two unit executions confirmed these counters. New scheduler callback and fixed-time retention tests required. No prior ratio floor or source inventory lowered."
 }

@@ -12,6 +12,7 @@ import { MIGRATION_FENCE_ENV, parseMigrationFence } from './migration-fence/migr
 import { MyLoggerModule } from './my-logger/my-logger.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { HashService } from './common/hash/hash.service';
+import { DatabaseSweeperService } from './common/services/database-sweeper.service';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
@@ -46,6 +47,7 @@ import { CloudinaryModule } from './cloudinary/cloudinary.module';
     providers: [
         AppService,
         HashService,
+        DatabaseSweeperService,
         {
             provide: APP_GUARD,
             useClass: ThrottlerGuard,
