@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "touch formatting and scroll work in compact view and assistant stays reachable on short screens",
     "assistant replacement follows concurrent prefix edits and rejects a modified selection",
     "editor canvas fits narrow screens and outline navigation never writes shared content",
     "collaborative undo and redo preserve peer changes and hydrated history",

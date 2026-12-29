@@ -225,6 +225,9 @@
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing keeps input actionable and old global identity when update fails",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing updates profile only after PATCH and profile refetch; reflects identity globally",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing validates input without mutating profile and cancels to original identity",
+      "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries clamps desktop drag at the visible viewport and stops after pointer release",
+      "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries does not drag in narrow or short landscape viewports",
+      "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries does not start dragging when using a header action",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog renders the caller-provided title and labels",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
       "src/app/shared/maintenance-page/maintenance-page.spec.ts :: Branded maintenance overlay uses a non-dismissable modal, accessible title and manual retry; avoids fake ETA or reload",
@@ -308,20 +311,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1670,
-          "total": 2558
+          "covered": 1744,
+          "total": 2565
         },
         "branches": {
-          "covered": 851,
-          "total": 1393
+          "covered": 869,
+          "total": 1394
         },
         "functions": {
-          "covered": 295,
-          "total": 518
+          "covered": 308,
+          "total": 519
         },
         "lines": {
-          "covered": 1485,
-          "total": 2245
+          "covered": 1555,
+          "total": 2252
         }
       }
     }
@@ -626,5 +629,9 @@
   "editorWorkspaceMeasurement": {
     "base": "4364e60655a41959b7c01e0f5e24a25148067211",
     "observation": "Frontend editor workspace adds nine required frontend cases and three required Chromium journeys, preserves all earlier identities and source files; original 91 frontend and five browser workflows remain required. No existing coverage ratio lowered. Actual real Quill/Yjs fixture and Chromium/PostgreSQL tests cover local history, outline/width, responsive controls and assistant relative selection. All source and test identities come from exact reports. Two independent final Angular/Vitest executions on Node 24.24.0 reproduced identical 1667/2555 statements, 851/1393 branches, 295/518 functions and 1482/2242 lines. Independent accessibility review made three covered canvas landmark/focus statements additive; new counts 1670/2558 statements and 1485/2245 lines, branch/function counts unchanged."
+  },
+  "editorTouchViewportMeasurement": {
+    "base": "5e3036f55303988d859ce4323d1ad4dad921297e",
+    "observation": "Three rendered assistant viewport/drag tests and one required Chromium mobile touch/desktop wheel/short assistant journey added. All 100 prior frontend identities and eight prior browser journeys retained; old floors raised. Independent observed actual 844x390 candidate assistant y=-76, header unreachable, fixed by short viewport bounds. Two independent final frontend runs reproduced exact 1744/2565 statements, 869/1394 branches, 308/519 functions and 1555/2252 lines."
   }
 }

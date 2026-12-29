@@ -21,8 +21,8 @@ test.afterAll(async () => {
     await pool?.end();
 });
 
-async function isolated(browser) {
-    const context = await browser.newContext({ serviceWorkers: 'block' });
+async function isolated(browser, options = {}) {
+    const context = await browser.newContext({ serviceWorkers: 'block', ...options });
     await context.route('**/*', (route) => {
         // No Google/Gemini/Cloudinary/CDN calls can leave the browser fixture.
         if (allowed.has(new URL(route.request().url()).origin)) return route.continue();
@@ -393,11 +393,20 @@ test('editor canvas fits narrow screens and outline navigation never writes shar
                         }).length,
                 );
             expect(clipping).toBe(0);
+            const more = page.getByRole('button', { name: 'More formatting options' });
+            await expect(more).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+                page.getByRole('button', { name: 'Font family', exact: true }),
+            ).toHaveCount(0);
+            await more.click();
+            await expect(more).toHaveAttribute('aria-expanded', 'true');
             await page.getByRole('button', { name: 'Font family', exact: true }).click();
             await expect(
                 page.locator('.ql-font .ql-picker-item[data-value="serif"]'),
             ).toBeInViewport();
             await page.getByRole('button', { name: 'Font family', exact: true }).press('Escape');
+            await more.click();
+            await expect(more).toHaveAttribute('aria-expanded', 'false');
             expect(await page.locator('.editor-page').evaluate((el) => el.scrollWidth)).toBe(width);
             await page.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
             const assistant = page.getByRole('region', { name: 'Floating Gemini AI Assistant' });
@@ -530,5 +539,137 @@ test('assistant replacement follows concurrent prefix edits and rejects a modifi
             .toContain('PXeer Workspace first draft text');
     } finally {
         await owner.close();
+    }
+});
+
+test('touch formatting and scroll work in compact view and assistant stays reachable on short screens', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const mobile = await isolated(browser, {
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 1,
+    });
+    const desktop = await isolated(browser);
+    try {
+        await signIn(mobile, 'browser-owner-fixture');
+        await signIn(desktop, 'browser-owner-fixture');
+        // Create the synthetic document through the actual desktop UI. The
+        // independent dashboard-mobile change is not part of this editor PR.
+        const laptop = await dashboard(desktop);
+        await laptop.setViewportSize({ width: 1365, height: 768 });
+        const { editor: laptopEditor, id } = await createBlank(laptop, 'Touch workspace fixture');
+        const page = await mobile.newPage();
+        page.setDefaultTimeout(15000);
+        await page.goto(FRONT + '/editor/' + id);
+        const editor = await editorReady(page);
+        const toolbar = page.getByRole('group', { name: 'Document formatting controls' });
+        const more = page.getByRole('button', { name: 'More formatting options' });
+        const bold = toolbar.getByRole('button', { name: /^Bold/ });
+        const compactHeight = (await toolbar.boundingBox()).height;
+        for (const control of [
+            bold,
+            toolbar.getByRole('button', { name: 'Heading style' }),
+            toolbar.getByRole('button', { name: 'Bulleted list' }),
+            more,
+            page.getByRole('button', { name: 'Undo your last edit' }),
+            page.getByRole('button', { name: 'Document outline', exact: true }),
+        ]) {
+            const rect = await control.boundingBox();
+            expect(rect.height).toBeGreaterThanOrEqual(44);
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+        }
+        await expect(toolbar.getByRole('button', { name: 'Font family' })).toHaveCount(0);
+        await editor.tap();
+        await bold.tap();
+        await page.keyboard.insertText('Touch bold');
+        await expect(editor.locator('strong')).toHaveText('Touch bold');
+        await editor.press('Shift+Home');
+        await more.tap();
+        await expect(more).toHaveAttribute('aria-expanded', 'true');
+        await expect
+            .poll(async () => (await toolbar.boundingBox()).height)
+            .toBeGreaterThan(compactHeight);
+        await toolbar.getByRole('button', { name: 'Font family' }).tap();
+        await toolbar.locator('.ql-font .ql-picker-item[data-value="serif"]').tap();
+        await expect(editor.locator('.ql-font-serif')).toHaveText('Touch bold');
+        await more.tap();
+        await expect(more).toHaveAttribute('aria-expanded', 'false');
+        await expect.poll(async () => (await toolbar.boundingBox()).height).toBe(compactHeight);
+        await editor.press('Control+End');
+        await editor.press('Enter');
+        for (let i = 1; i <= 24; i++) {
+            await page.keyboard.insertText(
+                `Touch scroll line ${i} - long synthetic collaborative document paragraph.`,
+            );
+            await page.keyboard.press('Enter');
+        }
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Touch scroll line 24');
+        await editor.press('Control+Home');
+        const canvas = page.getByRole('region', { name: 'Scrollable document canvas' });
+        await expect.poll(() => canvas.evaluate((el) => el.scrollTop)).toBeLessThan(100);
+        // Dispatch a real touch gesture in Chromium, not a synthetic scrollTop assignment.
+        const cdp = await mobile.newCDPSession(page);
+        const box = await canvas.boundingBox();
+        const x = Math.round(box.x + box.width / 2),
+            start = Math.round(box.y + box.height - 40);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x, y: start }],
+        });
+        for (let i = 1; i <= 8; i++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x, y: start - i * 28 }],
+            });
+            await page.waitForTimeout(20);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect.poll(() => canvas.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+        expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+        await laptop.goto(FRONT + '/editor/' + id);
+        await editorReady(laptop);
+        await expect(laptopEditor).toContainText('Touch scroll line 24');
+        await expect(laptop.getByRole('button', { name: 'More formatting options' })).toHaveCount(
+            0,
+        );
+        await expect(
+            laptop.getByRole('button', { name: 'Font family', exact: true }),
+        ).toBeVisible();
+        const laptopCanvas = laptop.getByRole('region', { name: 'Scrollable document canvas' });
+        await laptopCanvas.hover();
+        await laptop.mouse.wheel(0, 400);
+        await expect.poll(() => laptopCanvas.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+        expect(await laptop.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+        for (const [p, width, height] of [
+            [page, 844, 390],
+            [laptop, 1024, 500],
+            [page, 390, 410],
+        ]) {
+            await p.setViewportSize({ width, height });
+            await p.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
+            const assistant = p.getByRole('region', { name: 'Floating Gemini AI Assistant' });
+            await expect(assistant).toBeVisible();
+            for (const label of ['Close', 'Maximize or Restore', 'Send message']) {
+                const r = await assistant
+                    .getByRole('button', { name: label, exact: true })
+                    .boundingBox();
+                expect(r.x).toBeGreaterThanOrEqual(0);
+                expect(r.y).toBeGreaterThanOrEqual(0);
+                expect(r.x + r.width).toBeLessThanOrEqual(width + 1);
+                expect(r.y + r.height).toBeLessThanOrEqual(height + 1);
+            }
+            await assistant.getByRole('button', { name: 'Maximize or Restore' }).click();
+            await expect(assistant.getByRole('button', { name: 'Send message' })).toBeInViewport();
+            await assistant.getByRole('button', { name: 'Close', exact: true }).click();
+        }
+        await expect(laptopEditor).toContainText('Touch scroll line 24');
+        await expect(editor).toContainText('Touch scroll line 24');
+    } finally {
+        await Promise.all([mobile.close(), desktop.close()]);
     }
 });

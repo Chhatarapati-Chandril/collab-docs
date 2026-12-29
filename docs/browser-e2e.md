@@ -14,6 +14,8 @@ Required workflow manifest:
 - Two authenticated editor contexts prove local undo/redo preserves remote changes and hydration is not undoable; downgrade disables undo/redo and persisted text remains correct.
 - Two active editor tabs exercise a real assistant response, relative selection movement after a peer prefix insertion, and refusal to apply a stale selection after an interior edit.
 
+- A touch-emulated mobile browser verifies 44px primary controls, actual font/bold editing with compact/expanded toolbar, real touch scrolling and persisted text; a desktop browser scrolls using its wheel without scrolling the outer page. Short landscape/desktop/mobile assistant controls remain reachable.
+
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 
 For local reproduction, install the locked dependencies, build the backend, apply migrations to a **fresh loopback** database named `collabdocs_test` with `TEST_DATABASE_URL` and `DIRECT_URL` set to that URL. Then run in `client`:

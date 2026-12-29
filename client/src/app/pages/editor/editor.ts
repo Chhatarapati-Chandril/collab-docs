@@ -100,6 +100,7 @@ export class Editor implements OnInit, OnDestroy {
     private destroyed = false;
 
     readonly outlineOpen = signal(false);
+    readonly mobileFormatsExpanded = signal(false);
     readonly wideCanvas = signal(false);
     readonly outlineEntries = signal<OutlineEntry[]>([]);
     readonly undoAvailable = signal(false);

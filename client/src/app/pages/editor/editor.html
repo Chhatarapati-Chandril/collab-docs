@@ -203,6 +203,20 @@
                         Wide
                     </button>
                 </div>
+                @if (canEdit()) {
+                    <button
+                        type="button"
+                        class="view-control mobile-formatting-toggle"
+                        [class.selected]="mobileFormatsExpanded()"
+                        aria-label="More formatting options"
+                        [attr.aria-expanded]="mobileFormatsExpanded()"
+                        aria-controls="document-formatting-toolbar"
+                        (click)="mobileFormatsExpanded.set(!mobileFormatsExpanded())"
+                    >
+                        <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                        {{ mobileFormatsExpanded() ? 'Less' : 'More' }}
+                    </button>
+                }
                 <span class="continuous-note">Continuous view</span>
             </div>
             <div class="history-controls" role="group" aria-label="Editing history">
@@ -234,6 +248,7 @@
             aria-label="Document workspace"
             class="editor-workspace"
             [class.wide-canvas]="wideCanvas()"
+            [class.mobile-formats-expanded]="mobileFormatsExpanded()"
             [class.is-read-only]="!canEdit()"
         >
             @if (outlineOpen()) {

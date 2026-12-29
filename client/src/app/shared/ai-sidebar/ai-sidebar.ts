@@ -119,7 +119,7 @@ export class AiSidebar {
     // =========================================================
 
     onHeaderPointerDown(event: PointerEvent): void {
-        if (this.isMaximized() || window.innerWidth <= 600) return;
+        if (this.isMaximized() || window.innerWidth <= 600 || window.innerHeight <= 560) return;
         const target = event.target as HTMLElement;
         if (
             target.closest('button') ||
