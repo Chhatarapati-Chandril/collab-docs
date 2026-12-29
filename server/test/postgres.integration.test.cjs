@@ -18,6 +18,8 @@ const url = new URL(testUrl);
 assert.ok(['postgres:', 'postgresql:'].includes(url.protocol));
 assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
 assert.equal(url.pathname, '/collabdocs_test');
+assert.equal(url.search, '', 'connection overrides are not permitted in test database URLs');
+assert.equal(url.hash, '');
 Object.assign(process.env, {
     DATABASE_URL: testUrl,
     DIRECT_URL: testUrl,
@@ -28,15 +30,13 @@ Object.assign(process.env, {
     JWT_ACCESS_EXPIRES_IN_MINUTES: '15',
     JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS: '7',
     SALT_ROUNDS: '4',
+    CLIENT_URL: 'http://localhost:4200',
+    // Blank rather than delete: an existing development .env must not restore these credentials.
+    GEMINI_API_KEY: '',
+    CLOUDINARY_CLOUD_NAME: '',
+    CLOUDINARY_API_KEY: '',
+    CLOUDINARY_API_SECRET: '',
 });
-for (const key of [
-    'GEMINI_API_KEY',
-    'CLOUDINARY_CLOUD_NAME',
-    'CLOUDINARY_API_KEY',
-    'CLOUDINARY_API_SECRET',
-]) {
-    delete process.env[key];
-}
 
 const { AppModule } = require('../dist/app.module');
 const { PrismaService } = require('../dist/prisma/prisma.service');
