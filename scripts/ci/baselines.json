@@ -205,6 +205,7 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not request the Google SDK when development OAuth is unconfigured",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
@@ -298,24 +299,23 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1515,
-          "total": 2381
+          "covered": 1517,
+          "total": 2382
         },
         "branches": {
-          "covered": 778,
-          "total": 1302
+          "covered": 780,
+          "total": 1303
         },
         "functions": {
           "covered": 268,
           "total": 491
         },
         "lines": {
-          "covered": 1342,
-          "total": 2092
+          "covered": 1344,
+          "total": 2094
         }
       }
-    },
-    "measurement": "Maintenance UX on main a02cc99139a49668b68d32c1515c5ec287b3b8ef; two identical isolated Node 24.24.0 reports from 79 executed Angular/Vitest tests. No previous floor lowered."
+    }
   },
   "postgres": {
     "integration": {
@@ -613,5 +613,9 @@
     "issue": 46,
     "observation": "Two independent final real PostgreSQL 17.12 and backend Jest executions on Node 24.24.0 matched exact counters. All prior test and source identities preserved. Four health unit cases and one real PostgreSQL transport-observer integration case added. Prior 156 product tests retained (new 161); no lower coverage ratio accepted. Native integration branch ratio now 701/1084 with minimum covered count 701. Historical 687/1071 ratio and 687 hit-count floor both exceeded.",
     "negativeControl": "Exact #45 legacy GET /api/v1/health produced one new PostgreSQL TCP connection and 89 bytes versus 0/0 before. Fixed subprocesses in both boot modes send zero new DB bytes/connections on repeated liveness GET/HEAD, explicit readiness sends real traffic and returns sanitized 503 if proxy is stopped."
+  },
+  "dockerLocalOAuthMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "observation": "Two independent Angular/Vitest runs on Node 24.24.0 produce identical counters; all 91 previous frontend tests and every source retained. One rendered unconfigured-development OAuth no-provider regression added. Frontend source floors increased or unchanged; backend and browser floors unchanged. Compose smoke is a separate targeted workflow, not counted as product coverage."
   }
 }

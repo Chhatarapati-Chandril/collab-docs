@@ -1,0 +1,112 @@
+# Local development only. These database coordinates are intentionally fixed.
+name: collabdocs
+
+x-local-db: &local-db
+  DATABASE_URL: postgresql://collabdocs_dev:local-only-password@postgres:5432/collabdocs_dev
+  DIRECT_URL: postgresql://collabdocs_dev:local-only-password@postgres:5432/collabdocs_dev
+
+x-server-image: &server-image
+  build:
+    context: ./server
+  init: true
+
+services:
+  postgres:
+    image: postgres:17.12
+    environment:
+      POSTGRES_DB: collabdocs_dev
+      POSTGRES_USER: collabdocs_dev
+      POSTGRES_PASSWORD: local-only-password
+    ports:
+      - "127.0.0.1:${DOCKER_POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "collabdocs_dev", "-d", "collabdocs_dev"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  migrate:
+    <<: *server-image
+    image: collabdocs-migrate-dev:node24
+    environment:
+      <<: *local-db
+      NODE_ENV: development
+    command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    <<: *server-image
+    image: collabdocs-server-dev:node24
+    environment:
+      <<: *local-db
+      NODE_ENV: development
+      PORT: "3000"
+      CLIENT_URL: http://localhost:4200
+      COLLABDOCS_MIGRATION_FENCE: "false"
+      GOOGLE_CLIENT_ID: "${DOCKER_GOOGLE_CLIENT_ID:-disabled-local-no-signin}"
+      JWT_ACCESS_SECRET: "${DOCKER_JWT_ACCESS_SECRET:-collabdocs-local-only-access-signing-key}"
+      JWT_REFRESH_SECRET: "${DOCKER_JWT_REFRESH_SECRET:-collabdocs-local-only-refresh-signing-key}"
+      JWT_ACCESS_EXPIRES_IN_MINUTES: "15"
+      JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS: "7"
+      SALT_ROUNDS: "12"
+      GEMINI_API_KEY: "${DOCKER_GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${DOCKER_GEMINI_MODEL:-}"
+      CLOUDINARY_CLOUD_NAME: "${DOCKER_CLOUDINARY_CLOUD_NAME:-}"
+      CLOUDINARY_API_KEY: "${DOCKER_CLOUDINARY_API_KEY:-}"
+      CLOUDINARY_API_SECRET: "${DOCKER_CLOUDINARY_API_SECRET:-}"
+      LOG_LEVEL: info
+      NODE_OPTIONS: --max-old-space-size=1024
+      TSC_WATCHFILE: DynamicPriorityPolling
+      TSC_WATCHDIRECTORY: DynamicPriorityPolling
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # Source only: a host .env or node_modules cannot shadow the image.
+      - ./server/src:/app/src:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/health/live').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+    stop_grace_period: 15s
+
+  frontend:
+    image: collabdocs-client-dev:node24
+    build:
+      context: ./client
+    init: true
+    environment:
+      # Only this public OAuth client ID is sent to the frontend container.
+      DOCKER_GOOGLE_CLIENT_ID: "${DOCKER_GOOGLE_CLIENT_ID:-}"
+      NODE_OPTIONS: --max-old-space-size=2048
+      NG_BUILD_MAX_WORKERS: "2"
+    ports:
+      - "127.0.0.1:4200:4200"
+    volumes:
+      # The generated Docker environment stays inside the container.
+      - ./client/src/app:/app/src/app:ro
+      - ./client/public:/app/public:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+
+volumes:
+  postgres_data:

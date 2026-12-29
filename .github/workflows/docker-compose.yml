@@ -1,0 +1,52 @@
+name: Docker Compose local development smoke
+
+on:
+  pull_request:
+    paths:
+      - compose.yaml
+      - .env.docker.example
+      - .github/workflows/docker-compose.yml
+      - scripts/docker-smoke*.*
+      - client/Dockerfile
+      - client/.dockerignore
+      - client/docker/**
+      - client/proxy.docker.conf.json
+      - client/angular.json
+      - client/package*.json
+      - client/src/environments/environment.docker.ts
+      - client/src/app/pages/login/login.*
+      - server/Dockerfile
+      - server/.dockerignore
+      - server/package*.json
+      - server/prisma/**
+      - server/prisma.config.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose-smoke:
+    name: Real Compose dev stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.24.0
+      - name: Prepare actual browser for the running Compose stack
+        run: |
+          npm install --prefix "$RUNNER_TEMP/docker-browser" --no-save --no-package-lock --no-audit --no-fund playwright-core@1.66.1
+          echo "DOCKER_SMOKE_PLAYWRIGHT=$RUNNER_TEMP/docker-browser/node_modules/playwright-core" >> "$GITHUB_ENV"
+          chrome="$(command -v google-chrome || command -v chromium)"
+          "$chrome" --version
+          echo "DOCKER_SMOKE_CHROME=$chrome" >> "$GITHUB_ENV"
+      - name: Build, start, hot-reload and verify local isolation
+        run: bash scripts/docker-smoke.sh

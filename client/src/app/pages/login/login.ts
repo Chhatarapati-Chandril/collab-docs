@@ -32,6 +32,7 @@ export class Login implements AfterViewInit {
     private destroyed = false;
     private readonly viewReady = signal(false);
     readonly googleLoadFailed = signal(false);
+    readonly googleConfigured = environment.GOOGLE_CLIENT_ID.trim().length > 0;
     private readonly maintenance = inject(Maintenance);
     private readonly googleIdentity = inject(GoogleIdentity);
 
@@ -52,7 +53,13 @@ export class Login implements AfterViewInit {
     }
 
     async initializeGoogle(): Promise<void> {
-        if (this.initializing || this.isGoogleInitialized || this.maintenance.active()) return;
+        if (
+            !this.googleConfigured ||
+            this.initializing ||
+            this.isGoogleInitialized ||
+            this.maintenance.active()
+        )
+            return;
         this.initializing = true;
         this.googleLoadFailed.set(false);
         try {

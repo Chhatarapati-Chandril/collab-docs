@@ -124,7 +124,17 @@ See the [Prisma schema](server/prisma/schema.prisma) and [database migrations](s
 
 Use an isolated development database and OAuth client. Do not point a local installation at the production database.
 
-### Prerequisites
+### Docker Compose (development only)
+
+With Docker Desktop / Docker Compose v2 running, clone the repo and start all three local services:
+
+```bash
+docker compose up --build
+```
+
+Open [localhost:4200](http://localhost:4200). PostgreSQL is local and persisted in a named volume; Prisma applies checked-in migrations before the backend starts. No provider credentials are required for startup; add a separate local OAuth client for real sign-in. For a lighter native npm workflow on an 8 GB Mac, start only PostgreSQL with `docker compose up -d postgres`. See the [Docker development guide](docs/docker-development.md) for optional settings, safe local database URLs, hot reload, stop/rebuild and reset commands.
+
+### Native prerequisites
 
 - Node.js **24.15 or newer in the 24.x line** (compatible with both applications’ current dependency engines), npm, and Git.
 - A PostgreSQL database, local or hosted.
