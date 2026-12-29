@@ -1,14 +1,16 @@
 import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
-    BehaviorSubject,
+    defer,
+    finalize,
+    lastValueFrom,
+    map,
+    shareReplay,
+    of,
     catchError,
     firstValueFrom,
-    filter,
     Observable,
     switchMap,
-    take,
-    tap,
     throwError,
 } from 'rxjs';
 import {
@@ -50,31 +52,44 @@ export class Auth {
     readonly user = this.userSig.asReadonly();
     readonly isAuthenticated = computed(() => this.accessTokenSig() !== null);
 
-    // -----------------------------------------------------------------------
-    // Refresh-token deduplication
-    // -----------------------------------------------------------------------
-    // Prevents multiple concurrent 401 responses from each triggering their
-    // own refresh call. While a refresh is in-flight every new caller simply
-    // waits on the shared BehaviorSubject and receives the new token when it
-    // arrives. This avoids refresh-token rotation race conditions entirely.
-    private isRefreshing = false;
-    private refreshSubject$ = new BehaviorSubject<string | null>(null);
+    private inFlightRefresh: Observable<string> | null = null;
+    private sessionVersion = 0;
+    private loggingOut = false;
+
+    private assertSession(version: number): void {
+        if (version !== this.sessionVersion) throw new Error('Session changed');
+    }
+
+    get sessionGeneration(): number {
+        return this.sessionVersion;
+    }
 
     get accessToken(): string | null {
         return this.accessTokenSig();
     }
 
     async login(payload: LoginPayload): Promise<void> {
+        if (this.loggingOut) throw new Error('Logging out');
+        const version = ++this.sessionVersion;
+        const pending = this.inFlightRefresh;
+        if (pending) await lastValueFrom(pending).catch(() => undefined);
+        this.assertSession(version);
         const res = await firstValueFrom(
             this.http.post<ApiResponse<LoginResponse>>(`${this.baseUrl}/login`, payload, {
                 withCredentials: true, // required so the refreshToken cookie gets set
             }),
         );
+        this.assertSession(version);
         this.accessTokenSig.set(res.data.accessToken);
         this.userSig.set(res.data.user);
     }
 
     async googleLogin(idToken: string): Promise<void> {
+        if (this.loggingOut) throw new Error('Logging out');
+        const version = ++this.sessionVersion;
+        const pending = this.inFlightRefresh;
+        if (pending) await lastValueFrom(pending).catch(() => undefined);
+        this.assertSession(version);
         const res = await firstValueFrom(
             this.http.post<ApiResponse<LoginResponse>>(
                 `${this.baseUrl}/google`,
@@ -82,6 +97,7 @@ export class Auth {
                 { withCredentials: true },
             ),
         );
+        this.assertSession(version);
         this.accessTokenSig.set(res.data.accessToken);
         this.userSig.set(res.data.user);
     }
@@ -95,94 +111,109 @@ export class Auth {
     }
 
     async logout(): Promise<void> {
-        await firstValueFrom(
-            this.http.post(`${this.baseUrl}/logout`, {}, { withCredentials: true }),
-        );
+        this.loggingOut = true;
+        const pending = this.inFlightRefresh;
         this.clearSession();
-
-        if (typeof google !== 'undefined' && google?.accounts?.id) {
-            google.accounts.id.disableAutoSelect();
+        try {
+            // Let a refresh that may already be rotating the HTTP-only cookie
+            // settle before revoking that cookie on the server.
+            if (pending) await lastValueFrom(pending).catch(() => undefined);
+            await firstValueFrom(
+                this.http.post(`${this.baseUrl}/logout`, {}, { withCredentials: true }),
+            );
+        } finally {
+            this.loggingOut = false;
+            if (typeof google !== 'undefined' && google?.accounts?.id) {
+                google.accounts.id.disableAutoSelect();
+            }
         }
     }
 
     async fetchProfile(): Promise<User> {
+        const version = this.sessionVersion;
         const res = await firstValueFrom(
             this.http.get<ApiResponse<User>>(`${environment.apiUrl}/users/me`),
         );
+        this.assertSession(version);
         this.userSig.set(res.data);
         return res.data;
     }
 
-    /**
-     * Refreshes the access token using the HTTP-only refresh-token cookie.
-     *
-     * Design decisions:
-     *  - Only one refresh HTTP call is in-flight at a time (deduplication via
-     *    BehaviorSubject). Any concurrent caller waits for the shared result.
-     *  - The /users/me call that follows is tagged with SKIP_AUTH_RETRY so the
-     *    interceptor never tries to trigger a second refresh for it, preventing
-     *    an infinite refresh loop.
-     */
+    /** Share the complete refresh lifecycle, including profile lookup, with all waiters. */
     refreshAccessToken$(): Observable<string> {
-        if (this.isRefreshing) {
-            // Another refresh is already in-flight — subscribe to its result.
-            return this.refreshSubject$.pipe(
-                filter((token): token is string => token !== null),
-                take(1),
-            );
+        return defer(() => {
+            if (this.loggingOut) return throwError(() => new Error('Logging out'));
+            if (this.inFlightRefresh) return this.inFlightRefresh;
+
+            const version = this.sessionVersion;
+            const context = new HttpContext().set(SKIP_AUTH_RETRY, true);
+            const request$ = this.http
+                .post<ApiResponse<RefreshResponse>>(
+                    `${this.baseUrl}/refresh`,
+                    {},
+                    { withCredentials: true },
+                )
+                .pipe(
+                    switchMap((res) => {
+                        this.assertSession(version);
+                        const token = res.data.accessToken;
+                        this.accessTokenSig.set(token);
+                        return this.http
+                            .get<ApiResponse<User>>(`${environment.apiUrl}/users/me`, { context })
+                            .pipe(
+                                map((profile) => {
+                                    this.assertSession(version);
+                                    this.userSig.set(profile.data);
+                                    return token;
+                                }),
+                            );
+                    }),
+                    catchError((err: unknown) => {
+                        if (this.inFlightRefresh === request$) this.inFlightRefresh = null;
+                        if (version === this.sessionVersion) this.clearSession();
+                        return throwError(() => err);
+                    }),
+                    finalize(() => {
+                        if (this.inFlightRefresh === request$) this.inFlightRefresh = null;
+                    }),
+                    // Do not abort a rotating cookie just because one HTTP caller
+                    // unsubscribes; all waiters see the same success/error.
+                    shareReplay({ bufferSize: 1, refCount: false }),
+                );
+            this.inFlightRefresh = request$;
+            return request$;
+        });
+    }
+
+    /** Get fresh credentials for transports outside HttpClient. */
+    socketToken$(): Observable<string> {
+        const token = this.accessToken;
+        if (!token) return throwError(() => new Error('No active session'));
+        try {
+            const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+            const payload = JSON.parse(atob(encoded)) as { exp?: number };
+            if (payload.exp && payload.exp * 1000 > Date.now() + 5000) return of(token);
+        } catch {
+            // Invalid or expired token: obtain a fresh one via the cookie.
         }
+        return this.refreshAccessToken$();
+    }
 
-        this.isRefreshing = true;
-        this.refreshSubject$.next(null); // reset so late subscribers wait
-
-        // Context flag that tells authInterceptor not to retry /users/me.
-        const skipRetryContext = new HttpContext().set(SKIP_AUTH_RETRY, true);
-
-        return this.http
-            .post<ApiResponse<RefreshResponse>>(
-                `${this.baseUrl}/refresh`,
-                {},
-                { withCredentials: true },
-            )
-            .pipe(
-                tap((res) => {
-                    // Publish the new token *before* the profile fetch so that
-                    // any queued callers can proceed immediately.
-                    this.accessTokenSig.set(res.data.accessToken);
-                    this.refreshSubject$.next(res.data.accessToken);
-                    this.isRefreshing = false;
-                }),
-                switchMap(() =>
-                    // Fetch the profile with the skip-retry flag so the
-                    // interceptor never re-enters refreshAccessToken$() for this.
-                    this.http
-                        .get<ApiResponse<User>>(`${environment.apiUrl}/users/me`, {
-                            context: skipRetryContext,
-                        })
-                        .pipe(
-                            tap((profileRes) => this.userSig.set(profileRes.data)),
-                            // Return the new access token to callers.
-                            switchMap(() =>
-                                this.refreshSubject$.pipe(
-                                    filter((token): token is string => token !== null),
-                                    take(1),
-                                ),
-                            ),
-                        ),
-                ),
-                catchError((err) => {
-                    // Ensure the refresh lock is always released on failure so
-                    // future calls are not permanently blocked.
-                    this.isRefreshing = false;
-                    this.refreshSubject$.next(null);
-                    return throwError(() => err);
-                }),
-            );
+    /** Reuse a token already rotated by another request instead of rotating twice. */
+    refreshRejectedToken$(
+        rejected: string | null,
+        generation = this.sessionVersion,
+    ): Observable<string> {
+        return defer(() => {
+            this.assertSession(generation);
+            if (this.inFlightRefresh) return this.inFlightRefresh;
+            if (this.accessToken && this.accessToken !== rejected) return of(this.accessToken);
+            return this.refreshAccessToken$();
+        });
     }
 
     clearSession(): void {
-        this.isRefreshing = false;
-        this.refreshSubject$.next(null);
+        this.sessionVersion++;
         this.accessTokenSig.set(null);
         this.userSig.set(null);
     }

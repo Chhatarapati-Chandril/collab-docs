@@ -5,7 +5,13 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { Auth, SKIP_AUTH_RETRY } from '../services/auth';
 import { appLogger } from '../utils/app-logger.util';
 
-const AUTH_EXCLUDED_PATHS = ['/auth/login', '/auth/register', '/auth/refresh'];
+const AUTH_EXCLUDED_PATHS = [
+    '/auth/login',
+    '/auth/register',
+    '/auth/refresh',
+    '/auth/google',
+    '/auth/logout',
+];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
     const authService = inject(Auth);
@@ -19,6 +25,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     const skipRetry = req.context.get(SKIP_AUTH_RETRY);
 
     const token = authService.accessToken;
+    const generation = authService.sessionGeneration;
 
     const authReq =
         !isExcluded && token
@@ -35,21 +42,17 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             ) {
                 appLogger.warn(`401 on ${req.url} — attempting token refresh`);
 
-                return authService.refreshAccessToken$().pipe(
+                return authService.refreshRejectedToken$(token, generation).pipe(
+                    catchError((refreshError: unknown) => {
+                        appLogger.error('Refresh failed — redirecting to /login');
+                        if (!authService.isAuthenticated()) void router.navigate(['/login']);
+                        return throwError(() => refreshError);
+                    }),
                     switchMap((newToken) => {
                         appLogger.success('Token refreshed - retrying original request');
-                        const retried = req.clone({
-                            setHeaders: { Authorization: `Bearer ${newToken}` },
-                        });
-                        return next(retried);
-                    }),
-                    catchError((refreshError) => {
-                        appLogger.error(
-                            'Refresh failed — clearing session and redirecting to /login',
+                        return next(
+                            req.clone({ setHeaders: { Authorization: `Bearer ${newToken}` } }),
                         );
-                        authService.clearSession();
-                        router.navigate(['/login']);
-                        return throwError(() => refreshError);
                     }),
                 );
             }

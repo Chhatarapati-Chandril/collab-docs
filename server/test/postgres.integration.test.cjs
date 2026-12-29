@@ -211,9 +211,6 @@ test('refresh token is hashed at rest, rotated, rejected after rotation and logo
     assert.equal(stored.length, 1);
     assert.match(stored[0].token, /^[a-f0-9]{64}$/);
     assert.notEqual(stored[0].token, old);
-    // The known same-second token ID collision is tracked separately. Cover the
-    // normal rotation path after JWT's second-resolution issue time changes.
-    await delay(1100);
     const refreshed = await request(server)
         .post('/api/v1/auth/refresh')
         .set('Cookie', user.cookie)
@@ -225,6 +222,30 @@ test('refresh token is hashed at rest, rotated, rejected after rotation and logo
     await request(server).post('/api/v1/auth/logout').set('Cookie', nextCookie).expect(200);
     await request(server).post('/api/v1/auth/refresh').set('Cookie', nextCookie).expect(401);
     assert.equal(await prisma.refreshToken.count({ where: { userId: user.id } }), 0);
+});
+
+test('same-second independent sessions and one-time concurrent refresh', async () => {
+    const user = users[0];
+    const originalNow = Date.now;
+    const time = originalNow();
+    Date.now = () => time;
+    try {
+        const one = await request(server).post('/api/v1/auth/google').send({ idToken: 'owner' }).expect(200);
+        const two = await request(server).post('/api/v1/auth/google').send({ idToken: 'owner' }).expect(200);
+        const cookie = cookieValue(one);
+        assert.notEqual(cookie, cookieValue(two));
+        const attempts = await Promise.all([1, 2].map(() =>
+            request(server).post('/api/v1/auth/refresh').set('Cookie', cookie)));
+        assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 401]);
+        const rotated = cookieValue(attempts.find((r) => r.status === 200));
+        assert.notEqual(rotated, cookie);
+        await request(server).post('/api/v1/auth/refresh').set('Cookie', cookie).expect(401);
+        await request(server).post('/api/v1/auth/logout').set('Cookie', rotated).expect(200);
+        await request(server).post('/api/v1/auth/logout').set('Cookie', cookieValue(two)).expect(200);
+        assert.equal(await prisma.refreshToken.count({ where: { userId: user.id } }), 1);
+    } finally {
+        Date.now = originalNow;
+    }
 });
 
 test('document CRUD, list, input validation, authorization and copying', async () => {
