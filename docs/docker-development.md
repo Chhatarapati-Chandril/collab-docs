@@ -90,7 +90,9 @@ to stop the app.
 Angular observes edits in `client/src/app` and `client/public`; Nest observes
 `server/src`. Those directories are read-only source mounts inside the
 containers (edit on the host as usual). Polling handles Docker Desktop file
-events; no host dependency directories enter the containers. Changes to
+events; Nest uses `--no-shell` to watch the actual Node child and wait for its
+graceful shutdown before restarting (rather than racing a shell wrapper). No
+host dependency directories enter the containers. Changes to
 package manifests/lockfiles, Prisma schema/migrations, top-level Angular
 configuration or assets outside those mounts require rebuilding:
 

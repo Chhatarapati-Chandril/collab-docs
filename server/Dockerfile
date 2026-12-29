@@ -17,4 +17,7 @@ RUN DIRECT_URL=postgresql://collabdocs_dev:local-only-password@postgres:5432/col
 
 COPY --chown=node:node . .
 EXPOSE 3000
-CMD ["npm", "run", "start:dev"]
+# Nest CLI defaults to a shell wrapper. In watch mode that wrapper can exit
+# before the actual Nest process has finished draining, causing its replacement
+# to race the old listener. Watch the real child directly and wait for its exit.
+CMD ["./node_modules/.bin/nest", "start", "--watch", "--no-shell"]

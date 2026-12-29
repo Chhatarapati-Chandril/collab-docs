@@ -39,6 +39,7 @@ docker compose version
 for image in node:24.24.0-bookworm-slim postgres:17.12; do
     docker buildx imagetools inspect --raw "$image" | jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | (index("amd64") != null and index("arm64") != null)' >/dev/null
 done
+echo "Base images support Linux AMD64 and ARM64"
 docker compose config --quiet
 docker compose --env-file .env.docker.example config --quiet
 
@@ -52,6 +53,7 @@ query_host() {
         psql -X -v ON_ERROR_STOP=1 "$local_db" -Atqc "$1"
 }
 test "$(query_host 'SELECT current_database()')" = collabdocs_dev
+echo "Database-only startup and host-loopback PostgreSQL query passed"
 
 # Real builds, initialization and dependency order, with no host node_modules.
 docker compose up -d --build
@@ -93,6 +95,9 @@ test "$(query_host 'SELECT count(*) FROM _prisma_migrations WHERE finished_at IS
 # No account sign-in; real browser verifies the Docker Angular build, same-origin
 # API proxy and intentional no-OAuth state (rather than a mocked application).
 node scripts/docker-smoke-browser.cjs
+old_boot=$(curl -fsS -D - -o /dev/null http://localhost:3000/api/v1/health/live | tr -d '\r' | awk 'tolower($1) == "x-collabdocs-boot-id:" {print $2}')
+test -n "$old_boot"
+echo "Full stack, local-only env and migrations passed"
 
 # Confirm real dev reload on both source-directory mounts. Edits only touch
 # this disposable CI checkout and are restored by the trap.
@@ -106,8 +111,16 @@ s=p.read_text(); assert 'Write together, in real time.' in s
 p.write_text(s.replace('Write together, in real time.', 'Write together, in real time. Docker smoke reload'))
 PY
 wait_for http://localhost:3000/ 'CollabDocs API Docker smoke reload'
+new_boot=$(curl -fsS -D - -o /dev/null http://localhost:3000/api/v1/health/live | tr -d '\r' | awk 'tolower($1) == "x-collabdocs-boot-id:" {print $2}')
+test -n "$new_boot"
+test "$new_boot" != "$old_boot"
+backend_logs=$(docker compose logs --no-color backend)
+grep -Fq 'Collaboration drain complete' <<< "$backend_logs"
+grep -Fq 'Database disconnected' <<< "$backend_logs"
+echo 'Nest watch successfully drained and replaced the actual process'
 DOCKER_SMOKE_HEADING='Write together, in real time. Docker smoke reload' node scripts/docker-smoke-browser.cjs
 git restore -- server/src/app.service.ts client/src/app/pages/login/login.html
+echo 'Angular source reload passed'
 
 # Named volume retains actual PostgreSQL contents even after compose down;
 # start only postgres again, then prove checked-in migrations are idempotent.
