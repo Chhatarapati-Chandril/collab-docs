@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "login adapts to viewport and system theme without clipping or duplicate authentication",
     "workspace discovery, action menus and inbox reflow with keyboard and mobile themes",
     "workspace AI append converges once with zero and two open editor tabs and persists",
     "unauthenticated browser is redirected from protected editor",

@@ -208,6 +208,8 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard searches title and owner within scope, distinguishes no matches and keeps source order immutable when sorting",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance reports loading and failed login, and ignores duplicate credentials while pending",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance rerenders only when effective theme changes without reinitializing Google",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a read access request in Needs response and prevents duplicate pending mutations",
@@ -301,20 +303,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1546,
-          "total": 2377
+          "covered": 1575,
+          "total": 2396
         },
         "branches": {
-          "covered": 805,
-          "total": 1308
+          "covered": 827,
+          "total": 1320
         },
         "functions": {
-          "covered": 284,
-          "total": 500
+          "covered": 290,
+          "total": 503
         },
         "lines": {
-          "covered": 1367,
-          "total": 2082
+          "covered": 1393,
+          "total": 2098
         }
       }
     },

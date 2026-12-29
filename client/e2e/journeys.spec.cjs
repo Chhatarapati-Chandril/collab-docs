@@ -228,7 +228,7 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
         // Fresh visitor must only probe liveness while boot is proven fenced.
         const fresh = await visitor.newPage();
         await fresh.setViewportSize({ width: 320, height: 720 });
-        await fresh.emulateMedia({ reducedMotion: "reduce" });
+        await fresh.emulateMedia({ reducedMotion: 'reduce' });
         const authTraffic = [];
         fresh.on('request', (req) => {
             if (req.url().startsWith(API + '/auth/')) authTraffic.push(req.url());
@@ -251,12 +251,26 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
             fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }),
         ).toBeVisible();
         expect(sdkRequests).toBe(1);
-        const signInBounds = await fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }).boundingBox();
+        const signInBounds = await fresh
+            .getByRole('button', { name: 'Sign in with Google (fixture)' })
+            .boundingBox();
         expect(signInBounds.x).toBeGreaterThanOrEqual(0);
         expect(signInBounds.x + signInBounds.width).toBeLessThanOrEqual(320);
         expect(signInBounds.y + signInBounds.height).toBeLessThanOrEqual(720);
         expect(await fresh.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-        expect(await fresh.locator('.cursor-1').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+        expect(
+            await fresh
+                .locator('.login-wrapper')
+                .evaluate(
+                    (el) =>
+                        el
+                            .getAnimations({ subtree: true })
+                            .filter(
+                                (animation) =>
+                                    animation.effect?.getTiming().iterations === Infinity,
+                            ).length,
+                ),
+        ).toBe(0);
         await fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }).click();
         await expect(fresh).toHaveURL(/\/home$/);
         await page.bringToFront();
@@ -411,5 +425,78 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await noOverflow();
     } finally {
         await Promise.all([owner.close(), guest.close()]);
+    }
+});
+
+test('login adapts to viewport and system theme without clipping or duplicate authentication', async ({
+    browser,
+}) => {
+    const context = await isolated(browser);
+    try {
+        await context.route('https://accounts.google.com/gsi/client', (route) =>
+            route.fulfill({
+                contentType: 'application/javascript',
+                body: `window.google={accounts:{id:{
+                initialize(config){window.__fixtureGoogleConfig=config;window.__fixtureInit=(window.__fixtureInit||0)+1;},
+                renderButton(host, options){
+                    const b=document.createElement('button');
+                    b.textContent='Sign in with Google (fixture)';
+                    b.style.cssText='box-sizing:border-box;width:'+options.width+'px;height:40px';
+                    b.dataset.theme=options.theme;
+                    b.onclick=()=>{window.__fixtureGoogleConfig.callback({credential:'browser-editor-fixture'});window.__fixtureGoogleConfig.callback({credential:'browser-editor-fixture'});};
+                    host.replaceChildren(b);
+                },
+                disableAutoSelect(){}
+            }}}`,
+            }),
+        );
+        const page = await context.newPage();
+        const loginRequests = [];
+        page.on('request', (request) => {
+            if (request.url() === API + '/auth/google' && request.method() === 'POST')
+                loginRequests.push(request);
+        });
+        await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 1365, height: 768 });
+        await page.goto(FRONT + '/login');
+        const button = page.getByRole('button', { name: 'Sign in with Google (fixture)' });
+        await expect(button).toHaveAttribute('data-theme', 'outline');
+        await page.setViewportSize({ width: 320, height: 720 });
+        await expect
+            .poll(
+                async () =>
+                    await button.evaluate(
+                        (element) =>
+                            element.getBoundingClientRect().width <=
+                            element.parentElement.clientWidth,
+                    ),
+            )
+            .toBe(true);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await expect(button).toHaveAttribute('data-theme', 'filled_blue');
+        await page.setViewportSize({ width: 667, height: 375 });
+        await expect
+            .poll(
+                async () =>
+                    await button.evaluate((element) => {
+                        const r = element.getBoundingClientRect();
+                        return (
+                            r.left >= 0 &&
+                            r.right <= innerWidth &&
+                            r.top >= 0 &&
+                            r.bottom <= innerHeight &&
+                            document.documentElement.scrollWidth <= innerWidth
+                        );
+                    }),
+            )
+            .toBe(true);
+        expect(await page.evaluate(() => window.__fixtureInit)).toBe(1);
+        await button.focus();
+        await expect(button).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/\/home$/);
+        expect(loginRequests).toHaveLength(1);
+    } finally {
+        await context.close();
     }
 });
