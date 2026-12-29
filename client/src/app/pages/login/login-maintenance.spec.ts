@@ -159,7 +159,7 @@ describe('Normal login SDK after maintenance', () => {
         const other = document.createElement('button');
         document.body.append(other);
         try {
-            document.activeElement instanceof HTMLElement && document.activeElement.blur();
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
             component.restoreAppearanceFocus('keydown', button, trigger);
             fixture.detectChanges();
             await fixture.whenStable();
