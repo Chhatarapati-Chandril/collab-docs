@@ -44,9 +44,12 @@ describe('Health controller and database probe contract', () => {
         expect(setStatus).not.toHaveBeenCalled();
     });
 
-    it.each([new Error('synthetic connection detail'), 'synthetic raw failure'])(
-        'returns sanitized structured down checks with 503 without changing liveness (%s)',
-        async (failure) => {
+    it.each([
+        { kind: 'Error object', failure: new Error('synthetic connection detail') },
+        { kind: 'non-Error rejection', failure: 'synthetic raw failure' },
+    ])(
+        'returns sanitized structured down checks with 503 without changing liveness ($kind)',
+        async ({ failure }) => {
             query.mockRejectedValueOnce(failure);
             const down = await controller.check(response);
             expect(setStatus).toHaveBeenCalledWith(503);
