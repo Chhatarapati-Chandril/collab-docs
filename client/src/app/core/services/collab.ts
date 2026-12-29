@@ -23,6 +23,10 @@ export class Collab {
     private currentDocId: string | null = null;
     private awareness: Awareness | null = null;
 
+    private retryTimer: ReturnType<typeof setTimeout> | undefined;
+    private pendingChangesSig = signal(false);
+    readonly hasPendingChanges = this.pendingChangesSig.asReadonly();
+
     private statusSig = signal<ConnectionStatus>('disconnected');
     private accessRevokedSig = signal(false);
     private documentDeletedSig = signal(false);
@@ -82,32 +86,125 @@ export class Collab {
                         }
                     },
                     () => {
-                        if (this.socket === socket) socket.disconnect();
+                        if (this.socket === socket) {
+                            socket.disconnect();
+                            retryConnection();
+                        }
                     },
                 );
             },
         });
         this.socket = socket;
-        this.registerListeners(() => attemptedToken);
+        const retryConnection = this.registerListeners(() => attemptedToken);
         socket.connect();
         return this.ydoc;
     }
 
-    private registerListeners(attemptedToken: () => string | null): void {
+    private registerListeners(attemptedToken: () => string | null): () => void {
         const socket = this.socket!;
         const ydoc = this.ydoc!;
         const awareness = this.awareness!;
         const generation = this.authService.sessionGeneration;
         let authRejected = false;
         let retriedAuth = false;
+        let receivedSync = false;
+        let receivedSession = false;
+        let serverVector: Uint8Array | null = null;
+        let retryDelay = 1000;
+        let connectionEpoch = 0;
+        let revision = 0;
+        const pending = new Set<number>();
+
+        const publishPending = () => this.pendingChangesSig.set(pending.size > 0);
+        const sendUpdate = (update: Uint8Array, revisions: number[]) => {
+            const epoch = connectionEpoch;
+            socket
+                .timeout(5000)
+                .emit('update', update, (error: Error | null, accepted: boolean) => {
+                    if (this.socket !== socket || epoch !== connectionEpoch) return;
+                    if (!error && accepted === true) {
+                        for (const rev of revisions) pending.delete(rev);
+                        publishPending();
+                        if (receivedSync && receivedSession && !pending.size) {
+                            this.statusSig.set('connected');
+                            this.errorMessageSig.set(null);
+                        }
+                    } else if (
+                        pending.size &&
+                        !this.accessRevokedSig() &&
+                        !this.documentDeletedSig()
+                    ) {
+                        this.errorMessageSig.set(
+                            'Some changes are still held in this tab. Keep it open while reconnecting.',
+                        );
+                        // Lost acknowledgement may mean the update was accepted; Yjs makes replay idempotent.
+                        socket.disconnect();
+                        scheduleReconnect();
+                    }
+                });
+        };
+        const scheduleReconnect = () => {
+            if (
+                this.socket !== socket ||
+                this.retryTimer ||
+                this.accessRevokedSig() ||
+                this.documentDeletedSig() ||
+                !this.authService.accessToken
+            )
+                return;
+            this.statusSig.set('disconnected');
+            this.retryTimer = setTimeout(() => {
+                this.retryTimer = undefined;
+                if (
+                    this.socket === socket &&
+                    this.authService.accessToken &&
+                    !this.accessRevokedSig() &&
+                    !this.documentDeletedSig()
+                ) {
+                    this.statusSig.set('connecting');
+                    socket.connect();
+                }
+            }, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, 30000);
+        };
+        const finishHandshake = () => {
+            if (!receivedSync || !receivedSession || !socket.connected) return;
+            retryDelay = 1000;
+            if (!pending.size) {
+                this.statusSig.set('connected');
+                this.errorMessageSig.set(null);
+                return;
+            }
+            if (!this.canEdit()) {
+                this.statusSig.set('connected');
+                this.errorMessageSig.set(
+                    'Some local edits could not be accepted with your current access. Keep this tab open to recover them.',
+                );
+                return;
+            }
+            if (serverVector) {
+                const update = Y.encodeStateAsUpdate(ydoc, serverVector);
+                serverVector = null;
+                this.statusSig.set('connecting');
+                sendUpdate(update, [...pending]);
+            }
+        };
 
         socket.on('connect', () => {
-            this.statusSig.set('connected');
+            connectionEpoch++;
+            this.statusSig.set('connecting');
+            receivedSync = false;
+            receivedSession = false;
+            serverVector = null;
             appLogger.success(`Socket connected — document ${this.currentDocId}`);
         });
 
         socket.on('disconnect', (reason: string) => {
+            connectionEpoch++;
             this.statusSig.set('disconnected');
+            receivedSync = false;
+            receivedSession = false;
+            serverVector = null;
             appLogger.warn(`Socket disconnected: ${reason}`);
             if (reason !== 'io server disconnect') {
                 retriedAuth = false;
@@ -138,7 +235,10 @@ export class Collab {
                         socket.connect();
                 },
                 () => {
-                    if (this.socket === socket) socket.disconnect();
+                    if (this.socket === socket) {
+                        socket.disconnect();
+                        scheduleReconnect();
+                    }
                 },
             );
         });
@@ -149,7 +249,16 @@ export class Collab {
         });
 
         socket.on('sync', (data: ArrayBuffer) => {
-            Y.applyUpdate(ydoc, new Uint8Array(data), REMOTE_ORIGIN);
+            const serverDoc = new Y.Doc();
+            try {
+                Y.applyUpdate(serverDoc, new Uint8Array(data));
+                serverVector = Y.encodeStateVector(serverDoc);
+                Y.applyUpdate(ydoc, new Uint8Array(data), REMOTE_ORIGIN);
+            } finally {
+                serverDoc.destroy();
+            }
+            receivedSync = true;
+            finishHandshake();
             appLogger.success('Initial document state synced');
         });
 
@@ -159,6 +268,8 @@ export class Collab {
             this.roleSig.set(payload.role);
             this.isAnonymousSig.set(payload.isAnonymous);
             this.updateLocalAwarenessUser(payload.isAnonymous);
+            receivedSession = true;
+            finishHandshake();
             appLogger.info(`Session role: ${payload.role}, isAnonymous: ${payload.isAnonymous}`);
         });
 
@@ -171,6 +282,13 @@ export class Collab {
         // This listener is just for a clean log line — no separate presence signal needed.
         socket.on('user-left', (payload: { userId: string }) => {
             appLogger.info(`User left the document: ${payload.userId}`);
+        });
+
+        socket.on('access-unavailable', (payload: { message: string }) => {
+            this.roleSig.set(null);
+            this.errorMessageSig.set(payload.message);
+            socket.disconnect();
+            scheduleReconnect();
         });
 
         socket.on('access-revoked', (payload: { message: string }) => {
@@ -198,7 +316,12 @@ export class Collab {
         // Forward LOCAL edits to the server; skip re-broadcasting updates we just applied FROM the server
         ydoc.on('update', (update: Uint8Array, origin: unknown) => {
             if (origin === REMOTE_ORIGIN) return;
-            socket.emit('update', update);
+            const currentRevision = ++revision;
+            pending.add(currentRevision);
+            publishPending();
+            if (receivedSync && receivedSession && socket.connected && this.canEdit()) {
+                sendUpdate(update, [currentRevision]);
+            }
         });
 
         socket.on('awareness-update', (data: ArrayBuffer) => {
@@ -221,6 +344,7 @@ export class Collab {
                 socket.emit('awareness-update', update);
             },
         );
+        return scheduleReconnect;
     }
 
     private updateLocalAwarenessUser(isAnonymous: boolean): void {
@@ -248,6 +372,9 @@ export class Collab {
     }
 
     disconnect(): void {
+        if (this.retryTimer) clearTimeout(this.retryTimer);
+        this.retryTimer = undefined;
+        this.pendingChangesSig.set(false);
         this.socket?.disconnect();
         this.socket = null;
         this.awareness?.destroy();

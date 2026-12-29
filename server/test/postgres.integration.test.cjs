@@ -231,18 +231,28 @@ test('same-second independent sessions and one-time concurrent refresh', async (
     const time = originalNow();
     Date.now = () => time;
     try {
-        const one = await request(server).post('/api/v1/auth/google').send({ idToken: 'owner' }).expect(200);
-        const two = await request(server).post('/api/v1/auth/google').send({ idToken: 'owner' }).expect(200);
+        const one = await request(server)
+            .post('/api/v1/auth/google')
+            .send({ idToken: 'owner' })
+            .expect(200);
+        const two = await request(server)
+            .post('/api/v1/auth/google')
+            .send({ idToken: 'owner' })
+            .expect(200);
         const cookie = cookieValue(one);
         assert.notEqual(cookie, cookieValue(two));
-        const attempts = await Promise.all([1, 2].map(() =>
-            request(server).post('/api/v1/auth/refresh').set('Cookie', cookie)));
+        const attempts = await Promise.all(
+            [1, 2].map(() => request(server).post('/api/v1/auth/refresh').set('Cookie', cookie)),
+        );
         assert.deepEqual(attempts.map((r) => r.status).sort(), [200, 401]);
         const rotated = cookieValue(attempts.find((r) => r.status === 200));
         assert.notEqual(rotated, cookie);
         await request(server).post('/api/v1/auth/refresh').set('Cookie', cookie).expect(401);
         await request(server).post('/api/v1/auth/logout').set('Cookie', rotated).expect(200);
-        await request(server).post('/api/v1/auth/logout').set('Cookie', cookieValue(two)).expect(200);
+        await request(server)
+            .post('/api/v1/auth/logout')
+            .set('Cookie', cookieValue(two))
+            .expect(200);
         assert.equal(await prisma.refreshToken.count({ where: { userId: user.id } }), 1);
     } finally {
         Date.now = originalNow;
@@ -644,4 +654,49 @@ test('pending requests survive read retention, duplicate creation is serialized,
         }),
         1,
     );
+});
+
+test('temporary PG permission lookup failure disconnects without revocation and permits authorized replay', async () => {
+    const [owner] = users;
+    const docId = await createDocument(owner, 'Temporary authorization failure');
+    const initial = await openDocument(owner, docId);
+    const local = new Y.Doc();
+    local.getText('body').insert(0, 'synthetic pending edit');
+    const update = Buffer.from(Y.encodeStateAsUpdate(local));
+    // Isolated disposable PG only, always restore before continuing.
+    await prisma.$executeRaw`ALTER TABLE documents RENAME TO documents_temporarily_unavailable`;
+    try {
+        const unavailable = receive(initial.socket, 'access-unavailable');
+        const closed = receive(initial.socket, 'disconnect');
+        let revoked = false;
+        initial.socket.once('access-revoked', () => (revoked = true));
+        initial.socket.emit('update', update);
+        assert.equal((await unavailable).docId, docId);
+        await closed;
+        assert.equal(revoked, false);
+        assert.equal((await collab.getOrCreateDoc(docId)).getText('body').toString(), '');
+    } finally {
+        await prisma.$executeRaw`ALTER TABLE documents_temporarily_unavailable RENAME TO documents`;
+    }
+    const recovered = await openDocument(owner, docId);
+    try {
+        assert.equal(recovered.role, 'OWNER');
+        const ack = await recovered.socket.timeout(5000).emitWithAck('update', update);
+        assert.equal(ack, true);
+        const duplicate = await recovered.socket.timeout(5000).emitWithAck('update', update);
+        assert.equal(duplicate, true);
+        await collab.saveSnapshot(docId);
+        const row = await prisma.document.findUniqueOrThrow({ where: { id: docId } });
+        const verified = new Y.Doc();
+        try {
+            Y.applyUpdate(verified, new Uint8Array(row.yjsSnapshot));
+            assert.equal(verified.getText('body').toString(), 'synthetic pending edit');
+        } finally {
+            verified.destroy();
+        }
+    } finally {
+        local.destroy();
+        disconnect(initial.socket);
+        disconnect(recovered.socket);
+    }
 });
