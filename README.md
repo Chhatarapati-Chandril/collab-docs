@@ -8,12 +8,16 @@
 
 A collaborative document workspace with real-time rich-text editing, granular access control, live presence, and an integrated AI writing assistant.
 
-[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [Report an issue](https://github.com/Chhatarapati-Chandril/collab-docs/issues)
+[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md)
 
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-CRDT-4A90D9) ![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)
 
-[![Build and test](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml)
-[![Production health monitor](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml/badge.svg)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml)
+[![Latest main CI run](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest production monitor run](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml/badge.svg?branch=main)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml)
+
+[Pull requests & checks](https://github.com/Chhatarapati-Chandril/collab-docs/pulls) · [CI runs & reports](https://github.com/Chhatarapati-Chandril/collab-docs/actions) · [Issue tracker](https://github.com/Chhatarapati-Chandril/collab-docs/issues) · [Deployment verification](docs/deployed-verification.md)
+
+<sub>Badges describe workflow runs, not real-time uptime or deployed revisions. Main CI has no status until its first run; see the handbook to verify a release.</sub>
 
 </div>
 
@@ -247,7 +251,9 @@ collab-docs/
 │       ├── cloudinary/         # Cover image integration
 │       └── common/             # Shared validation, logging and utilities
 ├── wiki/                      # Additional architecture material
-├── .github/workflows/         # Production health monitoring
+├── docs/                      # Engineering, CI, browser and deployed-verification guides
+├── scripts/ci/                # Reproducible report gates and coverage baseline
+├── .github/workflows/         # CI pipeline and production health monitoring
 └── LICENSE
 ```
 
@@ -263,11 +269,12 @@ npm run build --prefix client       # Production Angular build
 
 | Suite | Coverage | Run from repository root |
 | :--- | :--- | :--- |
-| Backend unit tests | JWT signing, expiry, key separation, password and refresh-token hashing | `npm test --prefix server -- --runInBand` |
-| Angular component tests | Rendered confirmation dialog and connection-loss indicator | `npm test --prefix client -- --watch=false` |
+| Backend unit tests | Authentication, permission rules, error redaction, hashing and AI prompt contracts | `npm test --prefix server -- --runInBand` |
+| Angular component tests | Angular components and services: auth, dashboard, editor, sharing, notifications, recovery and AI | `npm test --prefix client -- --watch=false` |
 | PostgreSQL integration | Auth, token rotation/logout, document CRUD and roles, sharing, access requests, notifications, real Socket.IO/Yjs traffic and snapshot persistence | See the [isolated database setup](server/test/README.md). |
+| Browser E2E | Actual Chromium: protected route, editor persistence and two-user collaboration with a live role change | See the [Chromium guide](docs/browser-e2e.md). |
 
-The [Build and test workflow](.github/workflows/ci.yml) validates backend and frontend in parallel, then runs genuine PostgreSQL integration tests against the validated build. The final **Quality gate** requires every functional stage to pass. No production credentials are required. See [CI pipeline, coverage baselines and troubleshooting](docs/ci.md) for the complete graph and exact commands.
+The [Build and test workflow](.github/workflows/ci.yml) validates backend and frontend in parallel, then runs genuine PostgreSQL integration and Chromium browser tests against the validated backend build. The final **Quality gate** requires every functional stage to pass. No production credentials are required. See [CI pipeline, coverage baselines and troubleshooting](docs/ci.md) for the complete graph and exact commands. Inspect the reports attached to your specific Actions run for measured coverage; no aggregate coverage percentage is claimed. Do not use the root `npm test` placeholder as test evidence.
 
 The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled process-liveness probe; it does not query PostgreSQL. Use the database-aware readiness endpoint for on-demand verification, not frequent host probes. Husky runs formatting and linting on commits.
 
