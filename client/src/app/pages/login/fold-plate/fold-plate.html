@@ -4,6 +4,12 @@
     aria-label="A working document: A walk without a map"
 >
     <div class="frame">
+        <div class="revision-annotation author-a" aria-hidden="true">
+            <small>01 / Your revision</small><span>+ {{ term().trim() || '…' }}</span>
+        </div>
+        <div class="revision-annotation author-b" aria-hidden="true">
+            <small>02 / Coauthor’s revision</small><span>+ at dawn</span>
+        </div>
         <svg
             class="sculpture"
             viewBox="0 0 891 730"
@@ -28,27 +34,30 @@
                                     <p class="draft-place">Field notes</p>
                                     <div class="pending-copy">
                                         <p class="edit-tag">Type a word</p>
-                                        <label for="author-word">Meet at the</label>
-                                        <input
-                                            id="author-word"
-                                            maxlength="18"
-                                            type="text"
-                                            class="word"
-                                            aria-label="Your proposed word"
-                                            autocomplete="off"
-                                            spellcheck="false"
-                                            [disabled]="
-                                                loading() ||
-                                                proof() !== words.original ||
-                                                open() < 45
-                                            "
-                                            [value]="term()"
-                                            (input)="amend.emit($any($event.target).value)"
-                                        />
-                                        <span class="mobile-render-word">{{
-                                            term().trim() || '…'
-                                        }}</span>
-                                        <p>station.</p>
+                                        <p class="revision-sentence">
+                                            <label for="author-word">Meet at the </label>
+                                            <input
+                                                id="author-word"
+                                                maxlength="18"
+                                                type="text"
+                                                class="word"
+                                                aria-label="Your proposed word"
+                                                autocomplete="off"
+                                                spellcheck="false"
+                                                [disabled]="
+                                                    loading() ||
+                                                    proof() !== words.original ||
+                                                    open() < 45
+                                                "
+                                                [style.width.ch]="wordMeasure()"
+                                                [value]="term()"
+                                                (input)="amend.emit($any($event.target).value)"
+                                            />
+                                            <span class="mobile-render-word">{{
+                                                term().trim() || '…'
+                                            }}</span>
+                                            station.
+                                        </p>
                                     </div>
                                     <footer>Draft A</footer>
                                 </article>

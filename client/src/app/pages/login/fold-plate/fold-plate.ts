@@ -37,6 +37,7 @@ export class FoldPlate {
     readonly merge = output<void>();
     readonly words = PROOF;
     readonly term = input('old');
+    readonly wordMeasure = computed(() => Math.max(2, Math.min(9, this.term().length + 0.5)));
     readonly expected = input<string>(PROOF.merged);
     readonly amend = output<string>();
     readonly name = input('Working draft');

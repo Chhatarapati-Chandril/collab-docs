@@ -20,7 +20,7 @@ function inspectStudioPalette() {
     const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const textPairs = [
         ['.dek', '.folio'],
-        ['.merge', '.folio'],
+        ['.merge', '.merge'],
         ['.explain', '.folio'],
         ['.notebook-name', '.demo-header'],
         ['.hero .eyebrow', '.folio'],

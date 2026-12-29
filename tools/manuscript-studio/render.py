@@ -5,11 +5,11 @@ D=os.path.dirname(os.path.abspath(__file__))
 bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
 scene.render.engine='CYCLES'
-scene.cycles.samples=12; scene.cycles.max_bounces=3; scene.cycles.diffuse_bounces=1; scene.cycles.glossy_bounces=1
+scene.cycles.samples=16; scene.cycles.use_adaptive_sampling=True; scene.cycles.adaptive_threshold=.045; scene.cycles.adaptive_min_samples=6; scene.cycles.max_bounces=3; scene.cycles.diffuse_bounces=1; scene.cycles.glossy_bounces=1
 scene.cycles.use_denoising=False
 scene.render.threads_mode='FIXED'; scene.render.threads=2
 
-scene.render.resolution_x=1120; scene.render.resolution_y=840; scene.render.resolution_percentage=100
+scene.render.resolution_x=1120; scene.render.resolution_y=840; scene.render.resolution_percentage=150
 scene.render.image_settings.file_format='PNG'; scene.render.image_settings.color_mode='RGBA'
 scene.render.film_transparent=True
 scene.world.color=(.075,.075,.075)
@@ -87,6 +87,20 @@ for k in range(2):
         q=world_to_camera_view(scene,cam,plane(*uv,k));pts.append([round(q.x*1120,2),round((1-q.y)*840,2)])
     pages.append(pts)
 print('CORNERS '+str(pages),flush=True)
-with open(D+'/duet-lit-corners.json','w') as f:json.dump({'size':[1120,840],'front':pages[0],'rear':pages[1]},f)
-scene.render.filepath=D+'/duet-lit.png'
+with open(D+'/duet-final-corners.json','w') as f:json.dump({'size':[1120,840],'front':pages[0],'rear':pages[1]},f)
+# Genuine separate layers. Geometry remains in the scene for reflection, diffuse bounce,
+# and shadow interactions; only the camera visibility changes. Neither layer relies
+# on inferred hidden pixels or contains the other page's silhouette.
+objs=[bpy.data.objects['Manuscript %02d'%k] for k in range(3)]
+objs[0].visible_camera=False
+objs[1].visible_camera=True
+objs[2].visible_camera=True
+scene.cycles.samples=16
+scene.render.filepath=D+'/duet-final-rear-raw.png'
+bpy.ops.render.render(write_still=True)
+objs[0].visible_camera=True
+objs[1].visible_camera=False
+objs[2].visible_camera=False
+scene.cycles.samples=12
+scene.render.filepath=D+'/duet-final-front-raw.png'
 bpy.ops.render.render(write_still=True)

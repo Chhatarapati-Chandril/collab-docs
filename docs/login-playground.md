@@ -12,7 +12,7 @@ The notebook accepts regular rich-text edits, plain-text paste, formatting, a se
 
 On a roomy desktop viewport (at least 960 × 620 CSS pixels), each chapter takes at least a screen. Fragment links and native proximity snapping help people move between chapters without a wheel handler. Narrow or short screens use normal document flow. Reduced motion disables smooth scrolling.
 
-The original folio study uses two individually lit manuscript sheets. Their live typography, text input, keyboard focus and finite transforms remain ordinary browser content; the paper artwork contains no baked-in product copy. Edit the underlined word in the left draft and merge. The mobile toolbar exposes the same input at a comfortable tap target. Use the front sheet or arrow keys on its range to change the spread. A gesture ends in 920 ms with at most 29 sampled poses. Direct scrubbing interrupts the movement. Reduced motion goes directly to the target pose, even when the system preference changes mid-turn.
+The desktop stage centers two independently rendered manuscript sheets in one continuous field. Its margin notes follow the two actual proposed insertions rather than a simulated online presence. Their live typography, text input, keyboard focus and finite transforms remain ordinary browser content; the paper artwork contains no baked-in product copy. Edit the underlined word in the left draft and merge. The mobile toolbar exposes the same input at a comfortable tap target. Use the front sheet or arrow keys on its range to change the spread. A gesture ends in 920 ms with at most 29 sampled poses. Direct scrubbing interrupts the movement. Reduced motion goes directly to the target pose, even when the system preference changes mid-turn.
 
 ## Verify
 

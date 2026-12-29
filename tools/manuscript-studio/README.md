@@ -1,9 +1,9 @@
 # Manuscript studio art
 
-The hero uses two original, text-free manuscript sheets. The camera is orthographic, so a single two-dimensional affine transform places accessible browser-rendered type onto each page. The sheets have local physical curls and cast shadows; the projected central printing areas are planar. No Blender or Python code runs in the client, and no file is fetched from an external image host.
+Two original, text-free sheets share an orthographic camera. Each physically curled sheet is rendered separately. The neighboring sheet is visible to the lights but not the camera, so shadows remain genuine and closing the sheets cannot expose a duplicate silhouette. The centered printing areas stay planar: browser text, accessible controls, and the actual proposed edit are not baked into either asset. No Blender or Python dependency ships in the client.
 
-Optional offline reproduction (Blender with Cycles; Python with Pillow, SciPy and NumPy):
+## Reproduce offline
 
-1. Copy this directory to a temporary working folder. Run `blender -b -t 2 -P render.py` there.
-2. Run `python3 pack.py`. The WebP layers are rendered from one image; pixels on the rear hidden by the front sheet are filled only to support the bounded closing gesture.
-3. Copy `duet-lit-rear.webp` and `duet-lit-front.webp` to `client/public/studio/draft-a.webp` and `draft-b.webp`, respectively. The visible crop is 891 × 730. See the manuscript component for the independent print transforms and focus outline.
+1. Copy this directory to a temporary working folder. With Blender/Cycles available, run `blender -b -t 2 -P render.py`. Both transparent 1680 × 1260 captures are generated from the same scene.
+2. With Python, Pillow, NumPy and SciPy available, run `python3 pack.py`. It preserves edge alpha, suppresses sampling noise and produces aligned versions at three sizes.
+3. Copy `duet-final-rear-1_5x.webp` and `duet-final-front-1_5x.webp` to `client/public/studio/draft-a.webp` and `draft-b.webp`. Each is 1337 × 1095 pixels mapped into the same logical 891 × 730 SVG space. Together the shipped layers are 48,612 bytes; the original scene and intermediate outputs are not requested by the browser.
