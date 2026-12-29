@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OAuth2Client, TokenPayload } from 'google-auth-library';
-import { User } from '@prisma/client';
+import { Prisma, User } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TokenService } from './token.service';
 import { HashService } from '../common/hash/hash.service';
@@ -58,32 +58,38 @@ export class AuthService {
         const googleId = payload.sub;
         const email = payload.email as string; // narrowed non-null by verifyGoogleToken's check above
 
-        let user = await this.prisma.user.findUnique({ where: { googleId } });
+        const user = await this.prisma.user.findUnique({ where: { googleId } });
+        if (user) return user;
 
-        if (user) {
-            return user;
+        // The provider subject is the account identity. Email may change or be
+        // reassigned, so it cannot authorize linking a legacy or different account.
+        if (payload.email_verified !== true) {
+            throw new UnauthorizedException('Google email must be verified');
         }
 
-        user = await this.prisma.user.findUnique({ where: { email } });
-
-        if (user) {
-            return this.prisma.user.update({
-                where: { id: user.id },
+        try {
+            return await this.prisma.user.create({
                 data: {
+                    email,
+                    displayName: payload.name ?? email.split('@')[0],
                     googleId,
                     avatarUrl: payload.picture ?? null,
                 },
             });
-        }
+        } catch (error) {
+            if (
+                !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+                error.code !== 'P2002'
+            ) {
+                throw error;
+            }
 
-        return this.prisma.user.create({
-            data: {
-                email,
-                displayName: payload.name ?? email.split('@')[0],
-                googleId,
-                avatarUrl: payload.picture ?? null,
-            },
-        });
+            // Concurrent first sign-ins can race either unique constraint.
+            // Only a matching subject proves that another request created our account.
+            const sameIdentity = await this.prisma.user.findUnique({ where: { googleId } });
+            if (sameIdentity) return sameIdentity;
+            throw new UnauthorizedException('This email is associated with a different account');
+        }
     }
 
     private async issueTokensForUser(user: User): Promise<LoginResult> {

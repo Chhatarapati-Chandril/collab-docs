@@ -8,6 +8,6 @@ import { JwtModule } from '@nestjs/jwt';
 @Module({
     imports: [PrismaModule, ConfigModule, JwtModule],
     providers: [CollabGateway, CollabService],
-    exports: [CollabGateway],
+    exports: [CollabGateway, CollabService],
 })
 export class CollabModule {}

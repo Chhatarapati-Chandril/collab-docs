@@ -137,6 +137,25 @@ before(async () => {
     // Only the third-party identity verification is stubbed. Application auth,
     // JWT signing, guards, database, HTTP and WebSocket transport are real.
     mock.method(OAuth2Client.prototype, 'verifyIdToken', async ({ idToken }) => {
+        const identities = {
+            'reissued-email': { sub: 'different-google-subject', email: 'owner@example.invalid' },
+            'owner-renamed-email': { sub: 'fixture-owner', email: 'owner-new@example.invalid' },
+            'legacy-login': { sub: 'legacy-provider-subject', email: 'legacy@example.invalid' },
+            'conflict-a': { sub: 'conflict-subject-a', email: 'conflict@example.invalid' },
+            'conflict-b': { sub: 'conflict-subject-b', email: 'conflict@example.invalid' },
+            unverified: {
+                sub: 'unverified-subject',
+                email: 'unverified@example.invalid',
+                email_verified: false,
+            },
+            'first-login-race': { sub: 'first-login-subject', email: 'race@example.invalid' },
+            'second-login-race': { sub: 'second-login-subject', email: 'race@example.invalid' },
+        };
+        if (identities[idToken]) {
+            return {
+                getPayload: () => ({ name: idToken, email_verified: true, ...identities[idToken] }),
+            };
+        }
         if (!['owner', 'editor', 'viewer', 'outsider'].includes(idToken)) {
             throw new Error('Invalid fixture identity');
         }
@@ -145,6 +164,7 @@ before(async () => {
                 sub: `fixture-${idToken}`,
                 email: `${idToken}@example.invalid`,
                 name: idToken,
+                email_verified: true,
             }),
         };
     });
@@ -205,6 +225,127 @@ test('database health, Google identity verification and guarded routes', async (
     assert.ok(!('password' in me.body.data));
 });
 
+test('Google identity cannot replace the subject bound to an existing account', async () => {
+    const [owner] = users;
+    const before = await prisma.refreshToken.count({ where: { userId: owner.id } });
+    const docId = await createDocument(owner, 'Private existing account');
+    const conflicting = await request(server)
+        .post('/api/v1/auth/google')
+        .send({ idToken: 'reissued-email' });
+    // Same email, different verified subject: must never receive an existing user's session.
+    assert.equal(conflicting.status, 401);
+    assert.equal(conflicting.headers['set-cookie'], undefined);
+    assert.equal(
+        (await prisma.user.findUniqueOrThrow({ where: { id: owner.id } })).googleId,
+        'fixture-owner',
+    );
+    assert.equal(await prisma.refreshToken.count({ where: { userId: owner.id } }), before);
+
+    const original = await request(server)
+        .post('/api/v1/auth/google')
+        .send({ idToken: 'owner-renamed-email' })
+        .expect(200);
+    assert.equal(original.body.data.user.id, owner.id);
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', `Bearer ${original.body.data.accessToken}`)
+        .expect(200);
+    await request(server)
+        .post('/api/v1/auth/logout')
+        .set('Cookie', cookieValue(original))
+        .expect(200);
+    await request(server).post('/api/v1/auth/google').send({ idToken: 'unverified' }).expect(401);
+    assert.equal(await prisma.user.count({ where: { googleId: 'unverified-subject' } }), 0);
+});
+
+test('Google identity cannot replace a legacy account without a linked provider subject', async () => {
+    const legacy = await prisma.user.create({
+        data: {
+            email: 'legacy@example.invalid',
+            displayName: 'Legacy fixture',
+            password: 'not-a-real-password-hash',
+        },
+    });
+    try {
+        const result = await request(server)
+            .post('/api/v1/auth/google')
+            .send({ idToken: 'legacy-login' })
+            .expect(401);
+        assert.equal(result.headers['set-cookie'], undefined);
+        const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: legacy.id } });
+        assert.equal(unchanged.googleId, null);
+        assert.equal(await prisma.refreshToken.count({ where: { userId: legacy.id } }), 0);
+    } finally {
+        await prisma.user.delete({ where: { id: legacy.id } });
+    }
+});
+
+// Force both login requests past their read and into real competing INSERTs.
+async function raceFirstGoogleLogins(idTokens) {
+    const observer = new Pool({ connectionString: testUrl });
+    const lock = await observer.connect();
+    let pending;
+    try {
+        await lock.query('BEGIN');
+        await lock.query('LOCK TABLE users IN SHARE MODE');
+        pending = Promise.all(
+            idTokens.map((idToken) =>
+                request(server).post('/api/v1/auth/google').send({ idToken }),
+            ),
+        );
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const { rows } = await observer.query(
+                "SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%INSERT%users%'",
+            );
+            if (rows[0].waiting === idTokens.length) break;
+            if (attempt === 99) assert.fail('Both initial account INSERTs did not reach the lock');
+            await delay(20);
+        }
+    } finally {
+        await lock.query('ROLLBACK');
+        lock.release();
+        await observer.end();
+        if (pending) await pending;
+    }
+    return pending;
+}
+
+test('concurrent first Google logins create one identity and never rebind a conflicting subject', async () => {
+    const login = (idToken) => request(server).post('/api/v1/auth/google').send({ idToken });
+    const [a, b] = await raceFirstGoogleLogins(['first-login-race', 'first-login-race']);
+    // Two tabs completing first-time login must both reach the same user.
+    assert.deepEqual([a.status, b.status], [200, 200]);
+    assert.equal(a.body.data.user.id, b.body.data.user.id);
+    const ownerId = a.body.data.user.id;
+    try {
+        await login('second-login-race').then((result) => assert.equal(result.status, 401));
+        const saved = await prisma.user.findUniqueOrThrow({
+            where: { email: 'race@example.invalid' },
+        });
+        assert.equal(saved.googleId, 'first-login-subject');
+        assert.equal(saved.id, ownerId);
+        assert.equal(await prisma.refreshToken.count({ where: { userId: ownerId } }), 2);
+    } finally {
+        await prisma.user.delete({ where: { id: ownerId } });
+    }
+});
+
+test('concurrent first Google logins with different subjects and one email produce only one account', async () => {
+    try {
+        const responses = await raceFirstGoogleLogins(['conflict-a', 'conflict-b']);
+        assert.deepEqual(responses.map((r) => r.status).sort(), [200, 401]);
+        const winner = responses.findIndex((r) => r.status === 200);
+        const user = await prisma.user.findUniqueOrThrow({
+            where: { email: 'conflict@example.invalid' },
+        });
+        assert.equal(user.googleId, ['conflict-subject-a', 'conflict-subject-b'][winner]);
+        assert.equal(await prisma.refreshToken.count({ where: { userId: user.id } }), 1);
+        assert.equal(responses[1 - winner].headers['set-cookie'], undefined);
+    } finally {
+        await prisma.user.deleteMany({ where: { email: 'conflict@example.invalid' } });
+    }
+});
+
 test('refresh token is hashed at rest, rotated, rejected after rotation and logout', async () => {
     const user = users[3];
     const old = decodeURIComponent(user.cookie.slice('refreshToken='.length));
@@ -256,6 +397,97 @@ test('same-second independent sessions and one-time concurrent refresh', async (
         assert.equal(await prisma.refreshToken.count({ where: { userId: user.id } }), 1);
     } finally {
         Date.now = originalNow;
+    }
+});
+
+test('copy preserves accepted live Yjs edits before a source checkpoint and remains independent', async () => {
+    const [owner, , viewer, outsider] = users;
+    const docId = await createDocument(owner, 'Live copy source');
+    await grant(owner, viewer, docId, 'VIEWER');
+    await request(server)
+        .post(`/api/v1/docs/${docId}/copy`)
+        .set('Authorization', bearer(outsider))
+        .expect(403);
+    const local = new Y.Doc();
+    const source = await openDocument(owner, docId);
+    let copySocket;
+    try {
+        local.getText('content').insert(0, 'Newest accepted edit');
+        assert.equal(
+            await source.socket
+                .timeout(5000)
+                .emitWithAck('update', Buffer.from(Y.encodeStateAsUpdate(local))),
+            true,
+        );
+        assert.equal(
+            (await prisma.document.findUniqueOrThrow({ where: { id: docId } })).yjsSnapshot,
+            null,
+            'fixture has not checkpointed yet',
+        );
+        const copy = await request(server)
+            .post(`/api/v1/docs/${docId}/copy`)
+            .set('Authorization', bearer(viewer))
+            .expect(201);
+        const copyId = copy.body.data.id;
+        assert.equal(copy.body.data.ownerId, viewer.id);
+        assert.notEqual(copyId, docId);
+        const copiedSession = await openDocument(viewer, copyId);
+        copySocket = copiedSession.socket;
+        const saved = await prisma.document.findUniqueOrThrow({ where: { id: copyId } });
+        const decoded = new Y.Doc();
+        try {
+            if (saved.yjsSnapshot) Y.applyUpdate(decoded, new Uint8Array(saved.yjsSnapshot));
+            assert.equal(decoded.getText('content').toString(), 'Newest accepted edit');
+            const hydratedCopy = new Y.Doc();
+            try {
+                Y.applyUpdate(hydratedCopy, new Uint8Array(copiedSession.snapshot));
+                assert.equal(hydratedCopy.getText('content').toString(), 'Newest accepted edit');
+            } finally {
+                hydratedCopy.destroy();
+            }
+            local.getText('content').insert(0, 'Later source edit: ');
+            assert.equal(
+                await source.socket
+                    .timeout(5000)
+                    .emitWithAck('update', Buffer.from(Y.encodeStateAsUpdate(local))),
+                true,
+            );
+            const after = await prisma.document.findUniqueOrThrow({ where: { id: copyId } });
+            assert.deepEqual(after.yjsSnapshot, saved.yjsSnapshot);
+            assert.equal(
+                (await prisma.document.findUniqueOrThrow({ where: { id: docId } })).yjsSnapshot,
+                null,
+                'copy must not force a source write',
+            );
+        } finally {
+            decoded.destroy();
+        }
+    } finally {
+        local.destroy();
+        disconnect(source.socket);
+        if (copySocket) disconnect(copySocket);
+    }
+});
+
+test('copy preserves accepted edits from a persisted inactive source without creating a room', async () => {
+    const [owner] = users;
+    const docId = await createDocument(owner, 'Persisted source');
+    const fixture = new Y.Doc();
+    try {
+        fixture.getText('content').insert(0, 'Persisted content');
+        const bytes = Buffer.from(Y.encodeStateAsUpdate(fixture));
+        await prisma.document.update({ where: { id: docId }, data: { yjsSnapshot: bytes } });
+        const result = await request(server)
+            .post(`/api/v1/docs/${docId}/copy`)
+            .set('Authorization', bearer(owner))
+            .expect(201);
+        const copied = await prisma.document.findUniqueOrThrow({
+            where: { id: result.body.data.id },
+        });
+        assert.deepEqual(copied.yjsSnapshot, new Uint8Array(bytes));
+        assert.equal(collab.activeDocs.has(docId), false);
+    } finally {
+        fixture.destroy();
     }
 });
 
