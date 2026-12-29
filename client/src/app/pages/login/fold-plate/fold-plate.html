@@ -104,18 +104,6 @@
                     }
                 </g>
             }
-            <path
-                class="paper-hit"
-                [attr.d]="leaves()[1].face"
-                tabindex="0"
-                role="button"
-                [attr.aria-label]="
-                    destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'
-                "
-                (click)="turn()"
-                (keydown.enter)="turn()"
-                (keydown.space)="$event.preventDefault(); turn()"
-            />
         </svg>
     </div>
     <figcaption>
@@ -177,18 +165,39 @@
                       : 'Edit the underlined word. Both drafts stay local.'
             }}</span>
         </div>
-        <label class="fan"
-            ><span class="sr">Fan the pages</span>
-            <input
-                #range
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                [value]="open()"
-                (input)="setPose(range.valueAsNumber)"
-                [attr.aria-valuetext]="open() + '% open'"
-            />
-        </label>
+        <div class="fold-control">
+            <button
+                type="button"
+                class="fold-action"
+                [attr.aria-label]="
+                    destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'
+                "
+                [title]="destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'"
+                (click)="turn()"
+            >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path
+                        d="M3 5.5 10 3l7 2.5v11L10 14l-7 2.5Zm7-2.5v11"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        stroke-linejoin="round"
+                    />
+                </svg>
+            </button>
+            <label class="fan"
+                ><span class="sr">Fan the pages</span>
+                <input
+                    #range
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    [value]="open()"
+                    (input)="setPose(range.valueAsNumber)"
+                    [attr.aria-valuetext]="open() + '% open'"
+                />
+            </label>
+        </div>
     </figcaption>
 </figure>

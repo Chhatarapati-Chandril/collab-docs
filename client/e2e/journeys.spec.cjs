@@ -536,6 +536,8 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                 expect(Math.abs(rect.height - size.height)).toBeLessThanOrEqual(2);
                 expect(Math.abs(rect.top - i * size.height)).toBeLessThanOrEqual(2);
             }
+            const heading = page.locator('.masthead-shell');
+            await expect(heading).toBeInViewport();
             const policy = await page.evaluate(() => ({
                 snap: getComputedStyle(document.documentElement).scrollSnapType,
                 behavior: getComputedStyle(document.documentElement).scrollBehavior,
@@ -553,6 +555,7 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                         .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
                 )
                 .toBeLessThan(3);
+            await expect(heading).toBeInViewport();
             await page.keyboard.press('Home');
             await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
             await page.getByRole('link', { name: 'Explore the notebook' }).press('Enter');
@@ -832,6 +835,162 @@ test('the cinematic manuscript lazily merges two real local edits into the noteb
         await page.getByRole('button', { name: 'Merge two edits' }).click();
         await expect(page.getByText('Reset the notebook to restore this sample.')).toBeVisible();
         await expect(editor).toHaveText('Keep this personal line.');
+    } finally {
+        await context.close();
+    }
+});
+
+test('guest appearance menu supports keyboard dismissal, exclusive choice and system preference', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, {
+        colorScheme: 'light',
+        reducedMotion: 'reduce',
+        hasTouch: true,
+    });
+    try {
+        const page = await context.newPage();
+        await page.goto(FRONT + '/login');
+        const trigger = page.getByRole('button', { name: /Appearance: / });
+        const menu = page.getByRole('menu', { name: 'Appearance' });
+        const landing = page.locator('.landing');
+        await expect(trigger).toHaveAttribute('aria-label', 'Appearance: system');
+        await trigger.click();
+        await expect(menu.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        await expect(menu.getByRole('menuitemradio')).toHaveCount(3);
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await trigger.press('Enter');
+        await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('menuitemradio', { name: 'Light' })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await expect(landing).toHaveClass(/night/);
+        await expect(trigger).toHaveAttribute('aria-label', 'Appearance: dark');
+        await expect(trigger).toBeFocused();
+        await page.emulateMedia({ colorScheme: 'light' });
+        await expect(landing).toHaveClass(/night/);
+        await trigger.click();
+        await expect(menu.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        await page.mouse.click(5, 150);
+        await expect(menu).toBeHidden();
+        // Persisted preference is retained, and system follows a live media change.
+        await page.reload();
+        await expect(trigger).toHaveAttribute('aria-label', 'Appearance: dark');
+        await trigger.click();
+        await menu.getByRole('menuitemradio', { name: 'System' }).click();
+        await expect(landing).not.toHaveClass(/night/);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await expect(landing).toHaveClass(/night/);
+        await page.setViewportSize({ width: 320, height: 720 });
+        await trigger.tap();
+        await expect(menu).toBeInViewport();
+        await expect(menu.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        await page.keyboard.press('Escape');
+        await expect(trigger).toBeFocused();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    } finally {
+        await context.close();
+    }
+});
+
+test('guest writing retains selection and visible keyboard focus without rectangular pointer outlines', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, { reducedMotion: 'reduce' });
+    try {
+        const page = await context.newPage();
+        await page.goto(FRONT + '/login');
+        const fold = page.getByRole('button', { name: 'Close the paper fold' });
+        await fold.click();
+        await expect(page.getByRole('button', { name: 'Open the paper fold' })).toBeVisible();
+        expect(
+            await page
+                .locator('.sculpture')
+                .evaluate((svg) => svg.contains(document.activeElement)),
+        ).toBe(false);
+        const fan = page.getByRole('slider', { name: 'Fan the pages' });
+        await fan.focus();
+        await page.keyboard.press('Shift+Tab');
+        const openFold = page.getByRole('button', { name: 'Open the paper fold' });
+        await expect(openFold).toBeFocused();
+        expect(
+            await openFold.evaluate(
+                (e) => e.matches(':focus-visible') && getComputedStyle(e).outlineStyle !== 'none',
+            ),
+        ).toBe(true);
+        await page.keyboard.press('Enter');
+        await expect(fan).toHaveAttribute('aria-valuetext', '92% open');
+        const word = page.getByRole('textbox', { name: 'Your proposed word' });
+        await word.fill('quiet');
+        await page.getByRole('button', { name: 'Merge two edits' }).click();
+        await expect(page.getByRole('button', { name: 'Two edits merged' })).toBeDisabled();
+        const paper = page.locator('.front-copy h3');
+        await paper.click();
+        expect(
+            await page
+                .locator('.sculpture')
+                .evaluate((svg) => svg.contains(document.activeElement)),
+        ).toBe(false);
+        await page.getByRole('link', { name: 'Playground', exact: true }).click();
+        const writing = page.getByRole('textbox', { name: 'Sample document' });
+        await expect(writing).toContainText('Meet at the quiet station at dawn.');
+        await writing.click();
+        await expect(writing).toBeFocused();
+        const style = await writing.evaluate((e) => ({
+            box: getComputedStyle(e).outlineStyle,
+            ancestor: getComputedStyle(e.closest('.demo-editor')).outlineStyle,
+            gutter: getComputedStyle(e.closest('.demo-paper'), '::before').backgroundColor,
+            canSelect: getComputedStyle(e).userSelect !== 'none',
+        }));
+        expect(style).toMatchObject({ box: 'none', ancestor: 'none', canSelect: true });
+        expect(style.gutter).not.toBe('rgba(0, 0, 0, 0)');
+        await writing.press('Control+Home');
+        await writing.press('Shift+ArrowRight');
+        await writing.press('Shift+ArrowRight');
+        expect(await page.evaluate(() => getSelection().toString())).toHaveLength(2);
+        await writing.press('Control+c');
+        // Real text selection remains active after copy; nested wheel is not trapped.
+        expect(await page.evaluate(() => getSelection().toString())).toHaveLength(2);
+        await writing.press('ArrowRight');
+        expect(
+            await page
+                .locator('.demo-editor')
+                .evaluate((e) => getComputedStyle(e).overscrollBehaviorY),
+        ).toBe('auto');
+        const guide = page.getByRole('link', { name: 'Workspace', exact: true });
+        await expect(guide).toBeInViewport();
+        await guide.click();
+        const first = page.locator('.contents details').nth(0);
+        const second = page.locator('.contents details').nth(1);
+        const summary = second.locator('summary');
+        await summary.press('Enter');
+        await expect(second).toHaveAttribute('open', '');
+        await expect(first).not.toHaveAttribute('open', '');
+        await expect(summary).toBeFocused();
+        const reduced = await second.evaluate(
+            (e) => getComputedStyle(e, '::details-content').transitionDuration,
+        );
+        expect(reduced).toBe('0s');
+        await summary.press('Space');
+        await expect(second.locator('p')).toBeHidden();
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await summary.click();
+        const motion = await second.evaluate(
+            (e) => getComputedStyle(e, '::details-content').transitionDuration,
+        );
+        expect(motion.split(', ').some((x) => parseFloat(x) > 0)).toBe(true);
+        await expect(second.locator('p')).toBeVisible();
     } finally {
         await context.close();
     }

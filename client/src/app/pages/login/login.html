@@ -1,42 +1,90 @@
 <main class="landing" [class.night]="themeService.effectiveTheme() === 'dark'">
-    <div class="folio" id="top">
-        <header class="masthead">
-            <div class="wordmark">
+    <header class="masthead-shell">
+        <div class="masthead">
+            <a class="wordmark" href="/login#top" aria-label="CollabDocs home">
                 <svg viewBox="0 0 32 30" aria-hidden="true">
                     <path
                         d="m2 6 12 4 14-8-1 5-13 8L1 11Zm-1 9 13 4 13-8-1 5-12 7-14-4Zm0 7 13 4 12-7-1 5-11 6-14-4Z"
                         fill="currentColor"
                     /></svg
                 >CollabDocs
-            </div>
+            </a>
             <nav aria-label="On this page">
                 <a href="/login#playground">Playground</a><a href="/login#workspace">Workspace</a>
             </nav>
-            <mat-button-toggle-group
-                [value]="themeService.themeSig()"
-                (change)="themeService.setTheme($event.value)"
-                aria-label="Theme"
-                hideSingleSelectionIndicator="true"
-                class="theme-toggle"
+            <button
+                type="button"
+                class="appearance"
+                [matMenuTriggerFor]="appearanceMenu"
+                [attr.aria-label]="'Appearance: ' + themeService.themeSig()"
+                title="Appearance"
             >
-                <mat-button-toggle value="light" aria-label="Light theme"
-                    ><svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="12" cy="12" r="3.5" />
-                        <path
-                            d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"
-                        /></svg
-                ></mat-button-toggle>
-                <mat-button-toggle value="dark" aria-label="Dark theme"
-                    ><svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M20 14A8.4 8.4 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z" /></svg
-                ></mat-button-toggle>
-                <mat-button-toggle value="system" aria-label="System theme"
-                    ><svg viewBox="0 0 24 24" aria-hidden="true">
-                        <rect x="3" y="4" width="18" height="13" rx="2" />
-                        <path d="M8 21h8m-4-4v4" /></svg
-                ></mat-button-toggle>
-            </mat-button-toggle-group>
-        </header>
+                <ng-container
+                    [ngTemplateOutlet]="appearanceIcon"
+                    [ngTemplateOutletContext]="{ $implicit: themeService.themeSig() }"
+                />
+                <span class="appearance-label">Appearance</span>
+                <svg class="appearance-caret" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m4 6 4 4 4-4" />
+                </svg>
+            </button>
+            <mat-menu
+                #appearanceMenu="matMenu"
+                xPosition="before"
+                class="login-appearance-menu"
+                aria-label="Appearance"
+            >
+                <div class="appearance-caption" aria-hidden="true">Theme</div>
+                @for (mode of appearances; track mode) {
+                    <button
+                        mat-menu-item
+                        role="menuitemradio"
+                        [attr.aria-checked]="themeService.themeSig() === mode"
+                        (click)="themeService.setTheme(mode)"
+                    >
+                        <span class="appearance-option">
+                            <ng-container
+                                [ngTemplateOutlet]="appearanceIcon"
+                                [ngTemplateOutletContext]="{ $implicit: mode }"
+                            />
+                            <span>{{
+                                mode === 'system' ? 'System' : mode === 'light' ? 'Light' : 'Dark'
+                            }}</span>
+                            @if (themeService.themeSig() === mode) {
+                                <svg
+                                    class="appearance-check"
+                                    aria-hidden="true"
+                                    viewBox="0 0 16 16"
+                                >
+                                    <path d="m3 8 3 3 7-7" />
+                                </svg>
+                            }
+                        </span>
+                    </button>
+                }
+            </mat-menu>
+            <ng-template #appearanceIcon let-mode>
+                <svg class="appearance-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    @switch (mode) {
+                        @case ('light') {
+                            <circle cx="12" cy="12" r="3.5" />
+                            <path
+                                d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"
+                            />
+                        }
+                        @case ('dark') {
+                            <path d="M20 14A8.4 8.4 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z" />
+                        }
+                        @default {
+                            <rect x="3" y="4" width="18" height="13" rx="2" />
+                            <path d="M8 21h8m-4-4v4" />
+                        }
+                    }
+                </svg>
+            </ng-template>
+        </div>
+    </header>
+    <div class="folio" id="top">
         <section class="hero" aria-labelledby="hero-title">
             <div class="intro">
                 <span class="eyebrow"
@@ -102,6 +150,9 @@
                     document.
                 </p>
                 <small><span aria-hidden="true">●</span> Local demo · No account needed</small>
+                <a class="next-chapter" href="/login#workspace"
+                    >Explore the workspace <span aria-hidden="true">↓</span></a
+                >
             </div>
             <aside aria-label="Interactive editor preview">
                 <app-login-editor-preview #demo />
@@ -115,15 +166,15 @@
                 <h2 id="workspace-title">Built for<br /><em>shared work.</em></h2>
             </div>
             <div class="contents">
-                <details open>
+                <details name="workspace-topics" open>
                     <summary><b>01</b> Write together</summary>
                     <p>Work on the same document and see changes as your teammates type.</p>
                 </details>
-                <details>
+                <details name="workspace-topics">
                     <summary><b>02</b> Choose who edits</summary>
                     <p>Invite someone to read or edit. Change their access as the work moves on.</p>
                 </details>
-                <details>
+                <details name="workspace-topics">
                     <summary><b>03</b> Pick up the thread</summary>
                     <p>Return to your workspace to find your documents and sharing requests.</p>
                 </details>

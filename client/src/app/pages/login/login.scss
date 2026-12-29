@@ -2,6 +2,12 @@
     display: block;
 }
 .landing {
+    --hero-bg: #dce1e8;
+    --hero-ink: #11171e;
+    --hero-muted: #414954;
+    --hero-rule: #87919e;
+    --focus: #174abb;
+
     --page: #ffffff;
     --ink: #101116;
     --muted: #4c505a;
@@ -20,6 +26,12 @@
         sans-serif;
 }
 .landing.night {
+    --hero-bg: #101318;
+    --hero-ink: #fafbff;
+    --hero-muted: #bec6d0;
+    --hero-rule: #626a79;
+    --focus: #acbeff;
+
     --page: #0e1014;
     --ink: #f4f5f8;
     --muted: #bec3d0;
@@ -36,7 +48,6 @@
     box-sizing: border-box;
 }
 .masthead {
-    min-height: 78px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -74,26 +85,7 @@ a:hover {
     text-decoration: underline;
     text-underline-offset: 4px;
 }
-.theme-toggle {
-    border-color: var(--rule);
-    border-radius: 0;
-    --mat-button-toggle-height: 44px;
-    --mat-button-toggle-text-color: var(--muted);
-    --mat-button-toggle-background-color: transparent;
-    --mat-button-toggle-selected-state-background-color: var(--ink);
-    --mat-button-toggle-selected-state-text-color: var(--page);
-    --mat-button-toggle-divider-color: var(--rule);
-}
-.theme-toggle svg {
-    width: 16px;
-    height: 16px;
-    vertical-align: middle;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
+
 .hero {
     position: relative;
     isolation: isolate;
@@ -317,8 +309,14 @@ h2 {
     content: '−';
 }
 .contents summary:focus-visible {
+    outline: none;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+}
+.contents summary:focus-visible::after {
+    color: var(--accent);
     outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    outline-offset: 4px;
 }
 .contents summary b {
     font: 400 0.68rem var(--mono);
@@ -352,17 +350,8 @@ h2 {
         grid-template-columns: 0.8fr 1.2fr;
         gap: 22px;
     }
-    .theme-toggle {
-        --mat-button-toggle-height: 40px;
-    }
 }
 @media (max-width: 650px) {
-    .masthead {
-        min-height: 64px;
-    }
-    .masthead nav {
-        display: none;
-    }
     .wordmark {
         font-size: 1.25rem;
     }
@@ -423,9 +412,6 @@ h2 {
     }
 }
 @media (max-height: 600px) and (min-width: 500px) {
-    .masthead {
-        min-height: 48px;
-    }
     .hero {
         grid-template-columns: 1.18fr 0.82fr;
         min-height: 0;
@@ -519,11 +505,6 @@ h2 {
 
 /* One continuous writing stage. Light is a silver studio; dark is black ink. */
 .folio {
-    --hero-bg: #dce1e8;
-    --hero-ink: #11171e;
-    --hero-muted: #414954;
-    --hero-rule: #87919e;
-    --focus: #174abb;
     position: relative;
     isolation: isolate;
     overflow: clip;
@@ -534,15 +515,9 @@ h2 {
     background-image: linear-gradient(111deg, #f5f6f7 0%, #eaedf0 32%, #d5dae0 70%, #bbc3cd 100%);
 }
 .night .folio {
-    --hero-bg: #101318;
-    --hero-ink: #fafbff;
-    --hero-muted: #bec6d0;
-    --hero-rule: #626a79;
-    --focus: #acbeff;
     background-image: linear-gradient(105deg, #090b0e 0%, #0c0e13 34%, #222831 75%, #15191f 100%);
 }
-.folio .masthead {
-    min-height: 76px;
+.masthead {
     border-bottom: 1px solid color-mix(in srgb, var(--hero-rule) 55%, transparent);
 }
 .wordmark {
@@ -559,14 +534,7 @@ h2 {
 .chapter-edge a {
     color: var(--hero-ink);
 }
-.theme-toggle {
-    border-color: color-mix(in srgb, var(--hero-rule) 50%, transparent);
-    --mat-button-toggle-height: 36px;
-    --mat-button-toggle-text-color: var(--hero-muted);
-    --mat-button-toggle-selected-state-background-color: var(--hero-ink);
-    --mat-button-toggle-selected-state-text-color: var(--hero-bg);
-    --mat-button-toggle-divider-color: color-mix(in srgb, var(--hero-rule) 42%, transparent);
-}
+
 .folio .hero {
     display: grid;
     grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.18fr);
@@ -658,9 +626,6 @@ h2 em {
 }
 // The two local revisions share one stage rather than a marketing card next to a headline.
 @media (min-width: 960px) and (min-height: 620px) {
-    .folio .masthead {
-        min-height: clamp(54px, 7svh, 76px);
-    }
     .folio .hero {
         flex: 1 0 auto;
         display: flex;
@@ -762,9 +727,6 @@ h2 em {
     .hero .intro {
         margin-left: 1vw;
     }
-    .folio .masthead {
-        min-height: 65px;
-    }
 }
 @media (max-width: 650px) {
     .folio {
@@ -809,14 +771,9 @@ h2 em {
     .hero app-fold-plate {
         margin: 0 -1.5vw;
     }
-    .folio .masthead {
-        min-height: 55px;
-    }
+
     .wordmark {
         font-size: 1.22rem;
-    }
-    .theme-toggle {
-        --mat-button-toggle-height: 36px;
     }
 }
 @media (max-height: 600px) and (min-width: 651px) {
@@ -834,16 +791,191 @@ h2 em {
     .hero .dek {
         font-size: 0.88rem;
     }
-    .folio .masthead {
-        min-height: 46px;
-    }
+
     .hero app-fold-plate {
         width: min(100%, 69svh);
         max-width: 69vh;
         justify-self: center;
     }
 }
-.folio .theme-toggle {
-    border-color: transparent;
-    --mat-button-toggle-divider-color: transparent;
+
+// One shared, persistent masthead, occupying exactly the same space as before.
+// A negative flow offset keeps the first chapter's top at scroll origin.
+.landing {
+    --masthead-height: 76px;
+    --masthead-inset: max(5.5vw, calc((100vw - 1570px) / 2));
+}
+.masthead-shell {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: var(--masthead-height);
+    margin-bottom: calc(-1 * var(--masthead-height));
+    padding-inline: var(--masthead-inset);
+    box-sizing: border-box;
+    background: linear-gradient(111deg, #f5f6f7, #eaedf0 32%, #d5dae0 70%, #bbc3cd);
+}
+.night .masthead-shell {
+    background: linear-gradient(105deg, #090b0e, #0c0e13 34%, #222831 75%, #15191f);
+}
+.masthead {
+    height: 100%;
+    min-height: 0;
+    color: var(--hero-ink);
+    border-color: color-mix(in srgb, var(--hero-rule) 55%, transparent);
+}
+.masthead .wordmark {
+    font-size: 1.44rem;
+    color: var(--hero-ink);
+}
+.masthead .wordmark:hover {
+    text-decoration: none;
+}
+.folio {
+    padding-top: var(--masthead-height);
+}
+.appearance {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 9px;
+    border: 0;
+    background: transparent;
+    color: var(--hero-ink);
+    font: 600 0.8rem/1 var(--display);
+    cursor: pointer;
+}
+.appearance:hover {
+    background: color-mix(in srgb, var(--hero-ink) 7%, transparent);
+}
+.appearance-icon,
+.appearance-caret,
+.appearance-option svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.65;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.appearance-icon {
+    width: 17px;
+    height: 17px;
+    flex: none;
+}
+.appearance-caret {
+    width: 14px;
+    height: 14px;
+}
+.appearance-option {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 10px;
+}
+.appearance-check {
+    width: 15px;
+    height: 15px;
+    margin-left: auto;
+}
+.appearance-caption {
+    padding: 9px 14px 5px;
+    font:
+        500 0.72rem/1.3 Arial,
+        sans-serif;
+    color: var(--mat-sys-on-surface-variant);
+}
+.next-chapter {
+    color: var(--stage-ink);
+    display: inline-flex;
+    gap: 9px;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 8px;
+    font: 600 0.8rem/1.4 var(--display);
+    text-decoration: none;
+}
+.margin-note .next-chapter {
+    display: none;
+}
+
+.contents details[open] summary::after {
+    content: '−';
+}
+.contents details {
+    min-width: 0;
+}
+// Native details remains usable on older engines; newer Chromium/Safari
+// transition intrinsic content size and the discrete closed state together.
+@supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+    @media (prefers-reduced-motion: no-preference) {
+        .contents {
+            interpolate-size: allow-keywords;
+        }
+        .contents details::details-content {
+            block-size: 0;
+            opacity: 0;
+            overflow: clip;
+            transition:
+                block-size 220ms ease,
+                opacity 180ms ease,
+                content-visibility 220ms allow-discrete;
+        }
+        .contents details[open]::details-content {
+            block-size: auto;
+            opacity: 1;
+        }
+    }
+}
+
+@media (min-width: 960px) and (min-height: 620px) {
+    .landing {
+        --masthead-height: clamp(54px, 7svh, 76px);
+    }
+    .spread {
+        padding-block-start: max(var(--masthead-height), clamp(36px, 4.1vw, 64px));
+    }
+    .workspace {
+        padding-block-start: max(calc(var(--masthead-height) + 18px), clamp(42px, 6vw, 84px));
+    }
+    // Keep the disclosure list in place while the selected answer expands.
+    .workspace .guide {
+        align-items: start;
+        min-height: min(300px, 45svh);
+    }
+}
+@media (max-width: 959px), (max-height: 619px) {
+    .landing {
+        --masthead-height: 65px;
+        --masthead-inset: 4vw;
+    }
+    .playground,
+    .workspace {
+        scroll-margin-top: var(--masthead-height);
+    }
+    .margin-note .next-chapter {
+        display: flex;
+    }
+}
+@media (max-width: 650px) {
+    .landing {
+        --masthead-height: 55px;
+        --masthead-inset: 5.5vw;
+    }
+    .masthead .wordmark {
+        font-size: 1.22rem;
+    }
+    .masthead nav {
+        display: none;
+    }
+    .appearance-label {
+        display: none;
+    }
+}
+@media (max-height: 600px) and (min-width: 651px) {
+    .landing {
+        --masthead-height: 46px;
+    }
 }

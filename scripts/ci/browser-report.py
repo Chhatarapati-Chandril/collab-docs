@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "guest appearance menu supports keyboard dismissal, exclusive choice and system preference",
+    "guest writing retains selection and visible keyboard focus without rectangular pointer outlines",
     "the cinematic manuscript lazily merges two real local edits into the notebook without replacing personal text",
     "desktop chapters follow native wheel and anchor navigation without trapping short windows",
     "paper fold moves on request, stops at rest and respects reduced motion",

@@ -86,8 +86,7 @@ button {
     min-height: 44px;
     color: inherit;
 }
-button:focus-visible,
-.demo-editor:focus-within {
+button:focus-visible {
     outline: 2px solid #365ff0;
     outline-offset: -2px;
 }
@@ -173,8 +172,17 @@ button:focus-visible,
     top: 22px;
     bottom: 22px;
     left: 0;
-    background: #4163d5;
+    background: var(--paper-rule);
 }
+.demo-paper:focus-within::before {
+    background: var(--peer);
+}
+// The narrow active pen rail is the writing surface's focus indicator;
+// the caret, selection, and every non-editor control keep native behavior.
+.demo-paper:focus-within .preview-kicker {
+    color: var(--paper-ink);
+}
+
 .preview-kicker,
 .preview-subtitle {
     color: var(--paper-muted);
@@ -225,7 +233,8 @@ button:focus-visible,
     min-height: 172px;
     max-height: 260px;
     overflow: auto;
-    overscroll-behavior: contain;
+    // Let wheel/touch scroll continue to the next chapter at the editor boundary.
+    overscroll-behavior: auto;
     padding: 0;
     margin-top: 10px;
     color: var(--paper-ink);

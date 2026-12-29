@@ -177,15 +177,30 @@ figure {
 .mobile-proposal {
     display: none;
 }
-.paper-hit {
-    fill: transparent;
-    cursor: pointer;
-    stroke: transparent;
-    stroke-width: 3;
+// The artwork itself is selectable content, not a focusable rectangular overlay.
+.fold-control {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
 }
-.paper-hit:focus-visible {
-    outline: none;
-    stroke: var(--focus);
+.fold-action {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: var(--hero-ink);
+}
+.fold-action svg {
+    width: 19px;
+    height: 19px;
+}
+.fold-action:hover {
+    background: color-mix(in srgb, var(--hero-ink) 7%, transparent);
 }
 button:focus-visible,
 input:focus-visible {
@@ -466,6 +481,16 @@ figcaption {
     padding-block: 8px 0;
 }
 @media (max-width: 650px) {
+    figcaption {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .fold-control {
+        margin-left: auto;
+    }
+    .fan::before {
+        display: inline;
+    }
     .merge {
         padding-inline: 8px;
     }

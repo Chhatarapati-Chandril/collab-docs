@@ -218,3 +218,36 @@ app-login-editor-preview ::highlight(collabdocs-local-peer-edit) {
         scroll-behavior: smooth;
     }
 }
+
+// Material's connected overlay is outside the guest component. Keep its
+// appearance menu locally scoped; the rest of the application's menus are untouched.
+.login-appearance-menu.mat-mdc-menu-panel {
+    --mat-menu-container-shape: 5px;
+    --mat-menu-container-color: var(--mat-sys-surface-container);
+    min-width: 180px;
+}
+.login-appearance-menu .mat-mdc-menu-item {
+    min-height: 44px;
+}
+.login-appearance-menu .mat-mdc-menu-item .mat-mdc-menu-item-text {
+    width: 100%;
+}
+.login-appearance-menu .mat-mdc-menu-item[aria-checked='true'] {
+    font-weight: 600;
+}
+app-login-editor-preview .demo-editor .ql-editor:focus {
+    // The writing canvas uses its focused gutter and native caret instead of
+    // the UA's large blue rectangle. No blanket outline or selection reset.
+    outline: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    html:has(app-login .landing) {
+        scroll-behavior: smooth;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html:has(app-login .landing)::view-transition-old(root),
+    html:has(app-login .landing)::view-transition-new(root) {
+        animation-duration: 0s;
+    }
+}
