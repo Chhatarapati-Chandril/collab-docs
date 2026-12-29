@@ -4,6 +4,9 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "assistant replacement follows concurrent prefix edits and rejects a modified selection",
+    "editor canvas fits narrow screens and outline navigation never writes shared content",
+    "collaborative undo and redo preserve peer changes and hydrated history",
     "workspace AI append converges once with zero and two open editor tabs and persists",
     "unauthenticated browser is redirected from protected editor",
     "owner creates, edits, checkpoints and reopens a document",

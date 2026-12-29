@@ -191,12 +191,21 @@
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery keeps request retryable and does not claim success after server rejection",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery offers access request instead of editor content for a 403; sends selected role and disables a completed request",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery renders not-found error, not an access request form, for missing documents",
+      "src/app/pages/editor/editor-view.spec.ts :: Document workspace view helpers counts actual document words without treating empty Quill sentinel as a word",
+      "src/app/pages/editor/editor-view.spec.ts :: Document workspace view helpers derives navigable headings without modifying editor DOM and preserves existing identities",
+      "src/app/pages/editor/editor-view.spec.ts :: Document workspace view helpers names generated format buttons and picker options and supports Space through native handlers",
+      "src/app/pages/editor/editor-view.spec.ts :: Local AI selection relative positions follows concurrent inserts before selected text without changing shared document state",
+      "src/app/pages/editor/editor-view.spec.ts :: Local AI selection relative positions keeps a zero-length caret zero-length through concurrent insertion",
+      "src/app/pages/editor/editor-view.spec.ts :: Local AI selection relative positions rejects a selection when a remote editor changes its actual contents or formatting",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs appends formatted content once per response, with no destructive replacement",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies once with no editor tab and never claims persistence",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies one insertion when two independent editor tabs receive converging updates",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs does not append before sync, offline or after viewer downgrade",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs marks an uncertain transaction without offering a duplicate retry",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs rejects stale local assistant actions after a peer edits the pinned text or permissions change",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs reports pending edits separately from connected and invalidates a navigated-away selection",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs requires the actual editor selection for local replacement and never falls back to inserting",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs uses a fresh caret for local insertion but never replaces a collapsed selection",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard navigates only after successful blank creation and surfaces creation failure",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard never deletes on cancel, and removes the confirmed document only after server success",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard optimistic rename rolls back on server rejection",
@@ -261,6 +270,7 @@
         "src/app/core/utils/http-error.util.ts",
         "src/app/core/utils/markdown-to-html.util.ts",
         "src/app/layout/shell/shell.ts",
+        "src/app/pages/editor/editor-view.ts",
         "src/app/pages/editor/editor.constants.ts",
         "src/app/pages/editor/editor.ts",
         "src/app/pages/gemini-workspace/gemini-workspace.constants.ts",
@@ -298,24 +308,23 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1515,
-          "total": 2381
+          "covered": 1667,
+          "total": 2555
         },
         "branches": {
-          "covered": 778,
-          "total": 1302
+          "covered": 851,
+          "total": 1393
         },
         "functions": {
-          "covered": 268,
-          "total": 491
+          "covered": 295,
+          "total": 518
         },
         "lines": {
-          "covered": 1342,
-          "total": 2092
+          "covered": 1482,
+          "total": 2242
         }
       }
-    },
-    "measurement": "Maintenance UX on main a02cc99139a49668b68d32c1515c5ec287b3b8ef; two identical isolated Node 24.24.0 reports from 79 executed Angular/Vitest tests. No previous floor lowered."
+    }
   },
   "postgres": {
     "integration": {
@@ -613,5 +622,9 @@
     "issue": 46,
     "observation": "Two independent final real PostgreSQL 17.12 and backend Jest executions on Node 24.24.0 matched exact counters. All prior test and source identities preserved. Four health unit cases and one real PostgreSQL transport-observer integration case added. Prior 156 product tests retained (new 161); no lower coverage ratio accepted. Native integration branch ratio now 701/1084 with minimum covered count 701. Historical 687/1071 ratio and 687 hit-count floor both exceeded.",
     "negativeControl": "Exact #45 legacy GET /api/v1/health produced one new PostgreSQL TCP connection and 89 bytes versus 0/0 before. Fixed subprocesses in both boot modes send zero new DB bytes/connections on repeated liveness GET/HEAD, explicit readiness sends real traffic and returns sanitized 503 if proxy is stopped."
+  },
+  "editorWorkspaceMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "observation": "Frontend editor workspace adds nine required frontend cases and three required Chromium journeys, preserves all earlier identities and source files; original 91 frontend and five browser workflows remain required. No existing coverage ratio lowered. Actual real Quill/Yjs fixture and Chromium/PostgreSQL tests cover local history, outline/width, responsive controls and assistant relative selection. All source and test identities come from exact reports. Two independent final Angular/Vitest executions on Node 24.24.0 reproduced identical 1667/2555 statements, 851/1393 branches, 295/518 functions and 1482/2242 lines."
   }
 }

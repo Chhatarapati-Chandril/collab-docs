@@ -54,6 +54,7 @@ describe('Gemini Workspace document application across tabs', () => {
         role: WritableSignal<string>;
         ready: WritableSignal<boolean>;
         status: WritableSignal<string>;
+        pending: WritableSignal<boolean>;
         notifier: { showError: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn> };
     }[] = [];
     let workspace: GeminiWorkspace;
@@ -67,6 +68,7 @@ describe('Gemini Workspace document application across tabs', () => {
         const awareness = new Awareness(doc);
         const notifier = { showError: vi.fn(), showSuccess: vi.fn() };
         const status = signal('connected');
+        const pending = signal(false);
         const role = signal('EDITOR');
         const ready = signal(true);
         const injector = createEnvironmentInjector(
@@ -89,6 +91,7 @@ describe('Gemini Workspace document application across tabs', () => {
                     provide: Collab,
                     useValue: {
                         status,
+                        hasPendingChanges: pending,
                         role,
                         ready,
                         canEdit: () => role() === 'EDITOR',
@@ -105,6 +108,7 @@ describe('Gemini Workspace document application across tabs', () => {
             awareness,
             injector,
             status,
+            pending,
             role,
             ready,
             notifier,
@@ -220,12 +224,83 @@ describe('Gemini Workspace document application across tabs', () => {
         t.editor!.onAiReplace('replacement');
         expect(doc.getText('content').toString()).toBe('Original text');
         expect(t.notifier.showError).toHaveBeenCalled();
-        vi.mocked(t.quill!.getSelection).mockReturnValue({ index: 0, length: 8 });
+        const selected = { index: 0, length: 8 };
+        vi.mocked(t.quill!.getSelection).mockReturnValue(selected);
+        // jsdom lacks native selection layout; emit the same user event as Quill.
+        t.quill!.emitter.emit('selection-change', selected, null, 'user');
         t.editor!.onAiReplace('Updated');
         expect(doc.getText('content').toString()).toBe('Updated text');
         expect(workspaceDoc.getText('content').toString()).toBe('');
         expect(t.notifier.showSuccess).not.toHaveBeenCalled();
     });
+    it('rejects stale local assistant actions after a peer edits the pinned text or permissions change', async () => {
+        const doc = await editorTab();
+        const t = tabs[1];
+        const text = doc.getText('content');
+        text.insert(0, 'Keep selected text');
+        const selected = { index: 5, length: 8 };
+        t.quill!.emitter.emit('selection-change', selected, null, 'user');
+        t.editor!.toggleAiSidebar();
+        expect(t.editor!.selectedText()).toBe('selected');
+        text.insert(8, 'peer');
+        await turn();
+        expect(t.editor!.selectedText()).toBe('');
+        t.editor!.onAiInsert('Draft');
+        t.editor!.onAiReplace('Draft');
+        expect(text.toString()).toBe('Keep selpeerected text');
+        t.role.set('VIEWER');
+        t.editor!.onAiInsert('Not allowed');
+        t.editor!.onAiReplace('Not allowed');
+        expect(text.toString()).toBe('Keep selpeerected text');
+        expect(t.notifier.showError).toHaveBeenCalledTimes(4);
+    });
+
+    it('uses a fresh caret for local insertion but never replaces a collapsed selection', async () => {
+        const doc = await editorTab();
+        const t = tabs[1];
+        const text = doc.getText('content');
+        text.insert(0, 'Start /end');
+        t.quill!.emitter.emit('selection-change', { index: 6, length: 0 }, null, 'user');
+        t.editor!.onAiReplace('Denied');
+        expect(text.toString()).toBe('Start /end');
+        t.editor!.onAiInsert('middle');
+        expect(text.toString()).toBe('Start middle/end');
+        t.editor!.setWideCanvas(true);
+        t.editor!.toggleOutline();
+        expect(t.editor!.wideCanvas()).toBe(true);
+        expect(t.editor!.outlineOpen()).toBe(true);
+        expect(text.toString()).toBe('Start middle/end');
+    });
+
+    it('reports pending edits separately from connected and invalidates a navigated-away selection', async () => {
+        const doc = await editorTab();
+        const t = tabs[1];
+        const editor = t.editor!;
+        const text = doc.getText('content');
+        text.insert(0, 'Original text');
+        expect(editor.connectionLabel()).toBe('Live');
+        t.pending.set(true);
+        expect(editor.connectionLabel()).toBe('Sending edits');
+        t.status.set('connecting');
+        expect(editor.connectionLabel()).toBe('Connecting');
+        t.status.set('disconnected');
+        expect(editor.connectionLabel()).toBe('Offline');
+        t.status.set('connected');
+        t.pending.set(false);
+        t.quill!.emitter.emit('selection-change', { index: 0, length: 8 }, null, 'user');
+        editor.toggleAiSidebar();
+        expect(editor.selectedText()).toBe('Original');
+        vi.spyOn(t.quill!, 'hasFocus').mockReturnValue(false);
+        t.quill!.container.dispatchEvent(new Event('scroll'));
+        expect(editor.selectedText()).toBe('');
+        editor.onAiReplace('Wrong');
+        editor.onAiInsert('Wrong');
+        expect(text.toString()).toBe('Original text');
+        t.quill!.emitter.emit('selection-change', { index: 0, length: 8 }, null, 'user');
+        editor.onAiReplace('New');
+        expect(text.toString()).toBe('New text');
+    });
+
     it('marks an uncertain transaction without offering a duplicate retry', () => {
         const transact = workspaceDoc.transact.bind(workspaceDoc);
         vi.spyOn(workspaceDoc, 'transact').mockImplementationOnce((fn, origin) => {

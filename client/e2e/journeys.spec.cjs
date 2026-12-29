@@ -313,3 +313,217 @@ test('workspace AI append converges once with zero and two open editor tabs and 
         await owner.close();
     }
 });
+
+test('editor canvas fits narrow screens and outline navigation never writes shared content', async ({
+    browser,
+}) => {
+    const owner = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const page = await dashboard(owner);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        let updates = 0;
+        page.on('websocket', (ws) =>
+            ws.on('framesent', ({ payload }) => {
+                if (typeof payload === 'string' && payload.includes('["update"')) updates++;
+            }),
+        );
+        const { editor, id } = await createBlank(page, 'Canvas and navigation fixture');
+        await editor.click();
+        await page.keyboard.insertText('Planning notes');
+        await page.locator('.ql-picker.ql-header .ql-picker-label').click();
+        await page.locator('.ql-picker.ql-header .ql-picker-item[data-value="1"]').click();
+        await editor.press('End');
+        await editor.press('Enter');
+        await page.keyboard.insertText('Shared draft content');
+        await editor.press('Shift+Home');
+        await page.getByRole('button', { name: 'Font family', exact: true }).click();
+        await page.locator('.ql-font .ql-picker-item[data-value="serif"]').click();
+        await page.getByRole('button', { name: 'Text size', exact: true }).click();
+        await page.locator('.ql-size .ql-picker-item[data-value="large"]').click();
+        await expect(editor.locator('.ql-font-serif.ql-size-large')).toHaveText(
+            'Shared draft content',
+        );
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Shared draft content');
+        await expect(page.locator('.editor-footer')).toContainText('5 words');
+        const content = await editor.innerHTML();
+        const sent = updates;
+        const paper = await editor.boundingBox();
+        expect(paper.width).toBeCloseTo(794, 0);
+        const outline = page.getByRole('button', { name: 'Document outline', exact: true });
+        await outline.click();
+        await page
+            .getByRole('navigation', { name: 'Document outline' })
+            .getByRole('button', { name: 'Planning notes' })
+            .click();
+        await expect(
+            page
+                .getByRole('navigation', { name: 'Document outline' })
+                .getByRole('button', { name: 'Planning notes' }),
+        ).toBeFocused();
+        await page.getByRole('button', { name: 'Wide', exact: true }).click();
+        await expect
+            .poll(async () => (await editor.boundingBox()).width)
+            .toBeGreaterThan(paper.width);
+        await page.getByRole('button', { name: 'Paper', exact: true }).click();
+        await editor.click();
+        await editor.press('Escape');
+        await expect(outline).toBeFocused();
+        await page.getByRole('button', { name: 'Close outline' }).click();
+        expect(await editor.innerHTML()).toBe(content);
+        expect(updates).toBe(sent);
+        for (const width of [390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            const clipping = await page
+                .locator(
+                    '.editor-toolbar-row button, .ql-toolbar button, .ql-toolbar .ql-picker-label',
+                )
+                .evaluateAll(
+                    (items) =>
+                        items.filter((item) => {
+                            const r = item.getBoundingClientRect();
+                            return r.width && (r.left < -1 || r.right > innerWidth + 1);
+                        }).length,
+                );
+            expect(clipping).toBe(0);
+            await page.getByRole('button', { name: 'Font family', exact: true }).click();
+            await expect(
+                page.locator('.ql-font .ql-picker-item[data-value="serif"]'),
+            ).toBeInViewport();
+            await page.getByRole('button', { name: 'Font family', exact: true }).press('Escape');
+            expect(await page.locator('.editor-page').evaluate((el) => el.scrollWidth)).toBe(width);
+            await page.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
+            const assistant = page.getByRole('region', { name: 'Floating Gemini AI Assistant' });
+            await expect(assistant).toBeVisible();
+            for (const name of ['Close', 'Maximize or Restore', 'Send message']) {
+                const rect = await assistant
+                    .getByRole('button', { name, exact: true })
+                    .boundingBox();
+                expect(rect.x).toBeGreaterThanOrEqual(0);
+                expect(rect.x + rect.width).toBeLessThanOrEqual(width + 1);
+            }
+            await assistant.getByRole('button', { name: 'Maximize or Restore' }).click();
+            await expect(assistant.getByRole('button', { name: 'Send message' })).toBeInViewport();
+            await assistant.getByRole('button', { name: 'Close', exact: true }).click();
+        }
+        expect(await editor.innerHTML()).toBe(content);
+        expect(updates).toBe(sent);
+    } finally {
+        await owner.close();
+    }
+});
+
+test('collaborative undo and redo preserve peer changes and hydrated history', async ({
+    browser,
+}) => {
+    const owner = await isolated(browser);
+    const peer = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        await signIn(peer, 'browser-editor-fixture');
+        const a = await dashboard(owner);
+        const { editor: editorA, id } = await createBlank(a, 'Local undo fixture');
+        await editorA.click();
+        await a.keyboard.insertText('Owner ');
+        await expect(a.getByRole('button', { name: 'Undo your last edit' })).toBeEnabled();
+        await a.getByRole('button', { name: /Share/ }).click();
+        const panel = a.getByRole('dialog');
+        await panel.getByPlaceholder('Email address').fill('browser-editor@example.invalid');
+        const shared = a.waitForResponse(
+            (r) => r.url().endsWith('/api/v1/share/email') && r.request().method() === 'POST',
+        );
+        await panel
+            .locator('form.share-form')
+            .getByRole('button', { name: 'Share', exact: true })
+            .click();
+        expect((await shared).status()).toBe(200);
+        await panel.getByRole('button', { name: 'Done' }).click();
+        const b = await peer.newPage();
+        await b.goto(FRONT + '/editor/' + id);
+        const editorB = await editorReady(b);
+        await expect(editorB).toHaveText('Owner');
+        await expect(b.getByRole('button', { name: 'Undo your last edit' })).toBeDisabled();
+        await editorB.click();
+        await editorB.press('End');
+        await b.keyboard.insertText('Peer');
+        await expect(editorA).toHaveText('Owner Peer');
+        await a.getByRole('button', { name: 'Undo your last edit' }).click();
+        await expect(editorA).toHaveText('Peer');
+        await expect(editorB).toHaveText('Peer');
+        await a.getByRole('button', { name: 'Redo your last undo' }).click();
+        await expect(editorA).toHaveText('Owner Peer');
+        await expect(editorB).toHaveText('Owner Peer');
+        await a.getByRole('button', { name: /Share/ }).click();
+        await panel
+            .locator('.user-row')
+            .filter({ hasText: 'browser-editor@example.invalid' })
+            .locator('mat-select')
+            .click();
+        await a.getByRole('option', { name: 'Viewer', exact: true }).click();
+        await expect(editorB).toHaveAttribute('contenteditable', 'false');
+        await expect(b.getByRole('button', { name: 'Undo your last edit' })).toBeDisabled();
+        await expect(b.getByRole('button', { name: 'Redo your last undo' })).toBeDisabled();
+        await expect.poll(() => persistedText(id), { timeout: 20000 }).toContain('Owner Peer');
+    } finally {
+        await Promise.all([owner.close(), peer.close()]);
+    }
+});
+
+test('assistant replacement follows concurrent prefix edits and rejects a modified selection', async ({
+    browser,
+}) => {
+    const owner = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const a = await dashboard(owner);
+        const { editor: editorA, id } = await createBlank(
+            a,
+            'Assistant relative selection fixture',
+        );
+        await editorA.click();
+        await a.keyboard.insertText('Original text');
+        await expect.poll(() => persistedText(id), { timeout: 20000 }).toContain('Original text');
+        const b = await owner.newPage();
+        await b.goto(FRONT + '/editor/' + id);
+        const editorB = await editorReady(b);
+        await expect(editorB).toHaveText('Original text');
+        await editorA.press('Control+Home');
+        for (let i = 0; i < 8; i++) await a.keyboard.press('Shift+ArrowRight');
+        await a.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
+        const assistant = a.getByRole('region', { name: 'Floating Gemini AI Assistant' });
+        await assistant.locator('.chat-textarea').fill('workspace fixture first');
+        await assistant.getByRole('button', { name: 'Send message' }).click();
+        const response = assistant
+            .locator('.message-wrapper')
+            .filter({ hasText: 'Workspace first draft' });
+        await expect(response.getByRole('button', { name: 'Replace', exact: true })).toBeVisible();
+        await editorB.press('Control+Home');
+        await b.keyboard.insertText('Peer ');
+        await expect(editorA).toHaveText('Peer Original text');
+        await response.getByRole('button', { name: 'Replace', exact: true }).click();
+        await expect(editorA).toHaveText('Peer Workspace first draft text');
+        await expect(editorB).toHaveText('Peer Workspace first draft text');
+        // Re-select a different actual range, change its interior on a peer, and
+        // prove stale Replace disappears instead of overwriting the remote edit.
+        await editorA.press('Control+Home');
+        for (let i = 0; i < 4; i++) await a.keyboard.press('Shift+ArrowRight');
+        await expect(response.getByRole('button', { name: 'Replace', exact: true })).toBeVisible();
+        await editorB.press('Control+Home');
+        await b.keyboard.press('ArrowRight');
+        await b.keyboard.insertText('X');
+        await expect(editorA).toHaveText('PXeer Workspace first draft text');
+        await expect(assistant.getByRole('button', { name: 'Replace', exact: true })).toHaveCount(
+            0,
+        );
+        await response.getByRole('button', { name: 'Insert', exact: true }).click();
+        await expect(editorA).toHaveText('PXeer Workspace first draft text');
+        await expect(editorB).toHaveText('PXeer Workspace first draft text');
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('PXeer Workspace first draft text');
+    } finally {
+        await owner.close();
+    }
+});
