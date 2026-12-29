@@ -25,6 +25,9 @@ The root tokens follow the existing `ThemeService` and use the browser color sch
 - The desktop dashboard keeps its existing grid columns, card aspect ratio, and concise title / edited date footer. Custom cover artwork remains intact. Blank previews use a title initial or document icon, not fictitious document content.
 - The navigation header remains 52px. The editor has its own canvas and toolbar styles; do not apply workspace palette or typography across the editor.
 - Mobile controls remain at least 44px where practical and the workspace may naturally reflow. Use native focus, menu, selection and scrolling semantics instead of intercepting the user's keyboard or wheel events.
+- The inbox distinguishes unread notifications from requests that still require a decision. On narrow phones, Deny and Approve stay together below the role control. Retain the existing recovery and acknowledgement locks; marking an item read must not resolve the request.
+- Profile editing uses an explicit native submit action; invalid or failed updates retain the draft, and cancellation or successful acknowledgement returns focus to the edit button.
+- Sharing dialogs opt into workspace overlays without restyling the editor canvas. Individual role and access controls reflect acknowledged server state, stay locked while their mutation is pending, and restore the previous selection on failure.
 
 ## Verification
 

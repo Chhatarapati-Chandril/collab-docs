@@ -272,6 +272,7 @@
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders unread access request, marks read once and updates the service counter only on acknowledgement",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions restores missed notifications in the mounted page without undoing an acknowledged access decision",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing keeps input actionable and old global identity when update fails",
+      "src/app/pages/profile/profile.spec.ts :: Rendered profile editing saves through native controls exactly once even when Enter follows a click",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing updates profile only after PATCH and profile refetch; reflects identity globally",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing validates input without mutating profile and cancels to original identity",
       "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries clamps desktop drag at the visible viewport and stops after pointer release",

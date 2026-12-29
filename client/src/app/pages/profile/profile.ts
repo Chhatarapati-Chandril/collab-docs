@@ -1,17 +1,16 @@
 import { Component, ElementRef, ViewChild, effect, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { LucideMail, LucidePencil } from '@lucide/angular';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { Auth } from '../../core/services/auth';
 import { Users } from '../../core/services/users';
 import { Notifier } from '../../shared/services/notifier';
 import { PROFILE_CONSTANTS } from './profile.constants';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
-import { getColorForUser, getInitial } from '../../shared/utils/avatar.util';
+import { getAvatarColors, getColorForUser, getInitial } from '../../shared/utils/avatar.util';
 
 @Component({
     selector: 'app-profile',
@@ -19,10 +18,10 @@ import { getColorForUser, getInitial } from '../../shared/utils/avatar.util';
     imports: [
         ReactiveFormsModule,
         MatButtonModule,
-        MatIconModule,
+        LucideMail,
+        LucidePencil,
         MatInputModule,
         MatFormFieldModule,
-        MatTooltipModule,
     ],
     templateUrl: './profile.html',
     styleUrl: './profile.scss',
@@ -36,9 +35,12 @@ export class Profile {
     readonly user = this.auth.user;
 
     readonly getColorForUser = getColorForUser;
+    readonly getAvatarColors = getAvatarColors;
     readonly getInitial = getInitial;
 
     readonly isEditingName = signal(false);
+    readonly isSavingName = signal(false);
+    readonly saveError = signal<string | null>(null);
     readonly nameControl = new FormControl('', {
         validators: [
             Validators.required,
@@ -49,6 +51,7 @@ export class Profile {
     });
 
     @ViewChild('nameInput') nameInputRef?: ElementRef<HTMLInputElement>;
+    @ViewChild('editNameButton') editNameButtonRef?: ElementRef<HTMLButtonElement>;
 
     constructor() {
         effect(() => {
@@ -60,6 +63,9 @@ export class Profile {
     }
 
     startEditingName(): void {
+        if (this.isEditingName() || this.isSavingName()) return;
+        this.nameControl.reset(this.user()?.displayName ?? '');
+        this.saveError.set(null);
         this.isEditingName.set(true);
         setTimeout(() => {
             if (this.nameInputRef) {
@@ -70,37 +76,46 @@ export class Profile {
     }
 
     cancelEditingName(): void {
-        const currentUser = this.user();
-        if (currentUser) {
-            this.nameControl.setValue(currentUser.displayName);
-        }
+        if (this.isSavingName()) return;
+        this.closeNameEditor();
+    }
+
+    private closeNameEditor(): void {
+        this.nameControl.reset(this.user()?.displayName ?? '');
+        this.saveError.set(null);
         this.isEditingName.set(false);
+        setTimeout(() => this.editNameButtonRef?.nativeElement.focus());
     }
 
     async saveName(): Promise<void> {
-        if (this.nameControl.invalid || !this.nameControl.dirty) {
-            this.cancelEditingName();
+        if (!this.isEditingName() || this.isSavingName()) return;
+        this.saveError.set(null);
+        if (this.nameControl.invalid) {
+            this.nameControl.markAsTouched();
             return;
         }
 
         const newName = this.nameControl.value.trim();
-        const currentUser = this.user();
-        if (newName === currentUser?.displayName) {
-            this.cancelEditingName();
+        if (!this.nameControl.dirty || newName === this.user()?.displayName) {
+            this.closeNameEditor();
             return;
         }
 
+        this.isSavingName.set(true);
         try {
             await this.usersService.updateProfile({ displayName: newName });
-
-            // Re-fetch profile to sync the updated state globally across the app
+            // Refresh the shared authenticated identity only after the mutation succeeds.
             await this.auth.fetchProfile();
 
             this.notifier.showSuccess(this.CONSTANTS.saveSuccess);
-            this.isEditingName.set(false);
+            this.closeNameEditor();
         } catch (err) {
-            this.notifier.showError(extractErrorMessage(err, this.CONSTANTS.saveFailed));
-            // Let them try again, don't cancel editing on failure
+            const message = extractErrorMessage(err, this.CONSTANTS.saveFailed);
+            this.saveError.set(message);
+            this.notifier.showError(message);
+            // Keep the draft and validation state intact for a retry.
+        } finally {
+            this.isSavingName.set(false);
         }
     }
 

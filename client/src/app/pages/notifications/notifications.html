@@ -6,8 +6,8 @@
             <p class="subtitle">Keep up with document access requests and sharing activity.</p>
         </div>
         @if (needsPermission()) {
-            <button mat-stroked-button color="primary" (click)="requestPermission()">
-                <mat-icon>notifications_active</mat-icon>
+            <button mat-stroked-button class="secondary-button" (click)="requestPermission()">
+                <svg lucideBellRing [size]="18" aria-hidden="true"></svg>
                 Enable Desktop Notifications
             </button>
         }
@@ -16,7 +16,9 @@
     @if (error(); as message) {
         <div class="load-error">
             <p role="alert">{{ message }}</p>
-            <button mat-stroked-button (click)="loadNotifications()">Retry</button>
+            <button mat-stroked-button class="secondary-button" (click)="loadNotifications()">
+                Retry
+            </button>
         </div>
     }
     @if (!isLoading() && !error()) {
@@ -39,12 +41,12 @@
         </div>
     } @else if (notifications().length === 0 && !error()) {
         <div class="empty-state">
-            <mat-icon>notifications_none</mat-icon>
+            <svg lucideBell [size]="32" aria-hidden="true"></svg>
             <p>{{ CONSTANTS.emptyState }}</p>
         </div>
     } @else if (visibleNotifications().length === 0 && !error()) {
         <div class="empty-state" role="status">
-            <mat-icon aria-hidden="true">done_all</mat-icon>
+            <svg lucideCheckCheck [size]="32" aria-hidden="true"></svg>
             <p>
                 {{
                     filter() === 'unread'
@@ -52,12 +54,22 @@
                         : 'No requests need your response'
                 }}
             </p>
-            <button mat-stroked-button (click)="filter.set('all')">Show all notifications</button>
+            <button mat-stroked-button class="secondary-button" (click)="filter.set('all')">
+                Show all notifications
+            </button>
         </div>
     } @else if (visibleNotifications().length > 0) {
         <div class="notifications-list">
             @for (notification of visibleNotifications(); track notification.id) {
-                <article class="notification-item" [class.unread]="!notification.isRead">
+                <article
+                    class="notification-item"
+                    [class.unread]="!notification.isRead"
+                    [class.action-required]="needsResponse(notification)"
+                    [attr.aria-busy]="
+                        pendingRead().has(notification.id) ||
+                        pendingResolution().has(notification.id)
+                    "
+                >
                     <!-- Left column: Avatar & Indicator -->
                     <div class="notification-leading">
                         @if (!notification.isRead) {
@@ -66,14 +78,17 @@
                             <div class="unread-spacer"></div>
                         }
 
-                        <div
-                            aria-hidden="true"
-                            class="user-avatar"
-                            [style.background-color]="
+                        @let avatarColors =
+                            getAvatarColors(
                                 getColorForUser(
                                     notification.fromUser.id || notification.fromUser.displayName
                                 )
-                            "
+                            );
+                        <div
+                            aria-hidden="true"
+                            class="user-avatar"
+                            [style.background-color]="avatarColors.background"
+                            [style.color]="avatarColors.foreground"
                         >
                             {{ getInitial(notification.fromUser.displayName) }}
                         </div>
@@ -121,6 +136,9 @@
                         <div class="notification-time">
                             {{ notification.createdAt | relativeTime }} ·
                             {{ notification.isRead ? 'Read' : 'Unread' }}
+                            @if (needsResponse(notification)) {
+                                <span class="request-status">· Response needed</span>
+                            }
                         </div>
                     </div>
 
@@ -128,7 +146,8 @@
                     <div class="notification-actions">
                         @if (!notification.isRead) {
                             <button
-                                mat-stroked-button
+                                mat-button
+                                class="mark-read"
                                 [disabled]="pendingRead().has(notification.id)"
                                 (click)="markAsRead(notification)"
                             >
@@ -144,6 +163,7 @@
                                 >
                                     <mat-select
                                         aria-label="Grant role"
+                                        panelClass="cd-ui-select"
                                         [disabled]="pendingResolution().has(notification.id)"
                                         [value]="getGrantedPermission(notification)"
                                         (selectionChange)="
@@ -156,6 +176,7 @@
                                 </mat-form-field>
                                 <button
                                     mat-stroked-button
+                                    class="deny-button"
                                     [disabled]="pendingResolution().has(notification.id)"
                                     (click)="resolveRequest(notification, 'DENY')"
                                 >
@@ -164,6 +185,7 @@
                                 <button
                                     mat-flat-button
                                     color="primary"
+                                    class="approve-button"
                                     [disabled]="pendingResolution().has(notification.id)"
                                     (click)="resolveRequest(notification, 'APPROVE')"
                                 >

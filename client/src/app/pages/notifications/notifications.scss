@@ -1,196 +1,258 @@
+@use '../../shared/styles/workspace-ui' as ui;
+
+:host ::selection {
+    background: var(--cd-ui-selected);
+    color: var(--cd-ui-selected-ink);
+}
+:host {
+    display: block;
+    min-height: calc(100dvh - var(--app-navbar-height, 52px));
+    background: var(--cd-ui-canvas);
+}
 .notifications-page {
+    @include ui.page-shell;
     max-width: 940px;
-    margin: 0 auto;
-    padding: clamp(16px, 4vw, 40px);
-    box-sizing: border-box;
 }
 .header {
-    margin-bottom: 24px;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
+    gap: var(--cd-ui-space-4);
+    padding-bottom: var(--cd-ui-space-6);
+    margin-bottom: var(--cd-ui-space-4);
+    border-bottom: 1px solid var(--cd-ui-rule);
     h1 {
-        font-family: 'Fraunces', Georgia, serif;
-        font-size: clamp(2rem, 4vw, 2.8rem);
-        font-weight: 500;
-        color: var(--mat-sys-on-surface);
-        margin: 0;
+        @include ui.page-heading;
     }
 }
 .eyebrow {
-    color: var(--mat-sys-primary);
+    font: var(--cd-ui-label);
+    color: var(--cd-ui-accent);
     text-transform: uppercase;
-    letter-spacing: 1.2px;
-    font-weight: 700;
-    font-size: 12px;
-    margin: 0 0 8px;
+    letter-spacing: 0.1em;
+    margin: 0 0 var(--cd-ui-space-2);
 }
 .subtitle {
-    color: var(--mat-sys-on-surface-variant);
-    margin: 8px 0 0;
-    font-size: 14px;
+    color: var(--cd-ui-muted);
+    margin: var(--cd-ui-space-2) 0 0;
 }
 .inbox-filter {
     max-width: 100%;
     flex-wrap: wrap;
-    margin-bottom: 20px;
-    border-radius: 10px;
+    margin-bottom: var(--cd-ui-space-4);
+    border: 1px solid var(--cd-ui-control-border);
+    border-radius: var(--cd-ui-radius-sm);
+    background: var(--cd-ui-surface);
+    @include ui.toggle-group;
     ::ng-deep .mat-button-toggle-label-content {
-        line-height: 44px;
-        padding: 0 10px;
-        font-size: 13px;
+        padding: 0 var(--cd-ui-space-3);
+        font: var(--cd-ui-label);
+        line-height: var(--cd-ui-control-height);
     }
 }
 .center-spinner {
-    display: flex;
-    justify-content: center;
-    padding: 48px;
+    display: grid;
+    justify-items: center;
+    padding: var(--cd-ui-space-12);
 }
 .load-error {
+    @include ui.panel;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin: 24px 0;
-    padding: 16px;
-    border-radius: 12px;
-    background: var(--mat-sys-error-container);
-    color: var(--mat-sys-on-error-container);
+    justify-content: space-between;
+    gap: var(--cd-ui-space-3);
+    padding: var(--cd-ui-space-4);
+    margin-bottom: var(--cd-ui-space-4);
+    border-inline-start: 3px solid var(--cd-ui-danger);
     p {
         margin: 0;
         overflow-wrap: anywhere;
+        color: var(--cd-ui-danger);
     }
 }
 .empty-state {
-    display: grid;
-    justify-items: center;
-    gap: 12px;
-    text-align: center;
-    padding: 48px 16px;
-    color: var(--mat-sys-on-surface-variant);
-    mat-icon {
-        color: var(--mat-sys-primary);
-        font-size: 36px;
-        width: 36px;
-        height: 36px;
+    @include ui.state-panel;
+    color: var(--cd-ui-muted);
+    svg {
+        color: var(--cd-ui-accent);
     }
     p {
         margin: 0;
     }
 }
 .notifications-list {
-    border-radius: 14px;
-    border: 1px solid var(--mat-sys-outline-variant);
-    background: var(--mat-sys-surface-container-lowest);
+    @include ui.panel;
+    overflow: hidden;
 }
 .notification-item {
     display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
-    align-items: start;
-    gap: 10px 12px;
-    padding: 16px;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
-    border-left: 3px solid transparent;
+    grid-template-columns: 50px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--cd-ui-space-2) var(--cd-ui-space-3);
+    padding: var(--cd-ui-space-4);
+    border-bottom: 1px solid var(--cd-ui-rule);
+    background: var(--cd-ui-surface);
     &.unread {
-        background: var(--mat-sys-surface-container-low);
-        border-left-color: var(--mat-sys-primary);
-    }
-    &:first-child {
-        border-radius: 14px 14px 0 0;
+        background: color-mix(in srgb, var(--cd-ui-selected) 32%, var(--cd-ui-surface));
     }
     &:last-child {
-        border-radius: 0 0 14px 14px;
         border-bottom: 0;
     }
-    &:only-child {
-        border-radius: 14px;
+    &:focus-within {
+        outline: 2px solid var(--cd-ui-focus);
+        outline-offset: -2px;
     }
 }
 .notification-leading {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--cd-ui-space-1);
+    align-self: start;
+    padding-top: var(--cd-ui-space-1);
 }
 .unread-dot,
 .unread-spacer {
-    width: 8px;
+    width: 7px;
     flex-shrink: 0;
 }
 .unread-dot {
-    height: 8px;
+    height: 7px;
     border-radius: 50%;
-    background-color: var(--mat-sys-primary);
+    background-color: var(--cd-ui-accent);
 }
 .user-avatar {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    color: #fff;
-    font-weight: 500;
+    font: var(--cd-ui-label);
     flex-shrink: 0;
 }
 .notification-content {
     min-width: 0;
 }
 .notification-title {
-    font-size: 14px;
-    line-height: 1.55;
-    color: var(--mat-sys-on-surface);
-    margin-bottom: 4px;
+    font: var(--cd-ui-body);
+    color: var(--cd-ui-ink);
     overflow-wrap: anywhere;
     .user-name {
-        font-weight: 600;
+        font-weight: 650;
     }
     .doc-link {
-        color: var(--mat-sys-primary);
+        color: var(--cd-ui-accent);
         text-decoration: underline;
-        text-underline-offset: 2px;
-        font-weight: 500;
+        text-underline-offset: 3px;
+        font-weight: 600;
     }
 }
 .notification-time {
-    font-size: 12px;
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--cd-ui-muted);
+    font-size: 0.78rem;
+    margin-top: var(--cd-ui-space-1);
+}
+.request-status {
+    color: var(--cd-ui-selected-ink);
+    font-weight: 600;
 }
 .notification-actions {
     grid-column: 2;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px;
-    button {
-        min-height: 44px;
+    gap: var(--cd-ui-space-2);
+    justify-content: flex-start;
+    min-width: 0;
+    &:empty {
+        display: none;
     }
+}
+.secondary-button,
+.mark-read,
+.deny-button {
+    @include ui.quiet-button;
+}
+.secondary-button svg {
+    margin-inline-end: var(--cd-ui-space-2);
+    vertical-align: middle;
+}
+.mark-read {
+    color: var(--cd-ui-muted);
+    padding-inline: var(--cd-ui-space-2);
+}
+.approve-button {
+    @include ui.primary-button;
 }
 .resolve-role-field {
     width: 108px;
+    @include ui.form-field;
 }
 .resolved-badge {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--mat-sys-on-secondary-container);
-    background: var(--mat-sys-secondary-container);
-    padding: 4px 12px;
-    border-radius: 8px;
+    font: var(--cd-ui-label);
+    color: var(--cd-ui-muted);
+    background: var(--cd-ui-subtle);
+    padding: var(--cd-ui-space-1) var(--cd-ui-space-3);
+    border-radius: var(--cd-ui-radius-sm);
 }
 button:focus-visible,
 a:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
+    @include ui.focus-ring;
+}
+@media (min-width: 761px) {
+    .notification-item:not(.action-required) {
+        grid-template-columns: 50px minmax(0, 1fr) max-content;
+        .notification-actions {
+            grid-column: 3;
+            justify-content: flex-end;
+        }
+    }
 }
 @media (max-width: 480px) {
+    .notifications-page {
+        padding: var(--cd-ui-space-6) var(--cd-ui-space-4) var(--cd-ui-space-12);
+    }
     .notification-item {
-        padding: 12px;
+        padding: var(--cd-ui-space-3);
+        grid-template-columns: 45px minmax(0, 1fr);
     }
-    .notification-actions {
+    .user-avatar {
+        width: 34px;
+        height: 34px;
+    }
+    .notification-item.action-required .notification-actions {
         grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        .mark-read {
+            grid-column: 1;
+            grid-row: 1;
+        }
+        .resolve-role-field {
+            grid-column: 2;
+            grid-row: 1;
+            width: 100%;
+        }
+        &:not(:has(.mark-read)) .resolve-role-field {
+            grid-column: 1 / -1;
+        }
+        .deny-button {
+            grid-column: 1;
+            grid-row: 2;
+        }
+        .approve-button {
+            grid-column: 2;
+            grid-row: 2;
+        }
     }
-    .inbox-filter ::ng-deep .mat-button-toggle {
-        flex: 1 1 auto;
+    .inbox-filter {
+        width: 100%;
+        ::ng-deep .mat-button-toggle {
+            flex: 1 1 auto;
+        }
+        ::ng-deep .mat-button-toggle-label-content {
+            padding: 0 var(--cd-ui-space-2);
+        }
     }
 }

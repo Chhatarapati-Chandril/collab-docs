@@ -1,9 +1,23 @@
 <div class="profile-page">
-    <div class="profile-card">
-        @if (user(); as u) {
+    <header class="profile-heading">
+        <h1>{{ CONSTANTS.title }}</h1>
+        <p>Manage how your identity appears in shared documents.</p>
+    </header>
+    @if (user(); as u) {
+        @let avatarColors = getAvatarColors(getColorForUser(u.id));
+        <section class="profile-card" aria-labelledby="account-heading">
             <div class="avatar-header">
-                <div class="large-avatar" [style.background-color]="getColorForUser(u.id)">
+                <div
+                    class="large-avatar"
+                    [style.background-color]="avatarColors.background"
+                    [style.color]="avatarColors.foreground"
+                    aria-hidden="true"
+                >
                     {{ getInitial(u.displayName) }}
+                </div>
+                <div class="account-heading">
+                    <h2 id="account-heading">{{ u.displayName }}</h2>
+                    <p>Account details</p>
                 </div>
             </div>
 
@@ -11,35 +25,47 @@
                 <div class="form-group">
                     <div class="field-label">{{ CONSTANTS.emailLabel }}</div>
                     <div class="readonly-value">
-                        <mat-icon>email</mat-icon>
+                        <svg lucideMail [size]="18" aria-hidden="true"></svg>
                         <span>{{ u.email }}</span>
                     </div>
                 </div>
 
                 <div class="form-group">
                     <div class="field-label">{{ CONSTANTS.displayNameLabel }}</div>
-                    <div class="editable-field-container">
-                        @if (!isEditingName()) {
-                            <div
-                                class="inline-edit-display"
-                                (click)="startEditingName()"
-                                (keydown.enter)="startEditingName()"
-                                tabindex="0"
-                                role="button"
-                                matTooltip="Click to edit"
+                    @if (!isEditingName()) {
+                        <button
+                            #editNameButton
+                            type="button"
+                            class="inline-edit-display"
+                            aria-label="Edit display name"
+                            (click)="startEditingName()"
+                        >
+                            <span class="name-text">{{ u.displayName }}</span>
+                            <span class="edit-action"
+                                ><svg lucidePencil [size]="16" aria-hidden="true"></svg>Edit</span
                             >
-                                <span class="name-text">{{ u.displayName }}</span>
-                                <mat-icon class="edit-icon">edit</mat-icon>
-                            </div>
-                        } @else {
-                            <mat-form-field appearance="outline" class="inline-edit-form-field">
+                        </button>
+                    } @else {
+                        <form
+                            class="inline-edit-form"
+                            (submit)="$event.preventDefault(); saveName()"
+                            novalidate
+                            [attr.aria-busy]="isSavingName()"
+                        >
+                            <mat-form-field
+                                appearance="outline"
+                                subscriptSizing="dynamic"
+                                class="inline-edit-form-field"
+                            >
                                 <input
                                     matInput
                                     #nameInput
+                                    aria-label="Display name"
                                     [formControl]="nameControl"
-                                    (blur)="saveName()"
-                                    (keydown.enter)="saveName()"
-                                    (keydown.escape)="cancelEditingName()"
+                                    [readonly]="isSavingName()"
+                                    (input)="saveError.set(null)"
+                                    (keydown.enter)="$event.preventDefault(); saveName()"
+                                    (keydown.escape)="$event.preventDefault(); cancelEditingName()"
                                 />
                                 @if (
                                     nameControl.invalid &&
@@ -48,10 +74,33 @@
                                     <mat-error>{{ getNameErrorMessage() }}</mat-error>
                                 }
                             </mat-form-field>
-                        }
-                    </div>
+                            @if (saveError(); as message) {
+                                <p class="save-error" role="alert">{{ message }}</p>
+                            }
+                            <div class="edit-actions">
+                                <button
+                                    mat-stroked-button
+                                    class="cancel-button"
+                                    type="button"
+                                    [disabled]="isSavingName()"
+                                    (click)="cancelEditingName()"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    mat-flat-button
+                                    class="save-button"
+                                    type="submit"
+                                    [disabled]="isSavingName()"
+                                >
+                                    {{ isSavingName() ? 'Saving…' : 'Save' }}
+                                </button>
+                            </div>
+                        </form>
+                    }
+                    <p class="field-help">This is the name collaborators see.</p>
                 </div>
             </div>
-        }
-    </div>
+        </section>
+    }
 </div>

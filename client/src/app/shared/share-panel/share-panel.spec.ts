@@ -54,7 +54,7 @@ describe('Rendered document sharing and role controls', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: MAT_DIALOG_DATA, useValue: data },
-                { provide: MatDialogRef, useValue: { close: vi.fn() } },
+                { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
                 {
                     provide: MatDialog,
                     useValue: { open: () => ({ afterClosed: () => confirmation.asObservable() }) },
@@ -110,6 +110,12 @@ describe('Rendered document sharing and role controls', () => {
                 el.getAttribute('aria-disabled'),
             ),
         ).toEqual(['true', 'true']);
+        await fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER');
+        await fixture.componentInstance.onPublicAccessChange('EDITOR');
+        fixture.componentInstance.revokeUserAccess(permissionUser);
+        http.expectNone(base + '/email');
+        http.expectNone(base + '/doc/public-access');
+        http.expectNone(base + '/doc/users/person');
     });
     it('blocks invalid email and displays failed invite without claiming success', async () => {
         await start();
@@ -131,6 +137,7 @@ describe('Rendered document sharing and role controls', () => {
             permission: 'EDITOR',
         });
         expect(button.disabled).toBe(true);
+        expect(fixture.componentInstance.shareForm.disabled).toBe(true);
         req.flush(
             { error: { message: 'No permission' } },
             { status: 403, statusText: 'Forbidden' },
@@ -139,6 +146,7 @@ describe('Rendered document sharing and role controls', () => {
         expect(host.querySelector('.error-text')?.textContent).toContain('No permission');
         expect(notify.showSuccess).not.toHaveBeenCalled();
         expect(button.disabled).toBe(false);
+        expect(fixture.componentInstance.shareForm.enabled).toBe(true);
     });
     it('sends correct invite role and clears input only on success', async () => {
         await start();
@@ -154,14 +162,25 @@ describe('Rendered document sharing and role controls', () => {
             permission: 'VIEWER',
         });
         req.flush({ data: null });
+        await Promise.resolve();
+        await Promise.resolve();
+        http.expectOne(base + '/doc/users').flush({
+            data: [{ ...permissionUser, permission: 'VIEWER' }],
+        });
         await submit;
         expect(fixture.componentInstance.shareForm.controls.email.value).toBe('');
+        expect(fixture.componentInstance.documentUsers()[0].permission).toBe('VIEWER');
         expect(notify.showSuccess).toHaveBeenCalledTimes(1);
     });
     it('keeps existing permission after failed update and renders new permission only upon successful change', async () => {
         await start();
         let change = fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER');
-        http.expectOne(base + '/email').flush({}, { status: 403, statusText: 'Forbidden' });
+        const mutation = http.expectOne(base + '/email');
+        fixture.detectChanges();
+        expect(host.querySelector('.revoke-button')?.hasAttribute('disabled')).toBe(true);
+        await fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER');
+        http.expectNone(base + '/email');
+        mutation.flush({}, { status: 403, statusText: 'Forbidden' });
         await change;
         expect(fixture.componentInstance.documentUsers()[0].permission).toBe('EDITOR');
         expect(notify.showError).toHaveBeenCalledTimes(1);
@@ -209,6 +228,7 @@ describe('Rendered document sharing and role controls', () => {
         host.querySelector<HTMLButtonElement>('.revoke-button')!.click();
         confirmation.next(false);
         confirmation.complete();
+        fixture.detectChanges();
         http.expectNone(base + '/doc/users/person');
         confirmation = new Subject();
         host.querySelector<HTMLButtonElement>('.revoke-button')!.click();

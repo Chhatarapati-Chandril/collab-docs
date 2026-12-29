@@ -1,4 +1,4 @@
-import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ErrorStateMatcher } from '@angular/material/core';
 
@@ -9,9 +9,9 @@ export class NoErrorMatcher implements ErrorStateMatcher {
 }
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { LucideGlobe, LucideLockKeyhole, LucideX } from '@lucide/angular';
 import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
+import { MatSelect, MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -41,7 +41,9 @@ export interface SharePanelData {
         ReactiveFormsModule,
         MatDialogModule,
         MatButtonModule,
-        MatIconModule,
+        LucideGlobe,
+        LucideLockKeyhole,
+        LucideX,
         MatInputModule,
         MatSelectModule,
         MatFormFieldModule,
@@ -71,6 +73,7 @@ export class SharePanel implements OnInit, OnDestroy {
     readonly documentUsers = signal<DocPermissionUser[]>([]);
     readonly isLoadingUsers = signal(true);
     readonly usersError = signal<string | null>(null);
+    readonly pendingUsers = signal<ReadonlySet<string>>(new Set());
 
     // Email share form
     readonly shareForm = this.fb.nonNullable.group({
@@ -91,7 +94,10 @@ export class SharePanel implements OnInit, OnDestroy {
     readonly isUpdatingAccess = signal(false);
     readonly accessError = signal<string | null>(null);
 
+    @ViewChild('doneButton', { read: ElementRef }) doneButtonRef?: ElementRef<HTMLButtonElement>;
+
     ngOnInit(): void {
+        this.dialogRef.addPanelClass('cd-ui-dialog');
         this.loadDocumentUsers();
         this.searchSubscription = this.shareForm.controls.email.valueChanges
             .pipe(
@@ -115,7 +121,7 @@ export class SharePanel implements OnInit, OnDestroy {
         this.searchSubscription?.unsubscribe();
     }
 
-    private async loadDocumentUsers(): Promise<void> {
+    async loadDocumentUsers(): Promise<void> {
         this.isLoadingUsers.set(true);
         this.usersError.set(null);
         try {
@@ -128,29 +134,58 @@ export class SharePanel implements OnInit, OnDestroy {
         }
     }
 
+    private setUserPending(id: string, pending: boolean): void {
+        this.pendingUsers.update((current) => {
+            const next = new Set(current);
+            if (pending) next.add(id);
+            else next.delete(id);
+            return next;
+        });
+    }
+
     async changeUserPermission(
         docUser: DocPermissionUser,
         newPermission: Permission,
+        source?: MatSelect,
     ): Promise<void> {
+        const previous = this.documentUsers().find((user) => user.id === docUser.id);
+        if (
+            !this.data.isOwner ||
+            !previous ||
+            this.isSharing() ||
+            this.pendingUsers().has(docUser.id)
+        ) {
+            if (previous) source?.writeValue(previous.permission);
+            return;
+        }
+        // Keep the select aligned with acknowledged permissions while a request is pending.
+        source?.writeValue(previous.permission);
+        if (previous.permission === newPermission) return;
+        this.setUserPending(docUser.id, true);
         try {
             await this.shareService.shareViaEmail({
                 docId: this.data.document.id,
                 email: docUser.user.email,
                 permission: newPermission,
             });
-            // Update local state
             this.documentUsers.update((users) =>
                 users.map((u) => (u.id === docUser.id ? { ...u, permission: newPermission } : u)),
             );
+            source?.writeValue(newPermission);
             this.notifier.showSuccess(SHARE_PANEL_CONSTANTS.permissionUpdateSuccess);
         } catch (err) {
             this.notifier.showError(extractErrorMessage(err, 'Failed to update permission'));
-            // Revert value in the UI by triggering a re-render of the list
-            this.documentUsers.set([...this.documentUsers()]);
+            source?.writeValue(previous.permission);
+        } finally {
+            this.setUserPending(docUser.id, false);
         }
     }
 
-    revokeUserAccess(docUser: DocPermissionUser): void {
+    revokeUserAccess(docUser: DocPermissionUser, event?: Event): void {
+        const trigger =
+            event?.currentTarget instanceof HTMLButtonElement ? event.currentTarget : undefined;
+        if (!this.data.isOwner || this.isSharing() || this.pendingUsers().has(docUser.id)) return;
+        this.setUserPending(docUser.id, true);
         const dialogRef = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(
             ConfirmDialog,
             {
@@ -160,48 +195,79 @@ export class SharePanel implements OnInit, OnDestroy {
                     confirmLabel: 'Revoke',
                     cancelLabel: 'Cancel',
                 },
+                panelClass: ['cd-ui-dialog', 'cd-ui-permission-confirm'],
+                autoFocus: '.confirm-cancel',
+                width: '400px',
+                maxWidth: '90vw',
             },
         );
 
         dialogRef.afterClosed().subscribe(async (confirmed) => {
-            if (confirmed) {
-                try {
+            let removed = false;
+            try {
+                if (confirmed) {
                     await this.shareService.removePermission(
                         this.data.document.id,
                         docUser.user.id,
                     );
                     this.documentUsers.update((users) => users.filter((u) => u.id !== docUser.id));
+                    removed = true;
                     this.notifier.showSuccess(SHARE_PANEL_CONSTANTS.revokeSuccess);
-                } catch (err) {
-                    this.notifier.showError(extractErrorMessage(err, 'Failed to revoke access'));
                 }
+            } catch (err) {
+                this.notifier.showError(extractErrorMessage(err, 'Failed to revoke access'));
+            } finally {
+                this.setUserPending(docUser.id, false);
+                setTimeout(() => {
+                    if (removed) this.doneButtonRef?.nativeElement.focus();
+                    else trigger?.focus();
+                });
             }
         });
     }
 
     async onShareSubmit(): Promise<void> {
-        if (this.shareForm.invalid) return;
+        if (
+            !this.data.isOwner ||
+            this.shareForm.invalid ||
+            this.isSharing() ||
+            this.isLoadingUsers() ||
+            this.pendingUsers().size
+        )
+            return;
 
+        const invite = this.shareForm.getRawValue();
         this.isSharing.set(true);
         this.shareError.set(null);
+        // Keep the submitted address and role stable until acknowledgment. A
+        // successful reset must not discard text typed during an in-flight invite.
+        this.shareForm.disable({ emitEvent: false });
 
         try {
             await this.shareService.shareViaEmail({
                 docId: this.data.document.id,
-                email: this.shareForm.controls.email.value,
-                permission: this.shareForm.controls.permission.value,
+                email: invite.email,
+                permission: invite.permission,
             });
             this.shareForm.controls.email.reset();
             this.notifier.showSuccess(SHARE_PANEL_CONSTANTS.inviteSuccess);
+            await this.loadDocumentUsers();
         } catch (err) {
             this.shareError.set(extractErrorMessage(err, 'Failed to share document'));
         } finally {
+            this.shareForm.enable({ emitEvent: false });
             this.isSharing.set(false);
         }
     }
 
-    async onPublicAccessChange(newAccess: Permission | 'RESTRICTED'): Promise<void> {
+    async onPublicAccessChange(
+        newAccess: Permission | 'RESTRICTED',
+        source?: MatSelect,
+    ): Promise<void> {
+        source?.writeValue(this.publicAccess() || 'RESTRICTED');
+        if (!this.data.isOwner || this.isUpdatingAccess()) return;
         const payloadAccess = newAccess === 'RESTRICTED' ? null : newAccess;
+        if (payloadAccess === this.publicAccess()) return;
 
         this.isUpdatingAccess.set(true);
         this.accessError.set(null);
@@ -211,12 +277,14 @@ export class SharePanel implements OnInit, OnDestroy {
                 publicAccess: payloadAccess,
             });
             this.publicAccess.set(updatedDoc.publicAccess);
+            source?.writeValue(updatedDoc.publicAccess || 'RESTRICTED');
             // Optionally, update the reference data so the parent component gets the new state
             this.data.document.publicAccess = updatedDoc.publicAccess;
         } catch (err) {
             this.accessError.set(extractErrorMessage(err, 'Failed to update general access'));
             // Revert on failure by re-setting to previous value
             this.publicAccess.set(this.data.document.publicAccess);
+            source?.writeValue(this.data.document.publicAccess || 'RESTRICTED');
         } finally {
             this.isUpdatingAccess.set(false);
         }

@@ -672,9 +672,27 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         const row = page.locator('.notification-item').filter({ hasText: 'Workspace QA Zebra' });
         await expect(row).toBeVisible();
         await noOverflow();
+        const decisionPair = async () => {
+            const deny = await row.getByRole('button', { name: 'Deny' }).boundingBox();
+            const approve = await row.getByRole('button', { name: 'Approve' }).boundingBox();
+            expect(deny).not.toBeNull();
+            expect(approve).not.toBeNull();
+            expect(Math.abs(deny.y - approve.y)).toBeLessThan(2);
+            expect(deny.x + deny.width).toBeLessThanOrEqual(approve.x);
+            for (const box of [deny, approve]) {
+                expect(box.width).toBeGreaterThanOrEqual(44);
+                expect(box.height).toBeGreaterThanOrEqual(44);
+            }
+        };
+        for (const width of [390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            await noOverflow();
+            await decisionPair();
+        }
         await row.getByRole('button', { name: 'Mark as read' }).click();
         await expect(row).toContainText('Read');
         await expect(row.getByRole('button', { name: 'Approve' })).toBeVisible();
+        await decisionPair();
         await row.getByRole('button', { name: 'Deny' }).click();
         await expect(row).toHaveCount(0);
         await page.getByRole('radio', { name: /All/ }).click();
@@ -846,8 +864,11 @@ test('mobile sharing reflows with named controls and readable collaborator avata
         );
         await submit.click();
         expect((await shared).status()).toBe(200);
+        await expect(
+            dialog.locator('.user-row').filter({ hasText: 'browser-editor@example.invalid' }),
+        ).toBeVisible();
         await dialog.getByRole('button', { name: 'Done' }).click();
-        // Reload the access list from the real server and join the invited viewer.
+        // Open the invited viewer's document and verify real permission.
         await b.goto(FRONT + '/home');
         await b.locator('app-doc-card').filter({ hasText: title }).click();
         await expect(b.locator('.ql-editor')).toHaveAttribute('contenteditable', 'false');
@@ -864,9 +885,34 @@ test('mobile sharing reflows with named controls and readable collaborator avata
         await fitsHorizontally(role);
         await fitsHorizontally(remove);
         expect((await avatarContrasts(row.locator('.user-avatar')))[0]).toBeGreaterThanOrEqual(4.5);
+        // A failed role change must not display unacknowledged Editor access.
+        await a.route(
+            API + '/share/email',
+            async (route) => {
+                await route.fulfill({
+                    status: 503,
+                    contentType: 'application/json',
+                    body: JSON.stringify({
+                        error: { message: 'Permission temporarily unavailable' },
+                    }),
+                });
+            },
+            { times: 1 },
+        );
+        await role.click();
+        const rejected = a.waitForResponse(
+            (r) => r.url().endsWith('/api/v1/share/email') && r.status() === 503,
+        );
+        await a.getByRole('option', { name: 'Editor', exact: true }).click();
+        await rejected;
+        await expect(role).toContainText('Viewer');
+        await expect(role).toBeEnabled();
+        await expect(b.locator('.ql-editor')).toHaveAttribute('contenteditable', 'false');
+
         await role.click();
         await a.getByRole('option', { name: 'Editor', exact: true }).click();
         await expect(b.locator('.ql-editor')).toHaveAttribute('contenteditable', 'true');
+        await expect(role).toContainText('Editor');
         // Wait for the Material select overlay to close before testing the parent modal's Escape.
         await expect(a.getByRole('listbox')).toBeHidden();
         await a.bringToFront();
@@ -1281,6 +1327,7 @@ test('native print preview preserves the snapshot and closes on live permission 
         const viewerPreview = await openPreview(b);
         await expect(viewerPreview.locator('.ql-editor')).toContainText('PRINT_PEER_EDIT');
         await manage.locator('.revoke-button').click();
+        await expect(a.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
         await a.getByRole('button', { name: 'Revoke', exact: true }).click();
         await expect(viewerPreview).toHaveCount(0);
         await expect(b.getByRole('button', { name: 'Print preview', exact: true })).toBeDisabled();
@@ -2340,6 +2387,71 @@ test('guest anchor and lazy notebook keep stable layout with native scroll momen
                 await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
             }
         }
+    } finally {
+        await context.close();
+    }
+});
+
+test('profile keyboard editing retains validation, acknowledged identity and focus', async ({
+    browser,
+}) => {
+    const context = await isolated(browser);
+    try {
+        await signIn(context, 'browser-owner-fixture');
+        const page = await context.newPage();
+        await page.goto(FRONT + '/profile');
+        await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
+        const edit = page.getByRole('button', { name: 'Edit display name' });
+        const original = (await edit.locator('.name-text').textContent()).trim();
+        await edit.focus();
+        await page.keyboard.press('Space');
+        const input = page.getByRole('textbox', { name: 'Display name' });
+        await expect(input).toBeFocused();
+        await input.fill('x');
+        await input.press('Enter');
+        await expect(page.locator('mat-error')).toContainText('at least 2 characters');
+        await expect(input).toHaveValue('x');
+        await input.press('Escape');
+        await expect(edit).toBeFocused();
+        await expect(edit.locator('.name-text')).toHaveText(original);
+
+        await edit.click();
+        await expect(input).toBeFocused();
+        const next = 'Profile QA Native Save';
+        await input.fill(next);
+        await page.route(
+            API + '/users/me',
+            async (route) => {
+                if (route.request().method() !== 'PATCH') return route.continue();
+                await route.fulfill({
+                    status: 503,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ error: { message: 'Temporary profile failure' } }),
+                });
+            },
+            { times: 1 },
+        );
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(page.locator('.save-error')).toContainText('Temporary profile failure');
+        await expect(input).toHaveValue(next);
+        await input.press('Enter');
+        await expect(edit.locator('.name-text')).toHaveText(next);
+        await expect(edit).toBeFocused();
+        await page.reload();
+        await expect(edit.locator('.name-text')).toHaveText(next);
+
+        await page.setViewportSize({ width: 320, height: 720 });
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await edit.click();
+        await input.fill(original);
+        const save = page.getByRole('button', { name: 'Save', exact: true });
+        await expect(save).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+        const box = await save.boundingBox();
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        await save.click();
+        await expect(edit.locator('.name-text')).toHaveText(original);
+        await expect(edit).toBeFocused();
     } finally {
         await context.close();
     }

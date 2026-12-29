@@ -21,6 +21,7 @@ EXPECTED = {
     "notification token refresh outage recovers missed durable items in a mounted page",
     "owner creates, edits, checkpoints and reopens a document",
     "paper fold moves on request, stops at rest and respects reduced motion",
+    "profile keyboard editing retains validation, acknowledged identity and focus",
     "real maintenance boot overlays active editor and blocks fresh bootstrap until automatic recovery",
     "the cinematic manuscript lazily merges two real local edits into the notebook without replacing personal text",
     "touch formatting and scroll work in compact view and assistant stays reachable on short screens",
