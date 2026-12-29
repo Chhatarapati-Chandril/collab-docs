@@ -12,6 +12,9 @@
       "src/auth/token.service.spec.ts :: TokenService rejects non-positive token lifetime configuration",
       "src/auth/token.service.spec.ts :: TokenService signs and verifies access tokens with the configured lifetime",
       "src/auth/token.service.spec.ts :: TokenService signs refresh tokens with a separate key and a seven-day lifetime",
+      "src/cloudinary/cloudinary.service.spec.ts :: Cloudinary cover lifecycle boundary does not call provider deletion for untrusted, live, referenced, or already deleted assets",
+      "src/cloudinary/cloudinary.service.spec.ts :: Cloudinary cover lifecycle boundary refuses to register a mismatched provider ID or compensate with unsafe deletion",
+      "src/cloudinary/cloudinary.service.spec.ts :: Cloudinary cover lifecycle boundary rejects invalid uploads before provider contact or registry creation",
       "src/common/constants/permission.constants.spec.ts :: effective document permission always recognizes the actual owner without any grant",
       "src/common/constants/permission.constants.spec.ts :: effective document permission fails closed on legacy non-owner OWNER grants and invalid public OWNER",
       "src/common/constants/permission.constants.spec.ts :: effective document permission falls back to public access only when no explicit grant exists",
@@ -116,20 +119,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 229,
-          "total": 1670
+          "covered": 277,
+          "total": 1726
         },
         "branches": {
-          "covered": 114,
-          "total": 1123
+          "covered": 152,
+          "total": 1158
         },
         "functions": {
-          "covered": 30,
-          "total": 215
+          "covered": 35,
+          "total": 227
         },
         "lines": {
-          "covered": 212,
-          "total": 1547
+          "covered": 256,
+          "total": 1592
         }
       }
     }
@@ -320,6 +323,15 @@
   "postgres": {
     "integration": {
       "tests": [
+        "test/cover-assets.integration.test.cjs :: additive fifth Prisma migration preserves legacy rows and exact history under restrictive runtime RLS",
+        "test/cover-assets.integration.test.cjs :: authorized copies share asset; replacing and clearing last reference deletes only once",
+        "test/cover-assets.integration.test.cjs :: concurrent removal of two shared references retires and deletes exactly once",
+        "test/cover-assets.integration.test.cjs :: custom to template retires only after commit and cannot reattach retired ID",
+        "test/cover-assets.integration.test.cjs :: elevated runtime role is refused and fifth migration DDL rolls back before safe release",
+        "test/cover-assets.integration.test.cjs :: failed DB mutation leaves original reference intact and never calls provider delete",
+        "test/cover-assets.integration.test.cjs :: legacy cover metadata remains unchanged, copyable and never provider-deleted",
+        "test/cover-assets.integration.test.cjs :: provider failure preserves successful metadata update and retries the retired orphan",
+        "test/cover-assets.integration.test.cjs :: trusted uploads reject arbitrary IDs, mismatched URLs and cross-user assignment on create or update",
         "test/migration-fence.integration.test.cjs :: actual normal process drains and exits before a fenced startup; no HTTP/socket mutation survives",
         "test/migration-fence.integration.test.cjs :: fenced liveness is independent of unavailable PostgreSQL, and malformed flag refuses boot",
         "test/migration-fence.integration.test.cjs :: legacy and explicit liveness never contact PostgreSQL; explicit readiness does in both boot modes",
@@ -439,17 +451,17 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4631,
-            "total": 5276
+            "covered": 4836,
+            "total": 5361
           },
           "functions": {
-            "covered": 377,
-            "total": 424
+            "covered": 400,
+            "total": 438
           },
           "branches": {
-            "covered": 701,
-            "total": 1084,
-            "min_covered": 701
+            "covered": 769,
+            "total": 1150,
+            "min_covered": 769
           }
         }
       }
@@ -457,6 +469,7 @@
     "durability": {
       "tests": [
         "test/durability.integration.test.cjs :: cleanup waits for blocked checkpoint and saves newer socket edits before eviction",
+        "test/durability.integration.test.cjs :: committed cover retirement survives a fresh service instance and a lost provider response",
         "test/durability.integration.test.cjs :: failed checkpoint leaves unsaved data in memory for retry and successful cleanup",
         "test/durability.integration.test.cjs :: graceful shutdown checkpoints unsaved active edits before disconnecting PostgreSQL",
         "test/durability.integration.test.cjs :: idle document does not write snapshots; real edit advances one checkpoint",
@@ -553,16 +566,16 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 3164,
-            "total": 5276
+            "covered": 3350,
+            "total": 5361
           },
           "functions": {
-            "covered": 237,
-            "total": 389
+            "covered": 255,
+            "total": 401
           },
           "branches": {
-            "covered": 386,
-            "total": 709
+            "covered": 420,
+            "total": 765
           }
         }
       }
@@ -613,5 +626,14 @@
     "issue": 46,
     "observation": "Two independent final real PostgreSQL 17.12 and backend Jest executions on Node 24.24.0 matched exact counters. All prior test and source identities preserved. Four health unit cases and one real PostgreSQL transport-observer integration case added. Prior 156 product tests retained (new 161); no lower coverage ratio accepted. Native integration branch ratio now 701/1084 with minimum covered count 701. Historical 687/1071 ratio and 687 hit-count floor both exceeded.",
     "negativeControl": "Exact #45 legacy GET /api/v1/health produced one new PostgreSQL TCP connection and 89 bytes versus 0/0 before. Fixed subprocesses in both boot modes send zero new DB bytes/connections on repeated liveness GET/HEAD, explicit readiness sends real traffic and returns sanitized 503 if proxy is stopped."
+  },
+  "coverRegistryFollowupMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "originalCoverCommits": [
+      "2983f66",
+      "71b1614"
+    ],
+    "measurement": "Two complete comparable strict Node 24.24.0 / PostgreSQL 17.12 runs produced matching final counters; the second additionally tightens exact case-sensitive index rollback assertion. Two Jest runs matched exact counters. Every prior 161 product identity and 19 validator checks remain; 3 new unit, 9 integration and 1 durability cases. All previous coverage source identities and ratio floors retained/raised; additional compiled application source from cover registry lifecycle is included, not excluded. Native integration branches retain explicit minimum covered-count rule raised from 701 to measured 769.",
+    "migration": "Real four-to-five Prisma upgrade in disposable PG17 with non-superuser owner, restricted collabdocs_app, five existing app policies/six RLS tables, protected history and legacy fixture. Elevated role negative control fails atomically; final deployed migration grants only six business-table CRUD policies total."
   }
 }

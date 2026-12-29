@@ -57,6 +57,8 @@ For each issue record the scenario(s), result, test date, deployed commit, minim
 
 ## Tier 3 — Separate candidates
 
+For the cover registry, the [separate post-Neon rollout gate](cover-registry-rollout.md) is mandatory before applying the fifth migration or releasing normal writer traffic. The actual provider check remains separate from fake-provider CI.
+
 These rows apply **only after the matching candidate has been integrated and deployed**.
 
 | Issue | Safe deployed scenario | Expected observable behavior | Additional evidence or limits |

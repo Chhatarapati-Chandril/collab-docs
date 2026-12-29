@@ -291,6 +291,88 @@ test('failed checkpoint leaves unsaved data in memory for retry and successful c
     assert.equal(await content(row.id), 'retained edit');
 });
 
+test('committed cover retirement survives a fresh service instance and a lost provider response', async () => {
+    const { ConfigService } = require('@nestjs/config');
+    const { v2: cloudinary } = require('cloudinary');
+    const { CloudinaryService } = require('../dist/cloudinary/cloudinary.service');
+    const { DocsService } = require('../dist/docs/docs.service');
+    const config = new ConfigService({
+        CLOUDINARY_CLOUD_NAME: 'disposable-cover',
+        CLOUDINARY_API_KEY: 'synthetic-key',
+        CLOUDINARY_API_SECRET: 'synthetic-secret',
+    });
+    const providerAssets = new Set();
+    const requests = [];
+    const upload = mock.method(cloudinary.uploader, 'upload_stream', (options, callback) => ({
+        end() {
+            const id = options.public_id;
+            providerAssets.add(id);
+            callback(null, {
+                public_id: id,
+                url: `https://example.invalid/${id}.png`,
+                secure_url: `https://example.invalid/${id}.png`,
+                width: 1,
+                height: 1,
+                format: 'png',
+            });
+        },
+    }));
+    let loseResponse = true;
+    const destroy = mock.method(cloudinary.uploader, 'destroy', async (id) => {
+        requests.push(id);
+        assert.equal(await prisma.document.count({ where: { coverPublicId: id } }), 0);
+        assert.ok(
+            (await prisma.coverAsset.findUniqueOrThrow({ where: { publicId: id } })).retiredAt,
+        );
+        const existed = providerAssets.delete(id);
+        if (loseResponse) throw new Error('lost response after provider accepted deletion');
+        return { result: existed ? 'ok' : 'not found' };
+    });
+    try {
+        const covers = new CloudinaryService(config, prisma);
+        const service = new DocsService(prisma, gateway, covers);
+        const uploaded = await covers.uploadCover(owner.id, {
+            buffer: Buffer.from([1, 2, 3]),
+            size: 3,
+            mimetype: 'image/png',
+        });
+        const row = await service.createDocument(owner.id, {
+            coverPublicId: uploaded.publicId,
+            coverImageUrl: uploaded.secureUrl,
+            coverType: 'CUSTOM',
+        });
+        docs.add(row.id);
+        await service.removeCover(owner.id, row.id);
+        assert.equal(
+            (await prisma.document.findUniqueOrThrow({ where: { id: row.id } })).coverPublicId,
+            null,
+        );
+        const pending = await prisma.coverAsset.findUniqueOrThrow({
+            where: { publicId: uploaded.publicId },
+        });
+        assert.ok(pending.retiredAt);
+        assert.equal(pending.deletedAt, null);
+        assert.equal(providerAssets.has(uploaded.publicId), false);
+        assert.deepEqual(requests, [uploaded.publicId]);
+
+        // New service instance has no memory of the previous request. Retry
+        // picks up the persisted retirement; provider's not-found is success.
+        loseResponse = false;
+        const freshService = new CloudinaryService(config, prisma);
+        await freshService.retryRetiredCovers();
+        assert.ok(
+            (await prisma.coverAsset.findUniqueOrThrow({ where: { publicId: uploaded.publicId } }))
+                .deletedAt,
+        );
+        await freshService.retryRetiredCovers();
+        assert.deepEqual(requests, [uploaded.publicId, uploaded.publicId]);
+    } finally {
+        upload.mock.restore();
+        destroy.mock.restore();
+        await prisma.coverAsset.deleteMany({ where: { ownerId: owner.id } });
+    }
+});
+
 test('graceful shutdown checkpoints unsaved active edits before disconnecting PostgreSQL', async () => {
     const row = await fixture();
     const first = await open(row.id),

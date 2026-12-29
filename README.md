@@ -103,6 +103,7 @@ The current document owner takes precedence, followed by a specific user grant a
 | `doc_permissions` | Unique per-document/per-user permission grants |
 | `notifications` | Access requests, permission changes, and notification read state |
 | `refresh_tokens` | Hashed refresh session tokens and expiry |
+| `cover_assets` | Trusted server-uploaded cover registry and durable retirement lifecycle (fifth migration; see [separate rollout gate](docs/cover-registry-rollout.md)) |
 
 See the [Prisma schema](server/prisma/schema.prisma) and [database migrations](server/prisma/migrations/) for the source of truth.
 
