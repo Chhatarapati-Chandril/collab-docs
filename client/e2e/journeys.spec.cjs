@@ -1,0 +1,169 @@
+const { test, expect } = require('@playwright/test');
+const { createRequire } = require('node:module');
+const { resolve } = require('node:path');
+const requireServer = createRequire(resolve(__dirname, '../../server/package.json'));
+const { Pool } = requireServer('pg');
+const Y = requireServer('yjs');
+const FRONT = 'http://127.0.0.1:4200';
+const API = 'http://127.0.0.1:3000/api/v1';
+const allowed = new Set([FRONT, 'http://127.0.0.1:3000']);
+let pool;
+
+test.beforeAll(() => {
+    const url = new URL(process.env.TEST_DATABASE_URL);
+    expect(['127.0.0.1', 'localhost', '[::1]']).toContain(url.hostname);
+    expect(url.pathname).toBe('/collabdocs_test');
+    expect(url.search).toBe('');
+    expect(url.hash).toBe('');
+    pool = new Pool({ connectionString: url.toString() });
+});
+test.afterAll(async () => {
+    await pool?.end();
+});
+
+async function isolated(browser) {
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    await context.route('**/*', (route) => {
+        // No Google/Gemini/Cloudinary/CDN calls can leave the browser fixture.
+        if (allowed.has(new URL(route.request().url()).origin)) return route.continue();
+        return route.abort();
+    });
+    // Ensure an accidental production WebSocket URL cannot escape HTTP routing.
+    await context.routeWebSocket('**/*', (ws) => {
+        if (new URL(ws.url()).host === '127.0.0.1:3000') ws.connectToServer();
+        else ws.close({ code: 1008, reason: 'External fixture network forbidden' });
+    });
+    return context;
+}
+async function signIn(context, identity) {
+    // External Google ID verification alone is mocked in the harness. The real
+    // auth route sets the real HTTP-only refresh cookie; Angular restores it.
+    const login = await context.request.post(API + '/auth/google', { data: { idToken: identity } });
+    expect(login.status()).toBe(200);
+    const cookies = await context.cookies(API);
+    expect(cookies.some((cookie) => cookie.name === 'refreshToken' && cookie.httpOnly)).toBe(true);
+}
+async function dashboard(context) {
+    const page = await context.newPage();
+    await page.goto(FRONT + '/home');
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole('button', { name: /New document/ })).toBeVisible();
+    return page;
+}
+async function editorReady(page) {
+    const editor = page.locator('.ql-editor');
+    await expect(editor).toHaveAttribute('contenteditable', 'true');
+    await expect(page.locator('.status-connected')).toContainText('Live');
+    return editor;
+}
+async function createBlank(page, title) {
+    await page.getByRole('button', { name: /New document/ }).click();
+    await page.getByRole('menuitem', { name: /Blank document/ }).click();
+    await expect(page).toHaveURL(/\/editor\/[a-zA-Z0-9-]+$/);
+    const editor = await editorReady(page);
+    await page.locator('.doc-title').click();
+    await page.locator('.doc-title-input').fill(title);
+    await page.locator('.doc-title-input').press('Enter');
+    await expect(page.locator('.doc-title')).toHaveText(title);
+    return { editor, id: new URL(page.url()).pathname.split('/').pop() };
+}
+async function persistedText(id) {
+    const result = await pool.query('SELECT "yjsSnapshot" FROM documents WHERE id=$1', [id]);
+    if (!result.rows[0]?.yjsSnapshot) return '';
+    const doc = new Y.Doc();
+    try {
+        Y.applyUpdate(doc, new Uint8Array(result.rows[0].yjsSnapshot));
+        return doc.getText('content').toString();
+    } finally {
+        doc.destroy();
+    }
+}
+
+test('unauthenticated browser is redirected from protected editor', async ({ browser }) => {
+    const context = await isolated(browser);
+    try {
+        const page = await context.newPage();
+        await page.goto(FRONT + '/editor/synthetic-protected');
+        await expect(page).toHaveURL(/\/login$/);
+        await expect(
+            page.getByRole('heading', { name: 'Write together, in real time.' }),
+        ).toBeVisible();
+        await expect(page.locator('.ql-editor')).toHaveCount(0);
+    } finally {
+        await context.close();
+    }
+});
+
+test('owner creates, edits, checkpoints and reopens a document', async ({ browser }) => {
+    const context = await isolated(browser);
+    try {
+        await signIn(context, 'browser-owner-fixture');
+        const page = await dashboard(context);
+        const title = 'Browser QA checkpoint';
+        const { editor, id } = await createBlank(page, title);
+        const marker = 'Browser persisted marker';
+        await editor.click();
+        await page.keyboard.type(marker);
+        await expect(editor).toContainText(marker);
+        await page.goto(FRONT + '/home');
+        await expect.poll(() => persistedText(id), { timeout: 20000 }).toContain(marker);
+        await page.close();
+        const reopened = await dashboard(context);
+        await reopened.locator('app-doc-card').filter({ hasText: title }).click();
+        await expect(reopened).toHaveURL(new RegExp('/editor/' + id + '$'));
+        await expect(await editorReady(reopened)).toContainText(marker);
+    } finally {
+        await context.close();
+    }
+});
+
+test('two authenticated browser contexts share, sync and downgrade live editor', async ({
+    browser,
+}) => {
+    const owner = await isolated(browser),
+        collaborator = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        await signIn(collaborator, 'browser-editor-fixture');
+        const a = await dashboard(owner);
+        const b = await dashboard(collaborator);
+        const title = 'Browser QA collaboration';
+        const { editor: editorA, id } = await createBlank(a, title);
+        await a.getByRole('button', { name: /Share/ }).click();
+        const panel = a.getByRole('dialog');
+        await panel.getByPlaceholder('Email address').fill('browser-editor@example.invalid');
+        const shared = a.waitForResponse(
+            (r) => r.url().endsWith('/api/v1/share/email') && r.request().method() === 'POST',
+        );
+        await panel
+            .locator('form.share-form')
+            .getByRole('button', { name: 'Share', exact: true })
+            .click();
+        expect((await shared).status()).toBe(200);
+        await panel.getByRole('button', { name: 'Done' }).click();
+        await b.goto(FRONT + '/home');
+        await b.locator('app-doc-card').filter({ hasText: title }).click();
+        await expect(b).toHaveURL(new RegExp('/editor/' + id + '$'));
+        const editorB = await editorReady(b);
+        await editorA.click();
+        await a.keyboard.type('Owner sync ');
+        await expect(editorB).toContainText('Owner sync');
+        await editorB.click();
+        await b.keyboard.press('End');
+        await b.keyboard.type('Collaborator sync');
+        await expect(editorA).toContainText('Collaborator sync');
+        await a.getByRole('button', { name: /Share/ }).click();
+        const manage = a
+            .getByRole('dialog')
+            .locator('.user-row')
+            .filter({ hasText: 'browser-editor@example.invalid' });
+        await manage.locator('mat-select').click();
+        await a.getByRole('option', { name: 'Viewer', exact: true }).click();
+        await expect(editorB).toHaveAttribute('contenteditable', 'false');
+        await expect(b.locator('mat-chip').filter({ hasText: 'VIEWER' })).toBeVisible();
+        await expect(editorA).toContainText('Collaborator sync');
+        await expect(editorA).toHaveAttribute('contenteditable', 'true');
+    } finally {
+        await Promise.all([owner.close(), collaborator.close()]);
+    }
+});
