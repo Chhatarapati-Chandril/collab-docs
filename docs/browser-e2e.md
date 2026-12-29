@@ -6,9 +6,11 @@ Required workflow manifest:
 - Unauthenticated navigation to a protected editor redirects to sign-in.
 - Owner dashboard → blank creation → rename → actual editor typing → checkpoint → dashboard/fresh editor reopen, with scoped PostgreSQL snapshot verification.
 - Two isolated browser contexts share through the UI, synchronize edits and enforce a live Editor→Viewer downgrade.
-- Real normal→fenced→normal backend processes: active editor gets the maintenance modal in the same tab; fresh visitor keeps protected URL without auth/Google SDK traffic while fenced, automatically recovers to normal Google button and actual synthetic login; existing editor reconnects Live. The harness-only loopback control restarts the actual backend, never a production runtime toggle.
+- Real normal→fenced→normal backend processes: active editor gets the maintenance modal in the same tab; fresh visitor keeps protected URL without auth/Google SDK traffic while fenced, automatically recovers to normal Google button and actual synthetic login; existing editor reconnects Live. It also validates a narrow 320px sign-in button inside the viewport and reduced-motion artwork. The harness-only loopback control restarts the actual backend, never a production runtime toggle.
 
 - Workspace sends two synthetic AI responses through the real authorized SSE endpoint, appends once without an editor and once with two live editor tabs, checks both replicas, disables repeat append, and independently checks exact PostgreSQL checkpoint content.
+
+- Workspace title/owner discovery, title sorting, keyboard document action isolation and focus return, 390px light/320px dark grid and list reflow, native Space to open, and actual notification read/pending/deny flows.
 
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 

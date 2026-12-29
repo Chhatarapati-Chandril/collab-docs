@@ -1,26 +1,25 @@
 <mat-toolbar class="app-toolbar">
-    <span class="brand" routerLink="/home">CollabDocs</span>
+    <a class="brand" routerLink="/home" aria-label="CollabDocs home">CollabDocs</a>
 
     <span class="spacer"></span>
 
     <div class="toolbar-actions">
-        <!-- Compact Theme Selector -->
-        <span
-            [matMenuTriggerFor]="themeMenu"
-            #themeMenuTrigger="matMenuTrigger"
-            class="theme-menu-anchor"
-        ></span>
+        <a
+            mat-icon-button
+            routerLink="/home"
+            routerLinkActive="active-route"
+            ariaCurrentWhenActive="page"
+            aria-label="Documents"
+            matTooltip="Documents"
+        >
+            <mat-icon>folder_open</mat-icon>
+        </a>
         <button
             mat-icon-button
             class="theme-toggle-btn"
-            [matTooltip]="themeTooltip()"
-            (click)="onThemeButtonClick()"
-            (contextmenu)="onThemeContextMenu($event)"
-            (keydown)="onThemeKeydown($event)"
-            (touchstart)="onTouchStart()"
-            (touchend)="onTouchEnd()"
-            (touchcancel)="onTouchEnd()"
-            [attr.aria-label]="themeAriaLabel()"
+            [matMenuTriggerFor]="themeMenu"
+            [matTooltip]="themeLabel()"
+            [attr.aria-label]="themeLabel()"
         >
             <mat-icon>{{ themeIcon() }}</mat-icon>
         </button>
@@ -69,29 +68,29 @@
             </button>
         </mat-menu>
 
-        <button
+        <a
             mat-icon-button
             routerLink="/notifications"
+            routerLinkActive="active-route"
+            ariaCurrentWhenActive="page"
+            [attr.aria-label]="
+                unreadCount() ? 'Notifications, ' + unreadCount() + ' unread' : 'Notifications'
+            "
+            matTooltip="Notifications"
             matBadge="{{ unreadCount() }}"
             [matBadgeHidden]="unreadCount() === 0"
             matBadgeColor="warn"
         >
             <mat-icon>notifications</mat-icon>
-        </button>
+        </a>
 
-        <button mat-icon-button [matMenuTriggerFor]="userMenu">
+        <button mat-icon-button aria-label="Account menu" [matMenuTriggerFor]="userMenu">
             <mat-icon>account_circle</mat-icon>
         </button>
     </div>
 
     <mat-menu #userMenu="matMenu" class="user-profile-menu" xPosition="before">
-        <div
-            class="menu-user-header"
-            (click)="$event.stopPropagation()"
-            (keydown.enter)="$event.stopPropagation()"
-            tabindex="0"
-            role="button"
-        >
+        <div class="menu-user-header">
             <div
                 class="user-avatar-large"
                 [style.background-color]="getColorForUser(user()?.id || '')"

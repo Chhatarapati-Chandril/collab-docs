@@ -1,141 +1,100 @@
-@if (viewMode === 'grid') {
-    <div
-        class="doc-card doc-card-grid"
+<article [class.doc-card-grid]="viewMode === 'grid'" [class.doc-card-list]="viewMode === 'list'">
+    <button
+        type="button"
+        class="document-open"
         (click)="open.emit(document.id)"
-        (keydown.enter)="open.emit(document.id)"
-        tabindex="0"
-        role="button"
+        [attr.aria-label]="'Open ' + (document.title || 'Untitled document')"
     >
-        <div class="card-preview" [style.background-color]="getColorForId(document.id)">
-            @if (document.coverImageUrl) {
-                <img
-                    [src]="document.coverImageUrl"
-                    [alt]="document.title || 'Document cover'"
-                    class="doc-cover-image"
-                    loading="lazy"
-                />
-            } @else if (hasValidTitle) {
-                <div class="doc-watermark">{{ watermarkChar }}</div>
-            } @else {
-                <mat-icon class="doc-default-icon">description</mat-icon>
-            }
-
-            <!-- Actions Menu button overlay -->
-            <div class="menu-container" [class.force-visible]="isMenuOpen">
-                <button
-                    mat-icon-button
-                    [matMenuTriggerFor]="docMenu"
-                    (menuOpened)="isMenuOpen = true"
-                    (menuClosed)="isMenuOpen = false"
-                    (click)="$event.stopPropagation()"
-                >
-                    <mat-icon>more_vert</mat-icon>
-                </button>
-            </div>
-        </div>
-        <div class="card-strip">
-            <div class="doc-title" [title]="document.title || 'Untitled document'">
-                {{ document.title || 'Untitled document' }}
-            </div>
-            <div class="doc-meta">
-                <div class="meta-row">
-                    <mat-icon class="meta-icon">article</mat-icon>
-                    <span>Edited {{ document.updatedAt | relativeTime }}</span>
-                </div>
-
+        @if (viewMode === 'grid') {
+            <span
+                class="card-preview"
+                [style.background-color]="getColorForId(document.id)"
+                aria-hidden="true"
+            >
+                @if (document.coverImageUrl) {
+                    <img
+                        [src]="document.coverImageUrl"
+                        alt=""
+                        class="doc-cover-image"
+                        loading="lazy"
+                    />
+                } @else {
+                    <span class="paper-preview">
+                        <mat-icon>description</mat-icon>
+                        @if (hasValidTitle) {
+                            <span class="doc-watermark">{{ watermarkChar }}</span>
+                        }
+                    </span>
+                }
+            </span>
+            <span class="card-strip">
+                <span class="doc-title" [title]="document.title || 'Untitled document'">{{
+                    document.title || 'Untitled document'
+                }}</span>
+                <span class="ownership">
+                    @if (isOwner) {
+                        <span class="permission-chip">Owner</span>
+                    } @else {
+                        <span class="permission-chip">{{
+                            document.permission === 'EDITOR' ? 'Editor' : 'Viewer'
+                        }}</span>
+                    }
+                </span>
+                <span class="doc-meta">Edited {{ document.updatedAt | relativeTime }}</span>
                 @if (isOwner) {
                     @if (document._count?.permissions && document._count.permissions > 0) {
-                        <div class="meta-row">
-                            <mat-icon class="meta-icon">group</mat-icon>
-                            <span>Shared with {{ document._count.permissions }} people</span>
-                        </div>
+                        <span class="doc-meta"
+                            >Shared with {{ document._count.permissions }} people</span
+                        >
+                    } @else {
+                        <span class="doc-meta">Owned by me</span>
                     }
                 } @else {
-                    <div class="meta-row shared-by">
-                        <div
-                            class="tiny-avatar"
-                            [style.background-color]="
-                                getColorForUser(document.owner?.id || 'Unknown')
-                            "
-                        >
-                            {{ getInitial(document.owner?.displayName || '?') }}
-                        </div>
-                        <span class="shared-by-text"
-                            >Shared by {{ document.owner?.displayName || 'Unknown' }}</span
-                        >
-                    </div>
-                    @if (document.permission) {
-                        <div class="meta-row permission-chip-row">
-                            <mat-chip class="permission-chip">{{
-                                document.permission === 'EDITOR' ? 'Editor' : 'Viewer'
-                            }}</mat-chip>
-                        </div>
-                    }
+                    <span class="doc-meta"
+                        >Shared by {{ document.owner?.displayName || 'Unknown' }}</span
+                    >
                 }
-            </div>
-        </div>
-    </div>
-} @else {
-    <div
-        class="doc-card-list"
-        (click)="open.emit(document.id)"
-        (keydown.enter)="open.emit(document.id)"
-        tabindex="0"
-        role="button"
-    >
-        @if (document.coverImageUrl) {
-            <div class="list-cover-wrapper">
-                <img
-                    [src]="document.coverImageUrl"
-                    [alt]="document.title || 'Document cover'"
-                    class="list-cover-img"
-                    loading="lazy"
-                />
-            </div>
+            </span>
         } @else {
-            <div class="list-avatar" [style.background-color]="getColorForId(document.id)">
-                @if (hasValidTitle) {
-                    <span class="list-watermark">{{ watermarkChar }}</span>
-                } @else {
-                    <mat-icon class="list-default-icon">description</mat-icon>
-                }
-            </div>
-        }
-
-        <div class="list-title" [title]="document.title || 'Untitled document'">
-            {{ document.title || 'Untitled document' }}
-        </div>
-
-        <div class="list-owner">
-            @if (isOwner) {
-                Me
-            } @else {
-                {{ document.owner?.displayName || 'Unknown' }}
-            }
-        </div>
-
-        <div class="list-dates">
-            <div class="list-date-edited">Edited {{ document.updatedAt | relativeTime }}</div>
-            <div class="list-date-created">
-                Created {{ document.createdAt | date: 'mediumDate' }}
-            </div>
-        </div>
-
-        <div class="list-actions" [class.force-visible]="isMenuOpen">
-            <button
-                mat-icon-button
-                [matMenuTriggerFor]="docMenu"
-                (menuOpened)="isMenuOpen = true"
-                (menuClosed)="isMenuOpen = false"
-                (click)="$event.stopPropagation()"
+            <span
+                class="list-avatar"
+                [style.background-color]="getColorForId(document.id)"
+                aria-hidden="true"
             >
-                <mat-icon>more_vert</mat-icon>
-            </button>
-        </div>
-    </div>
-}
+                @if (document.coverImageUrl) {
+                    <img [src]="document.coverImageUrl" alt="" loading="lazy" />
+                } @else {
+                    <mat-icon>description</mat-icon>
+                }
+            </span>
+            <span class="list-name">
+                <span class="list-title" [title]="document.title || 'Untitled document'">{{
+                    document.title || 'Untitled document'
+                }}</span>
+                <span class="permission-chip">{{
+                    isOwner ? 'Owner' : document.permission === 'EDITOR' ? 'Editor' : 'Viewer'
+                }}</span>
+            </span>
+            <span class="list-owner">{{
+                isOwner ? 'Me' : document.owner?.displayName || 'Unknown'
+            }}</span>
+            <span class="list-dates">
+                <span>Edited {{ document.updatedAt | relativeTime }}</span>
+                <span>Created {{ document.createdAt | date: 'mediumDate' }}</span>
+            </span>
+        }
+    </button>
+    <button
+        type="button"
+        class="document-actions"
+        mat-icon-button
+        [matMenuTriggerFor]="docMenu"
+        [attr.aria-label]="'Actions for ' + (document.title || 'Untitled document')"
+    >
+        <mat-icon>more_vert</mat-icon>
+    </button>
+</article>
 
-<!-- Shared Menu Definition -->
 <mat-menu #docMenu="matMenu">
     @if (canEditCover) {
         <button mat-menu-item (click)="changeCover.emit(document)">

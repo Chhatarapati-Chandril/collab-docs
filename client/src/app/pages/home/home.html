@@ -1,30 +1,11 @@
 <div class="content-container">
-    <div class="home-toolbar">
-        <h1 class="page-title">Documents</h1>
-        <div class="toolbar-actions">
-            <mat-button-toggle-group
-                [value]="filterSig()"
-                (change)="filterSig.set($event.value)"
-                class="filter-group"
-            >
-                <mat-button-toggle value="all">All</mat-button-toggle>
-                <mat-button-toggle value="owned">Owned by me</mat-button-toggle>
-                <mat-button-toggle value="shared">Shared with me</mat-button-toggle>
-            </mat-button-toggle-group>
-
-            <mat-button-toggle-group
-                [value]="viewModeSig()"
-                (change)="setViewMode($event.value)"
-                class="view-mode-group"
-            >
-                <mat-button-toggle value="grid" aria-label="Grid view">
-                    <mat-icon>grid_view</mat-icon>
-                </mat-button-toggle>
-                <mat-button-toggle value="list" aria-label="List view">
-                    <mat-icon>view_list</mat-icon>
-                </mat-button-toggle>
-            </mat-button-toggle-group>
-
+    <header class="home-toolbar">
+        <div>
+            <p class="eyebrow">Your workspace</p>
+            <h1 class="page-title">Documents</h1>
+            <p class="subtitle">Find, create and collaborate on your documents.</p>
+        </div>
+        <div class="create-action">
             <button
                 mat-flat-button
                 color="primary"
@@ -47,10 +28,67 @@
                 </button>
             </mat-menu>
         </div>
-    </div>
+    </header>
+
+    <section class="discovery" aria-label="Find documents">
+        <div class="search-field">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <input
+                type="search"
+                aria-label="Search documents by title or owner"
+                placeholder="Search by title or owner"
+                [value]="search()"
+                (input)="search.set($any($event.target).value)"
+            />
+            @if (search()) {
+                <button mat-icon-button aria-label="Clear search" (click)="search.set('')">
+                    <mat-icon>close</mat-icon>
+                </button>
+            }
+        </div>
+        <div class="toolbar-actions">
+            <mat-button-toggle-group
+                aria-label="Document ownership"
+                [value]="filterSig()"
+                (change)="filterSig.set($event.value)"
+                class="filter-group"
+            >
+                <mat-button-toggle value="all">All</mat-button-toggle>
+                <mat-button-toggle value="owned">Owned by me</mat-button-toggle>
+                <mat-button-toggle value="shared">Shared with me</mat-button-toggle>
+            </mat-button-toggle-group>
+            <div class="view-controls">
+                <label class="sort-control"
+                    >Sort by
+                    <select
+                        aria-label="Sort documents"
+                        [value]="sort()"
+                        (change)="sort.set($any($event.target).value)"
+                    >
+                        <option value="updated">Recently edited</option>
+                        <option value="created">Newest created</option>
+                        <option value="title">Title A–Z</option>
+                    </select>
+                </label>
+                <mat-button-toggle-group
+                    aria-label="Document view"
+                    [value]="viewModeSig()"
+                    (change)="setViewMode($event.value)"
+                    class="view-mode-group"
+                >
+                    <mat-button-toggle value="grid" aria-label="Grid view"
+                        ><mat-icon>grid_view</mat-icon></mat-button-toggle
+                    >
+                    <mat-button-toggle value="list" aria-label="List view"
+                        ><mat-icon>view_list</mat-icon></mat-button-toggle
+                    >
+                </mat-button-toggle-group>
+            </div>
+        </div>
+    </section>
 
     @if (isLoading()) {
-        <div class="center-spinner">
+        <div class="center-spinner" role="status" aria-label="Loading documents">
             <mat-progress-spinner mode="indeterminate" diameter="48" />
         </div>
     } @else {
@@ -60,15 +98,31 @@
                 <button mat-stroked-button (click)="loadDocuments()">Retry</button>
             </div>
         }
+        @if (!loadError()) {
+            <p class="result-count" role="status">
+                {{ filteredDocuments().length }} of {{ scopeCounts()[filterSig()] }} documents
+            </p>
+        }
         @if (filteredDocuments().length === 0 && !loadError()) {
             <div class="empty-state">
-                <p>
-                    {{
-                        filterSig() === 'shared'
-                            ? CONSTANTS.emptyStateShared
-                            : CONSTANTS.emptyStateAll
-                    }}
-                </p>
+                <mat-icon aria-hidden="true">{{
+                    search().trim() ? 'search_off' : 'description'
+                }}</mat-icon>
+                @if (search().trim()) {
+                    <h2>No matching documents</h2>
+                    <p>Try a different title or owner, or change the ownership filter.</p>
+                    <button mat-stroked-button (click)="search.set('')">Clear search</button>
+                } @else if (filterSig() === 'shared') {
+                    <h2>{{ CONSTANTS.emptyStateShared }}</h2>
+                    <p>Documents shared with you will appear here.</p>
+                    <button mat-stroked-button (click)="filterSig.set('all')">
+                        Show all documents
+                    </button>
+                } @else {
+                    <h2>{{ CONSTANTS.emptyStateAll }}</h2>
+                    <p>Start with a blank document and invite others when you are ready.</p>
+                    <button mat-flat-button (click)="onCreateBlank()">Create a document</button>
+                }
             </div>
         } @else if (filteredDocuments().length > 0) {
             <div [class]="viewModeSig() === 'grid' ? 'doc-grid' : 'doc-list'">

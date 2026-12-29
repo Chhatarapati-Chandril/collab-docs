@@ -111,7 +111,7 @@ describe('Rendered notifications and access request decisions', () => {
         expect(host.textContent).toContain('Synthetic Requester');
         expect(host.querySelector('.doc-link')?.getAttribute('href')).toBe('/editor/doc');
         expect(service.unreadCount()).toBe(1);
-        host.querySelector<HTMLElement>('.notification-item')!.click();
+        button('Mark as read').click();
         const req = http.expectOne(base + '/request/read');
         expect(req.request.method).toBe('PATCH');
         expect(service.unreadCount()).toBe(1);
@@ -119,8 +119,36 @@ describe('Rendered notifications and access request decisions', () => {
         await render();
         expect(service.unreadCount()).toBe(0);
         expect(host.querySelector('.notification-item.unread')).toBeNull();
-        host.querySelector<HTMLElement>('.notification-item')!.click();
+        expect(button('Mark as read')).toBeUndefined();
         http.expectNone(base + '/request/read');
+    });
+    it('keeps a read access request in Needs response and prevents duplicate pending mutations', async () => {
+        await start();
+        const filter = fixture.componentInstance.filter;
+        filter.set('pending');
+        fixture.detectChanges();
+        button('Mark as read').click();
+        const read = http.expectOne(base + '/request/read');
+        button('Mark as read').click();
+        http.expectNone(base + '/request/read');
+        read.flush({ data: { ...request, isRead: true } });
+        await render();
+        expect(host.textContent).toContain('Synthetic Requester');
+        filter.set('unread');
+        fixture.detectChanges();
+        expect(host.textContent).toContain('You are all caught up');
+        filter.set('pending');
+        fixture.detectChanges();
+        button('Deny').click();
+        const denying = http.expectOne(resolve);
+        button('Approve').click();
+        http.expectNone(resolve);
+        denying.flush({ data: null });
+        await render();
+        expect(host.textContent).toContain('No requests need your response');
+        filter.set('all');
+        fixture.detectChanges();
+        expect(host.querySelector('.resolved-badge')?.textContent).toContain('Denied');
     });
     it('approves selected viewer permission and renders resolved badge after server success', async () => {
         await start();

@@ -90,7 +90,7 @@ export class Login implements AfterViewInit {
             google.accounts.id.renderButton(container, {
                 theme: isDark ? 'filled_blue' : 'filled_black',
                 size: 'large',
-                width: 300,
+                width: Math.min(300, container.clientWidth || 300),
                 type: 'standard',
             });
         }
