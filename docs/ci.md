@@ -71,7 +71,7 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
 | Angular Vitest TS | 128 | 69.71% | 65.68% | 62.96% | 70.70% |
 | PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
-| PostgreSQL durability compiled JS | 8 | n/a | 56.72% | 61.52% | 60.68% |
+| PostgreSQL durability compiled JS | 8 | n/a | 56.66%* | 61.52% | 60.68% |
 | Playwright real Chromium journeys | 12 | n/a | n/a | n/a | n/a |
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
@@ -97,6 +97,16 @@ incidental already-evicted cleanup branch disappeared. Rather than lower the
 floor, we added explicit repeat-cleanup idempotency and a real PostgreSQL
 authorization-outage checkpoint and replay regression. Both final PG runs
 reported 422/744 durability branches, 3215/5298 lines and 243/395 functions.
+The first remote [combined CI run](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52515575288)
+also passed all eight durability cases but reported 421/743 native branches.
+All 85 per-file durability coverage rows were identical except
+`collab.service.js` branch percentage (67.16% vs 66.67%); line/function
+coverage, uncovered ranges and aggregate lines/functions were identical.
+Earlier exact local LCOV comparison isolated a variable covered branch at
+the already-evicted cleanup return; explicit idempotency and outage tests remain.
+The current durability gate requires **both ≥421 covered counters and ≥421/743
+(56.66%)**, above the inherited #50 floor 413/736 (56.11%). This calibration
+records the worst observed environment, not a skipped test or broad tolerance.
 The twelve distinct Chromium cases ran successfully against the combined runtime.
 
 These are intentionally honest current baselines, not arbitrary targets and

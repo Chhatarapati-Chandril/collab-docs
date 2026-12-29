@@ -611,8 +611,9 @@
             "total": 395
           },
           "branches": {
-            "covered": 422,
-            "total": 744
+            "covered": 421,
+            "total": 743,
+            "min_covered": 421
           }
         }
       }
@@ -712,5 +713,28 @@
     },
     "observation": "All six exact candidate heads passed isolated remote CI. The combined Node 24.24.0 backend and Angular reports each passed twice with identical counters. Two complete PG17.12 suites after adding the checkpoint/outage regression matched exact counters: 30 integration and 8 durability. Actual Chromium executed all twelve unique required journeys on the combined runtime, no failures/skips. 215 mandatory product tests; no prior source/test identity removed and every strongest inherited ratio and covered-count minimum preserved or raised.",
     "durabilityNegativeControl": "A repeated unmodified durability run had one fewer covered native V8 branch at dist/collab/collab.service.js:144 (412/735 vs 413/736) despite all tests passing. Explicit repeat-cleanup assertion retains idempotency, but alone did not stabilize instrumentation. Added actual PostgreSQL authorization-outage/checkpoint/replay regression with byte/timestamp preservation, no unauthorized write, exactly-once recovered edit and rehydration; two final runs both 422/744. No runtime change and no floor lowered."
+  },
+  "modernizationDurabilityNativeBranchCalibration": {
+    "scope": "Exact same runtime, tests, identities, compiled sources and coverage instrumentation across local and GitHub Node 24.24.0 / PostgreSQL 17.12.",
+    "evidence": {
+      "localRepeated": [
+        {
+          "covered": 422,
+          "total": 744
+        },
+        {
+          "covered": 422,
+          "total": 744
+        }
+      ],
+      "remote": {
+        "run": 52515575288,
+        "job": 162472245967,
+        "covered": 421,
+        "total": 743
+      }
+    },
+    "observation": "All eight durability cases passed in local and remote runs. All 85 per-file coverage rows were identical except dist/collab/collab.service.js branch percentage (67.16% local versus 66.67% remote); same lines 92.35%, functions 86.21%, uncovered line ranges, aggregate lines 3215/5298 and functions 243/395. Earlier exact local LCOV comparison isolated an intermittently represented hit counter at line 144 (already-evicted cleanup return), despite explicit repeat-cleanup verification. Native V8 coverage counts an extra covered branch range in some runs. No named test or source absent; no runtime or test changes.",
+    "policy": "Require both >=421 covered counters and >=421/743 (56.66%), the worst actual combined observation. Strictly stronger than every inherited durability branch floor, including #50 413/736 (56.11%); a single lost covered counter or a poorer ratio still fails. No other metric or identity changes; not a retry-to-green policy."
   }
 }
