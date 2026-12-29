@@ -3,27 +3,40 @@ import {
     DestroyRef,
     ElementRef,
     OnInit,
+    Pipe,
+    PipeTransform,
     ViewChild,
     computed,
+    effect,
     inject,
     signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
+import {
+    LucideArrowLeft,
+    LucideArrowUp,
+    LucideArrowUpRight,
+    LucideBookOpenText,
+    LucideCheck,
+    LucideChevronDown,
+    LucideCopy,
+    LucideFileText,
+    LucideListPlus,
+    LucideRotateCcw,
+    LucideSlidersHorizontal,
+    LucideSquare,
+    LucideSquarePen,
+} from '@lucide/angular';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import { HttpErrorResponse } from '@angular/common/http';
 import * as Y from 'yjs';
 import Quill from 'quill';
 import { Docs } from '../../core/services/docs';
 import { Collab } from '../../core/services/collab';
-import { Ai } from '../../core/services/ai';
+import { Ai, StreamCallbacks } from '../../core/services/ai';
 import { Notifier } from '../../shared/services/notifier';
 import { Document } from '../../core/models/doc.model';
 import {
@@ -39,20 +52,38 @@ import {
 } from '../../core/models/ai.model';
 import { GEMINI_WORKSPACE_CONSTANTS } from './gemini-workspace.constants';
 
+// Each rendered turn caches its own last value. Streaming a new reply does not
+// repeatedly parse and sanitize every earlier response on each Angular pass.
+@Pipe({ name: 'deskMarkdown', standalone: true })
+export class DeskMarkdown implements PipeTransform {
+    transform(text: string): string {
+        return formatMarkdownForDisplay(text);
+    }
+}
+
 @Component({
     selector: 'app-gemini-workspace',
     standalone: true,
     imports: [
         CommonModule,
+        DeskMarkdown,
         ReactiveFormsModule,
         RouterLink,
-        MatIconModule,
-        MatButtonModule,
-        MatChipsModule,
+        LucideArrowLeft,
+        LucideArrowUp,
+        LucideArrowUpRight,
+        LucideBookOpenText,
+        LucideCheck,
+        LucideChevronDown,
+        LucideCopy,
+        LucideFileText,
+        LucideListPlus,
+        LucideRotateCcw,
+        LucideSlidersHorizontal,
+        LucideSquare,
+        LucideSquarePen,
         MatMenuModule,
         MatProgressSpinnerModule,
-        MatProgressBarModule,
-        MatTooltipModule,
     ],
     templateUrl: './gemini-workspace.html',
     styleUrl: './gemini-workspace.scss',
@@ -71,7 +102,6 @@ export class GeminiWorkspace implements OnInit {
     // Constants
     readonly CONSTANTS = GEMINI_WORKSPACE_CONSTANTS;
     readonly AiActionType = AiActionType;
-    readonly AiTone = AiTone;
 
     // Document State
     docId = signal<string>('');
@@ -81,10 +111,34 @@ export class GeminiWorkspace implements OnInit {
     accessDenied = signal<boolean>(false);
     fatalError = signal<string | null>(null);
 
+    readonly closedSource = computed(() => {
+        // Ignore terminal flags from an older route while this document loads.
+        if (this.isLoading() || this.fatalError() || this.accessDenied()) return null;
+        if (this.collabService.documentDeleted()) return 'deleted';
+        return this.collabService.accessRevoked() ? 'revoked' : null;
+    });
     private ydoc: Y.Doc | null = null;
+    private sourceText?: Y.Text;
+    private readonly readSource = () => this.documentText.set(this.sourceText?.toString() ?? '');
+    private releaseSource(): void {
+        this.sourceText?.unobserve(this.readSource);
+        this.sourceText = undefined;
+        this.ydoc = null;
+    }
     private clipboardConverter: Quill | null = null;
     private abortController: AbortController | null = null;
-    private lastOperation: (() => void) | null = null;
+    private lastOperation: (() => Promise<void>) | null = null;
+    private followConversation = true;
+    private scrollFrame: number | null = null;
+    readonly contextOpen = signal(false);
+    readonly lastReplyId = signal('');
+    readonly announcement = signal('');
+    readonly hasDocumentContext = this.collabService.ready;
+    readonly connectionLabel = computed(() => {
+        if (this.connectionStatus() === 'disconnected') return 'Offline';
+        return this.hasDocumentContext() ? 'Live' : 'Connecting';
+    });
+    readonly excerpt = computed(() => this.documentText().trim().slice(0, 360));
 
     // Collaboration Status
     connectionStatus = this.collabService.status;
@@ -100,24 +154,29 @@ export class GeminiWorkspace implements OnInit {
     });
 
     // Chat State
-    messages = signal<ChatMessage[]>([
-        {
-            id: 'ws-welcome',
-            role: 'model',
-            content:
-                'Welcome to your dedicated **Gemini Workspace**! I have loaded your document context. ' +
-                'Ask questions, request summaries, or use the **Tools** menu below to draft, rewrite, and polish.',
-            timestamp: new Date(),
-        },
-    ]);
+    readonly messages = signal<(ChatMessage & { stopped?: boolean })[]>([]);
 
     promptControl = new FormControl('', { nonNullable: true });
     isStreaming = signal<boolean>(false);
     copiedMessageId = signal<string | null>(null);
 
     constructor() {
-        this.destroyRef.onDestroy(() => {
+        effect(() => {
+            if (!this.closedSource()) return;
             this.abortCurrentStream();
+            this.isStreaming.set(false);
+            this.releaseSource();
+            this.lastOperation = null;
+            this.announcement.set('');
+            this.document.set(null);
+            this.documentText.set('');
+            this.messages.set([]);
+            this.promptControl.reset('');
+        });
+        this.destroyRef.onDestroy(() => {
+            this.releaseSource();
+            this.abortCurrentStream();
+            if (this.scrollFrame !== null) cancelAnimationFrame(this.scrollFrame);
             this.clipboardConverter = null;
             this.collabService.disconnect();
         });
@@ -136,18 +195,14 @@ export class GeminiWorkspace implements OnInit {
         try {
             // 1. Fetch document metadata
             const doc = await this.docsService.getDocument(id);
+            if (this.destroyRef.destroyed) return;
             this.document.set(doc);
 
             // 2. Connect via Socket.IO/Yjs to load live document content
             this.ydoc = this.collabService.connect(id);
-            const ytext = this.ydoc.getText('content');
-
-            this.documentText.set(ytext.toString());
-
-            ytext.observe(() => {
-                this.documentText.set(ytext.toString());
-            });
-
+            this.sourceText = this.ydoc.getText('content');
+            this.readSource();
+            this.sourceText.observe(this.readSource);
             this.isLoading.set(false);
         } catch (err: unknown) {
             this.isLoading.set(false);
@@ -166,7 +221,7 @@ export class GeminiWorkspace implements OnInit {
     // =========================================================
 
     onPromptKeydown(event: KeyboardEvent): void {
-        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             this.sendPrompt();
         }
@@ -180,7 +235,7 @@ export class GeminiWorkspace implements OnInit {
 
     async sendPrompt(promptTextOverride?: string): Promise<void> {
         const text = promptTextOverride ?? this.promptControl.value.trim();
-        if (!text || this.isStreaming()) return;
+        if (!text || this.isStreaming() || this.closedSource()) return;
 
         if (!promptTextOverride) {
             this.promptControl.setValue('');
@@ -189,34 +244,10 @@ export class GeminiWorkspace implements OnInit {
             }
         }
 
-        const userMsgId = 'usr-' + Date.now();
-        const modelMsgId = 'mod-' + Date.now();
-
-        this.messages.update((msgs) => [
-            ...msgs,
-            {
-                id: userMsgId,
-                role: 'user',
-                content: text,
-                timestamp: new Date(),
-            },
-            {
-                id: modelMsgId,
-                role: 'model',
-                content: '',
-                timestamp: new Date(),
-                isStreaming: true,
-            },
-        ]);
-
-        this.scrollToBottom();
-
         const history = this.messages()
-            .filter(
-                (m) =>
-                    m.id !== 'ws-welcome' && m.id !== modelMsgId && m.id !== userMsgId && !m.error,
-            )
+            .filter((m) => m.content && !m.error)
             .map((m) => ({ role: m.role, content: m.content }));
+        const modelMsgId = this.newTurn(text);
 
         const payload: AiChatPayload = {
             docId: this.docId(),
@@ -225,39 +256,11 @@ export class GeminiWorkspace implements OnInit {
             documentContent: this.documentText(),
         };
 
-        this.lastOperation = () => this.executeChatStream(payload, modelMsgId);
-        await this.executeChatStream(payload, modelMsgId);
-    }
-
-    private async executeChatStream(payload: AiChatPayload, modelMsgId: string): Promise<void> {
-        this.abortCurrentStream();
-        this.abortController = new AbortController();
-        this.isStreaming.set(true);
-
-        let streamed = '';
-
-        await this.aiService.streamChat(
-            payload,
-            {
-                onChunk: (chunk: string) => {
-                    streamed += chunk;
-                    this.updateMessageContent(modelMsgId, streamed, true);
-                    this.scrollToBottom();
-                },
-                onComplete: () => {
-                    this.updateMessageContent(modelMsgId, streamed, false);
-                    this.isStreaming.set(false);
-                    this.abortController = null;
-                },
-                onError: (errorMsg: string) => {
-                    this.updateMessageError(modelMsgId, errorMsg);
-                    this.isStreaming.set(false);
-                    this.abortController = null;
-                    this.notifier.showError(errorMsg);
-                },
-            },
-            this.abortController.signal,
-        );
+        this.lastOperation = () =>
+            this.readReply(modelMsgId, (events, signal) =>
+                this.aiService.streamChat(payload, events, signal),
+            );
+        await this.lastOperation();
     }
 
     // =========================================================
@@ -268,34 +271,13 @@ export class GeminiWorkspace implements OnInit {
         action: AiActionType,
         opts?: { tone?: AiTone; targetLanguage?: string; prompt?: string },
     ): Promise<void> {
-        if (this.isStreaming()) return;
+        if (this.isStreaming() || this.closedSource()) return;
 
         let label = action.toString().toLowerCase().replace('_', ' ');
         if (opts?.tone) label += ` (${opts.tone})`;
         if (opts?.targetLanguage) label += ` (${opts.targetLanguage})`;
 
-        const userMsgId = 'act-usr-' + Date.now();
-        const modelMsgId = 'act-mod-' + Date.now();
-
-        this.messages.update((msgs) => [
-            ...msgs,
-            {
-                id: userMsgId,
-                role: 'user',
-                content: `Run tool: **${label}**`,
-                timestamp: new Date(),
-            },
-            {
-                id: modelMsgId,
-                role: 'model',
-                content: '',
-                timestamp: new Date(),
-                action,
-                isStreaming: true,
-            },
-        ]);
-
-        this.scrollToBottom();
+        const modelMsgId = this.newTurn('Run tool: ' + label, action);
 
         const payload: AiActionPayload = {
             docId: this.docId(),
@@ -306,50 +288,86 @@ export class GeminiWorkspace implements OnInit {
             targetLanguage: opts?.targetLanguage,
         };
 
-        this.lastOperation = () => this.executeActionStream(payload, modelMsgId);
-        await this.executeActionStream(payload, modelMsgId);
+        this.lastOperation = () =>
+            this.readReply(modelMsgId, (events, signal) =>
+                this.aiService.streamAction(payload, events, signal),
+            );
+        await this.lastOperation();
     }
 
-    private async executeActionStream(payload: AiActionPayload, modelMsgId: string): Promise<void> {
-        this.abortCurrentStream();
-        this.abortController = new AbortController();
+    private newTurn(content: string, action?: AiActionType): string {
+        const turn = crypto.randomUUID();
+        const timestamp = new Date();
+        const reply = 'reply-' + turn;
+        this.messages.update((messages) => [
+            ...messages,
+            { id: 'request-' + turn, role: 'user', content, timestamp },
+            { id: reply, role: 'model', content: '', timestamp, action, isStreaming: true },
+        ]);
+        this.lastReplyId.set(reply);
+        this.followConversation = true;
+        this.scrollToBottom();
+        return reply;
+    }
+
+    private async readReply(
+        id: string,
+        read: (events: StreamCallbacks, signal: AbortSignal) => Promise<void>,
+    ): Promise<void> {
+        const controller = new AbortController();
+        this.abortController = controller;
         this.isStreaming.set(true);
-
-        let streamed = '';
-
-        await this.aiService.streamAction(
-            payload,
+        this.announcement.set('Generating response.');
+        this.updateMessageContent(id, '', true);
+        let text = '';
+        const current = () => this.abortController === controller && !this.closedSource();
+        const finish = () => {
+            this.abortController = null;
+            this.isStreaming.set(false);
+        };
+        await read(
             {
-                onChunk: (chunk: string) => {
-                    streamed += chunk;
-                    this.updateMessageContent(modelMsgId, streamed, true);
+                onChunk: (chunk) => {
+                    if (!current()) return;
+                    text += chunk;
+                    this.updateMessageContent(id, text, true);
                     this.scrollToBottom();
                 },
                 onComplete: () => {
-                    this.updateMessageContent(modelMsgId, streamed, false);
-                    this.isStreaming.set(false);
-                    this.abortController = null;
+                    if (!current()) return;
+                    this.updateMessageContent(id, text, false);
+                    this.announcement.set('Response ready.');
+                    finish();
                 },
-                onError: (errorMsg: string) => {
-                    this.updateMessageError(modelMsgId, errorMsg);
-                    this.isStreaming.set(false);
-                    this.abortController = null;
-                    this.notifier.showError(errorMsg);
+                onError: (message) => {
+                    if (!current()) return;
+                    this.updateMessageError(id, message);
+                    this.announcement.set('The response could not be completed.');
+                    this.notifier.showError(message);
+                    finish();
                 },
             },
-            this.abortController.signal,
+            controller.signal,
         );
     }
 
     stopGeneration(): void {
+        if (!this.isStreaming()) return;
+        const id = this.lastReplyId();
         this.abortCurrentStream();
+        this.messages.update((items) =>
+            items.map((item) =>
+                item.id === id ? { ...item, isStreaming: false, stopped: true } : item,
+            ),
+        );
+        this.announcement.set('Response stopped.');
         this.isStreaming.set(false);
+        this.promptTextareaRef?.nativeElement.focus({ preventScroll: true });
     }
 
-    regenerateLast(): void {
-        if (this.lastOperation) {
-            this.lastOperation();
-        }
+    async regenerateLast(): Promise<void> {
+        if (!this.isStreaming() && !this.closedSource() && this.lastOperation)
+            await this.lastOperation();
     }
 
     // =========================================================
@@ -437,13 +455,11 @@ export class GeminiWorkspace implements OnInit {
     // MARKDOWN & SCROLL
     // =========================================================
 
-    formatMarkdown(text: string): string {
-        return formatMarkdownForDisplay(text);
-    }
-
     private updateMessageContent(id: string, content: string, isStreaming: boolean): void {
         this.messages.update((msgs) =>
-            msgs.map((m) => (m.id === id ? { ...m, content, isStreaming } : m)),
+            msgs.map((m) =>
+                m.id === id ? { ...m, content, isStreaming, stopped: false, error: undefined } : m,
+            ),
         );
     }
 
@@ -469,12 +485,19 @@ export class GeminiWorkspace implements OnInit {
         }
     }
 
+    onConversationScroll(element: HTMLElement): void {
+        // Once the reader moves up, incoming chunks must not take their place away.
+        this.followConversation =
+            element.scrollHeight - element.clientHeight - element.scrollTop <= 32;
+    }
+
     private scrollToBottom(): void {
-        setTimeout(() => {
-            const el = this.messagesScrollArea?.nativeElement;
-            if (el) {
-                el.scrollTop = el.scrollHeight;
-            }
-        }, 30);
+        if (!this.followConversation || !this.messagesScrollArea || this.scrollFrame !== null)
+            return;
+        this.scrollFrame = requestAnimationFrame(() => {
+            this.scrollFrame = null;
+            const element = this.messagesScrollArea?.nativeElement;
+            if (this.followConversation && element) element.scrollTop = element.scrollHeight;
+        });
     }
 }

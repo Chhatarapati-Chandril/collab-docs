@@ -1,7 +1,6 @@
 import {
     Component,
     Injector,
-    afterNextRender,
     inject,
     AfterViewInit,
     DestroyRef,
@@ -23,6 +22,7 @@ import { Maintenance } from '../../core/services/maintenance';
 import { GoogleIdentity } from '../../core/services/google-identity';
 import { FoldPlate } from './fold-plate/fold-plate';
 import { BrandMark } from '../../shared/brand-mark/brand-mark';
+import { restoreMenuFocusAfterClose } from '../../shared/utils/menu-focus.util';
 import { LoginEditorPreview } from './editor-preview/editor-preview';
 
 @Component({
@@ -72,24 +72,12 @@ export class Login implements AfterViewInit {
         button: HTMLButtonElement,
         trigger: MatMenuTrigger,
     ): void {
-        // Material normally restores focus itself. If its deferred first-item
-        // focus races an immediate close, repair only lost/detached menu focus.
-        // Tab and a visitor's deliberate outside focus are left alone.
-        if (reason === 'tab') return;
-        afterNextRender(
-            () => {
-                if (trigger.menuOpen || !button.isConnected) return;
-                const doc = button.ownerDocument;
-                const focused = doc.activeElement;
-                if (
-                    focused === doc.body ||
-                    focused === doc.documentElement ||
-                    focused?.closest('.login-appearance-menu')
-                ) {
-                    button.focus({ preventScroll: true });
-                }
-            },
-            { injector: this.injector },
+        restoreMenuFocusAfterClose(
+            reason,
+            button,
+            trigger,
+            { uniqueSelector: '.login-appearance-menu' },
+            this.injector,
         );
     }
 

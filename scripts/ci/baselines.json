@@ -234,10 +234,14 @@
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies once with no editor tab and never claims persistence",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies one insertion when two independent editor tabs receive converging updates",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs does not append before sync, offline or after viewer downgrade",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs isolates stopped streams from a subsequent reply and keeps retries on their original turn",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs keeps a reader in an earlier passage when another chunk arrives",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs marks an uncertain transaction without offering a duplicate retry",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs rejects stale local assistant actions after a peer edits the pinned text or permissions change",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs replays the selected action and its document context without substituting a chat prompt",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs reports pending edits separately from connected and invalidates a navigated-away selection",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs requires the actual editor selection for local replacement and never falls back to inserting",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs retains offline context but drops the draft and stops streaming when document access ends",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs uses a fresh caret for local insertion but never replaces a collapsed selection",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard does not open a document from action menu keyboard events",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard navigates only after successful blank creation and surfaces creation failure",
@@ -280,6 +284,8 @@
       "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries does not start dragging when using a header action",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog renders the caller-provided title and labels",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
+      "src/app/shared/directives/stable-menu-focus.spec.ts :: Opt-in action menu dismissal closes on Escape while the trigger still owns focus before the first menu render",
+      "src/app/shared/directives/stable-menu-focus.spec.ts :: Opt-in action menu dismissal lets an outside control retain focus after menu closure",
       "src/app/shared/maintenance-page/maintenance-page.spec.ts :: Branded maintenance overlay uses a non-dismissable modal, accessible title and manual retry; avoids fake ETA or reload",
       "src/app/shared/navbar/navbar.spec.ts :: Workspace navigation contracts cancels sign-out without clearing the session and navigates only after confirmation",
       "src/app/shared/navbar/navbar.spec.ts :: Workspace navigation contracts does not preload notifications without an authenticated identity",
@@ -296,7 +302,10 @@
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success",
       "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds handles opaque hex colors including reproduced light-green contrast failure",
       "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds normalizes unsupported and malformed peer colors to a readable opaque grey",
-      "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds preserves every deterministic palette color and chooses at least 4.5 to 1 contrast"
+      "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds preserves every deterministic palette color and chooses at least 4.5 to 1 contrast",
+      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery does not steal focus after reopening or destroying the trigger before rendering",
+      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery preserves a deliberate Tab destination and focus on an unrelated control",
+      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery restores focus from a closing menu or the document after deferred item focus"
     ],
     "coverage": {
       "files": [
@@ -355,6 +364,7 @@
         "src/app/shared/confirm-dialog/confirm-dialog.constants.ts",
         "src/app/shared/confirm-dialog/confirm-dialog.ts",
         "src/app/shared/cover-dialog/cover-dialog.ts",
+        "src/app/shared/directives/stable-menu-focus.ts",
         "src/app/shared/doc-card/doc-card.ts",
         "src/app/shared/maintenance-page/maintenance-page.ts",
         "src/app/shared/navbar/navbar.ts",
@@ -372,24 +382,25 @@
         "src/app/shared/share-panel/share-panel.constants.ts",
         "src/app/shared/share-panel/share-panel.ts",
         "src/app/shared/splash-screen/splash-screen.ts",
-        "src/app/shared/utils/avatar.util.ts"
+        "src/app/shared/utils/avatar.util.ts",
+        "src/app/shared/utils/menu-focus.util.ts"
       ],
       "metrics": {
         "statements": {
-          "covered": 2399,
-          "total": 3232
+          "covered": 2639,
+          "total": 3377
         },
         "branches": {
-          "covered": 1245,
-          "total": 1810
+          "covered": 1396,
+          "total": 1945
         },
         "functions": {
-          "covered": 443,
-          "total": 647
+          "covered": 501,
+          "total": 670
         },
         "lines": {
-          "covered": 2120,
-          "total": 2804
+          "covered": 2320,
+          "total": 2912
         }
       }
     },
@@ -794,5 +805,33 @@
     "base": "9d59889ca12e0b32d64c006e9e869bbae0343b1a",
     "input": "4fe9927468e9981f71d4312d31bbe6c01b13afe8",
     "observation": "All stage-two foundation identities retained alongside seven new Angular and seven new browser cases (151 and 24). Actual merged Angular 151/151 with each measured ratio and covered count above inherited floors and initial guest integration. 250 required product tests. Continuous scroll eliminates snap trapping; added wheel-delta and stable lazy notebook geometry regression."
+  },
+  "authenticatedWorkspaceIntegrationMeasurement": {
+    "inputHeads": {
+      "foundation": "ea97ff4a59a67e47de49f1fd2e133b95816dd24f",
+      "secondary": "cf809e27218999b77b009a5529c068875bb7b887",
+      "draftingDesk": "9604b379edc94cae0cd7e69568ce3f12e99606f6"
+    },
+    "frontendTests": 164,
+    "browserWorkflows": 28,
+    "frontendCoverage": {
+      "statements": {
+        "covered": 2639,
+        "total": 3377
+      },
+      "branches": {
+        "covered": 1396,
+        "total": 1945
+      },
+      "functions": {
+        "covered": 501,
+        "total": 670
+      },
+      "lines": {
+        "covered": 2320,
+        "total": 2912
+      }
+    },
+    "observation": "The cumulative tree retains all named identities and coverage source files from the three exact green inputs. Full local Angular/Vitest on Node 24.24.0 measured these counters after integration; every ratio exceeds the highest independently observed passing input ratio. The required exact hosted quality gate validates the integrated tree against these measured floors. Backend and PostgreSQL contracts remain unchanged."
   }
 }

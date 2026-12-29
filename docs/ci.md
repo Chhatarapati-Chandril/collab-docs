@@ -23,14 +23,14 @@ flowchart LR
   report-validator checks, 37 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (151 required) and coverage.
+  Angular/Vitest tests (see the [required identities](../scripts/ci/baselines.json)) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
   PostgreSQL 17.12 service, and runs 30 real HTTP/WebSocket/migration-fence tests
   and 8 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All twenty-four browser journeys must run and pass;
+  and actual Playwright Chromium. Every [required browser journey](../scripts/ci/browser-report.py) must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,8 +53,7 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 226 unit/component/integration tests and twenty-four required real browser
-journeys give 250 product tests. The Python report validators have 19 additional
+The live [Actions quality summary](../.github/workflows) reports the exact product total for each commit; the browser manifest and suite baselines are enforced independently. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -69,10 +68,12 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
-| Angular Vitest TS | 151 | 74.23% | 68.78% | 68.47% | 75.61% |
+| Angular Vitest TS | 164 | 78.15% | 71.77% | 74.78% | 79.67% |
 | PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
 | PostgreSQL durability compiled JS | 8 | n/a | 56.66%* | 61.52% | 60.68% |
-| Playwright real Chromium journeys | 24 | n/a | n/a | n/a | n/a |
+| Playwright real Chromium journeys | 28 | n/a | n/a | n/a | n/a |
+
+The authenticated workspace integration retains the independently reviewed foundation, secondary surfaces and drafting desk. The complete local frontend report measured the raised ratios above; the exact hosted gate revalidates these counters and all 267 required product test identities.
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
 coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140

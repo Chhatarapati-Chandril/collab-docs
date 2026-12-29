@@ -10,7 +10,13 @@ Required workflow manifest:
 
 - Workspace sends two synthetic AI responses through the real authorized SSE endpoint, appends once without an editor and once with two live editor tabs, checks both replicas, disables repeat append, and independently checks exact PostgreSQL checkpoint content.
 
+- The dedicated drafting desk opens a linked document in a narrow dark viewport, exposes its live context with the keyboard, navigates the tool menu, retries a synthetic provider failure on the same turn and stops a later stream without altering the persisted document. A separate two-tab owner journey deletes a disposable source from the dashboard and checks that its open desk replaces the conversation with a clear terminal state.
+
 - Workspace title/owner discovery and sorting, long-title laptop reflow, keyboard document action isolation and focus return, explicit/system theme consistency, touch-first 390px light/320px dark grid and list reflow, native Space to open, and actual notification read/pending/deny flows.
+
+- The shared workspace foundation verifies rendered light/dark contrast, the approved desktop card footprint and 52px navbar, 44px grid/list controls, rapid keyboard Escape dismissal and focus restoration on the appearance, create and list/grid card action menus, and isolation of the protected editor canvas.
+
+- Profile keyboard editing preserves validation, saves one acknowledged identity change and restores focus; the inbox tests role/decision buttons remain reachable and share controls use acknowledged real permissions.
 
 - An owner sharing at a 320 CSS-pixel viewport can reach labeled invitation and access controls without horizontal clipping, invite a viewer, see both real collaborators with readable avatars, change access to Editor live, and close the dialog with Escape returning focus to the trigger. The fixture checks browser-computed avatar contrast, actual layout bounds and real backend permissions.
 - The editor canvas switches local width modes, navigates actual heading outline, escapes the keyboard writing area, keeps toolbar and assistant usable at 320/390px, and emits no document update for view changes.
