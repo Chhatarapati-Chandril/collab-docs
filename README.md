@@ -267,7 +267,7 @@ npm run build --prefix client       # Production Angular build
 | Angular component tests | Rendered confirmation dialog and connection-loss indicator | `npm test --prefix client -- --watch=false` |
 | PostgreSQL integration | Auth, token rotation/logout, document CRUD and roles, sharing, access requests, notifications, real Socket.IO/Yjs traffic and snapshot persistence | See the [isolated database setup](server/test/README.md). |
 
-The [Build and test workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It installs dependencies, lints, builds both apps, runs the unit and component suites, and applies all reviewed Prisma migrations to a disposable PostgreSQL 17 service before running the HTTP/WebSocket integration suite. No production credentials are required. Coverage is a regression baseline, not a claim of complete test coverage.
+The [Build and test workflow](.github/workflows/ci.yml) validates backend and frontend in parallel, then runs genuine PostgreSQL integration tests against the validated build. The final **Quality gate** requires every functional stage to pass. No production credentials are required. See [CI pipeline, coverage baselines and troubleshooting](docs/ci.md) for the complete graph and exact commands.
 
 The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled process-liveness probe; it does not query PostgreSQL. Use the database-aware readiness endpoint for on-demand verification, not frequent host probes. Husky runs formatting and linting on commits.
 
