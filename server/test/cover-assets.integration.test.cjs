@@ -216,7 +216,7 @@ before(async () => {
     );
     await pool.query(
         `INSERT INTO documents (id,title,"ownerId","updatedAt","yjsSnapshot","coverPublicId","coverImageUrl","coverType")
-        VALUES ($1,'legacy fixture','cover-before-migration',now(),$2,'collabdocs/covers/old-unknown','https://example.invalid/old.png','CUSTOM')`,
+        VALUES ($1,'legacy fixture','cover-before-migration',now(),$2,'collabdocs/covers/11111111-1111-4111-8111-111111111111','https://example.invalid/old.png','CUSTOM')`,
         [legacyId, Buffer.from([0, 1, 255, 42])],
     );
     legacyBefore = (
@@ -239,7 +239,7 @@ before(async () => {
             assert.equal(
                 (
                     await client.query(
-                        "SELECT to_regclass('public.\"documents_coverPublicId_idx\"') AS name",
+                        'SELECT to_regclass(\'public."documents_coverPublicId_idx"\') AS name',
                     )
                 ).rows[0].name,
                 null,
@@ -390,7 +390,10 @@ test('trusted uploads reject arbitrary IDs, mismatched URLs and cross-user assig
     await request(server)
         .post('/api/v1/docs')
         .set('Authorization', bearer(owner))
-        .send({ ...payload(asset), coverPublicId: 'collabdocs/covers/forged' })
+        .send({
+            ...payload(asset),
+            coverPublicId: 'collabdocs/covers/22222222-2222-4222-8222-222222222222',
+        })
         .expect(400);
     await request(server)
         .post('/api/v1/docs')
@@ -524,7 +527,7 @@ test('failed DB mutation leaves original reference intact and never calls provid
 
 test('legacy cover metadata remains unchanged, copyable and never provider-deleted', async () => {
     const legacy = {
-        coverPublicId: 'collabdocs/covers/old-unknown',
+        coverPublicId: 'collabdocs/covers/11111111-1111-4111-8111-111111111111',
         coverImageUrl: 'https://example.invalid/old.png',
         coverType: 'CUSTOM',
     };
