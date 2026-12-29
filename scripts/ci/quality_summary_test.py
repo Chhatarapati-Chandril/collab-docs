@@ -52,6 +52,8 @@ class QualitySummaryTests(unittest.TestCase):
         self.assertIn("coverage/lcov-report/index.html", report)
         self.assertIn("integration.lcov", report)
         self.assertIn("browser-e2e-report", report)
+        self.assertEqual(dashboard.display_floor({"covered": 687, "total": 1071, "min_covered": 687}),
+                         "687/1071 (64.15%); ≥687 covered counters")
 
     def test_missing_artifact_fails(self):
         self.write()

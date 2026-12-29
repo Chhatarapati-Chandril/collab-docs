@@ -116,6 +116,13 @@ def display_metric(value):
     return f"{value['covered']}/{value['total']} ({100 * value['covered'] / value['total']:.2f}%)"
 
 
+def display_floor(value):
+    text = display_metric(value)
+    if "min_covered" in value:
+        text += f"; ≥{value['min_covered']} covered counters"
+    return text
+
+
 def render(suites, expected, commit, build_digest, stages):
     lines = ["### Validated engineering report", "", f"Tested revision: `{commit}`", ""]
     if build_digest:
@@ -137,7 +144,7 @@ def render(suites, expected, commit, build_digest, stages):
         for metric, value in suite["coverage"]["metrics"].items():
             baseline = expected[name]["coverage"]["metrics"][metric]
             lines.append(f"| {LABELS[name]} | {metric.capitalize()} | {display_metric(value)} | "
-                         f"{display_metric(baseline)} |")
+                         f"{display_floor(baseline)} |")
     lines += ["", "#### Download reports", "",
               "Open this Actions run's **Artifacts** panel, download and extract the named artifact:"]
     lines += [f"- {ARTIFACTS[stage]}" for stage in stages]
