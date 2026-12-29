@@ -12,6 +12,7 @@ A collaborative document workspace with real-time rich-text editing, granular ac
 
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-CRDT-4A90D9) ![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)
 
+[![Build and test](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml)
 [![Production health monitor](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml/badge.svg)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml)
 
 </div>
@@ -259,9 +260,15 @@ npm run build --prefix server       # Compile NestJS
 npm run build --prefix client       # Production Angular build
 ```
 
-The server provides Jest scripts (`npm test --prefix server`, `npm run test:cov --prefix server`) and the client provides Angular/Vitest (`npm test --prefix client`). These are configured entry points, but the repository does not currently contain tracked unit or integration spec files. A complete automated regression suite is not yet established; the root `npm test` is a placeholder.
+| Suite | Coverage | Run from repository root |
+| :--- | :--- | :--- |
+| Backend unit tests | JWT signing, expiry, key separation, password and refresh-token hashing | `npm test --prefix server -- --runInBand` |
+| Angular component tests | Rendered confirmation dialog and connection-loss indicator | `npm test --prefix client -- --watch=false` |
+| PostgreSQL integration | Auth, token rotation/logout, document CRUD and roles, sharing, access requests, notifications, real Socket.IO/Yjs traffic and snapshot persistence | See the [isolated database setup](server/test/README.md). |
 
-The [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled API/database probe, not a build or test pipeline. Husky runs formatting and linting on commits.
+The [Build and test workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It installs dependencies, lints, builds both apps, runs the unit and component suites, and applies all reviewed Prisma migrations to a disposable PostgreSQL 17 service before running the HTTP/WebSocket integration suite. No production credentials are required. Coverage is a regression baseline, not a claim of complete test coverage.
+
+The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled API/database availability probe. Husky runs formatting and linting on commits.
 
 ### Manual smoke test
 
