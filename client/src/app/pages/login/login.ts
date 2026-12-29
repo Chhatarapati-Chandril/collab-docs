@@ -72,7 +72,13 @@ export class Login implements AfterViewInit {
         button: HTMLButtonElement,
         trigger: MatMenuTrigger,
     ): void {
-        restoreMenuFocusAfterClose(reason, button, trigger, trigger.menu?.panelId, this.injector);
+        restoreMenuFocusAfterClose(
+            reason,
+            button,
+            trigger,
+            { uniqueSelector: '.login-appearance-menu' },
+            this.injector,
+        );
     }
 
     ngAfterViewInit(): void {
