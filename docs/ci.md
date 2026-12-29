@@ -54,8 +54,9 @@ file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
 The 115 unit/component/integration tests and three required real browser
-journeys give 118 product tests. The Python report validators have eight
-additional infrastructure checks (five existing and three browser checks).
+journeys give 118 product tests. The Python report validators also cover missing
+reports, browser execution identity, and same-run engineering dashboard integrity;
+those checks are infrastructure tests, not product tests.
 
 All product-suite coverage floors remeasured after test expansions based on
 release `87c9e9bf`, using Node 24.24.0 and real PostgreSQL 17.12. Backend and
@@ -163,6 +164,47 @@ PostgreSQL runner rejects anything except an explicit loopback database named
 tables. Use a fresh disposable database per run. Do not point these commands
 at a local tunnel to a real database. Reproduce the Chromium scenarios in a
 separate fresh database using the [browser guide](browser-e2e.md).
+
+## Self-service engineering dashboard (free)
+
+Open a pull request → **Checks** → **Quality gate**, or Actions → **Build and
+test** → the relevant run → **Summary**. The final job summary shows stage
+status, every product suite's actual passed and required count, coverage raw
+ratios and percentages against measured floors, tested commit, and validated
+backend SHA-256 manifest identity. A summary appears on each functional job too.
+On failed/skipped upstream stages the gate remains red and displays the stage
+status rather than claiming an aggregate pass. On the green path it downloads
+four small named summaries from the same run, validates commit/run and suite
+identities and the exact backend manifest again; missing/mismatched reports
+fail the gate. There is no coverage-service account or paid subscription.
+
+For detail, open the run's **Artifacts** panel and extract the relevant ZIP:
+
+| Artifact | Open locally after extraction |
+| --- | --- |
+| `backend-unit-reports` | `coverage/lcov-report/index.html` (Jest Istanbul interactive HTML); `coverage/lcov.info`; `tests.json` |
+| `frontend-reports` | `coverage/lcov-report/index.html` (Vitest V8 HTML); `coverage/lcov.info`; `tests.json` |
+| `postgres-reports` | `integration.lcov`, `durability.lcov` (native V8 compiled-JS LCOV, use an LCOV viewer); corresponding JUnit `.xml` files |
+| `browser-e2e-report` | `results.json` (real browser journeys; no coverage; no credentials/traces/screenshots) |
+| `validated-backend` | `commit.txt`, `SHA256SUMS`, `dist/` (the tested build, retained seven days) |
+| `quality-summary-*` | `summary.json` (validated same-run data for dashboard, retained 14 days) |
+| `dependency-advisories` | `summary.md`, `server.json`, `client.json` (informational) |
+
+Coverage providers remain free: Jest uses Istanbul, Vitest uses its existing
+V8 coverage reporter, and PostgreSQL suites use Node's native V8 compiled-JS
+LCOV. No synthetic aggregate coverage percentage: scope differs between
+unit, component, backend integration and browser journeys. The HTML files give
+line-level detail for Jest/Vitest; the native PostgreSQL reports are LCOV with
+compiled JS paths, rather than pretending to be TypeScript coverage.
+
+For release and deployed-version visibility, follow the tested commit and
+release PR links in the summary. Check the deployed revision in Render and
+Vercel deployment history separately. The
+[Production Health Monitor](../.github/workflows/backend-health.yml) is a
+process-liveness-only probe; it does not certify database readiness or deployed
+functionality. Follow the [deployed verification guide](deployed-verification.md)
+before declaring a release or issue fixed on the live site. These CI jobs do not
+deploy.
 
 ## Diagnose a failure
 

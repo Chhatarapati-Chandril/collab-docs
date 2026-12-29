@@ -58,6 +58,14 @@ jobs:
           path: ci-artifacts/backend-build/
           if-no-files-found: error
           retention-days: 7
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect backend-unit
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-backend-unit
+          path: ci-artifacts/quality-summary/backend-unit/summary.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -84,6 +92,14 @@ jobs:
       - run: npm run build --prefix client
       - name: Isolated component tests and coverage gate
         run: bash scripts/ci/frontend-tests.sh
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect frontend
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-frontend
+          path: ci-artifacts/quality-summary/frontend/summary.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -143,6 +159,14 @@ jobs:
           mv ci-artifacts/backend-build/dist server/dist
       - name: Apply migrations, test real HTTP / WebSocket / durability and gate coverage
         run: bash scripts/ci/postgres-tests.sh
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect postgres
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-postgres
+          path: ci-artifacts/quality-summary/postgres/summary.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -215,6 +239,14 @@ jobs:
         run: npm run test:e2e
       - name: Require all browser journeys to execute and pass
         run: python3 scripts/ci/browser-report.py ci-artifacts/browser/results.json
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect browser
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-browser
+          path: ci-artifacts/quality-summary/browser/summary.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
@@ -274,3 +306,24 @@ jobs:
               exit 1
             fi
           done
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-backend-unit
+          path: ci-artifacts/quality-summary/backend-unit
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-frontend
+          path: ci-artifacts/quality-summary/frontend
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-postgres
+          path: ci-artifacts/quality-summary/postgres
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-browser
+          path: ci-artifacts/quality-summary/browser
+      - name: Consolidate and verify same-run engineering dashboard
+        run: python3 scripts/ci/quality-summary.py consolidate
