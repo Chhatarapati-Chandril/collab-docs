@@ -95,4 +95,22 @@ describe('Auth refresh lifecycle', () => {
         expect(err).toHaveBeenCalled();
         expect(auth.accessToken).toBeNull();
     });
+    it('temporary refresh failure preserves the previous session for collaboration recovery', async () => {
+        const login = auth.googleLogin('synthetic');
+        http.expectOne(`${environment.apiUrl}/auth/google`).flush({
+            data: { accessToken: 'previous', user: { id: 'user' } },
+        });
+        await login;
+        const error = vi.fn();
+        auth.refreshAccessToken$().subscribe({ error });
+        http.expectOne(refresh).flush({}, { status: 503, statusText: 'Temporarily unavailable' });
+        expect(error).toHaveBeenCalled();
+        expect(auth.accessToken).toBe('previous');
+        expect(auth.user()?.id).toBe('user');
+        const recovered = vi.fn();
+        auth.refreshAccessToken$().subscribe(recovered);
+        http.expectOne(refresh).flush({ data: { accessToken: 'new' } });
+        http.expectOne(me).flush({ data: { id: 'user' } });
+        expect(recovered).toHaveBeenCalledWith('new');
+    });
 });

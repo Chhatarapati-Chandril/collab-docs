@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { io } from 'socket.io-client';
+import * as Y from 'yjs';
 import { Auth } from './auth';
 import { Collab } from './collab';
 import { Notifications } from './notifications';
@@ -25,6 +26,7 @@ describe('Socket authentication on reconnect', () => {
         handshake: Handshake;
         disconnect: ReturnType<typeof vi.fn>;
         connect: ReturnType<typeof vi.fn>;
+        emit: ReturnType<typeof vi.fn>;
         handlers: Map<string, (...args: unknown[]) => void>;
     }[] = [];
     const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -38,14 +40,18 @@ describe('Socket authentication on reconnect', () => {
             const handlers = new Map<string, (...args: unknown[]) => void>();
             const disconnect = vi.fn();
             const connect = vi.fn();
-            sockets.push({ handshake: options.auth, disconnect, connect, handlers });
-            return {
+            const emit = vi.fn();
+            sockets.push({ handshake: options.auth, disconnect, connect, handlers, emit });
+            const fake = {
                 on: (event: string, handler: (...args: unknown[]) => void) =>
                     handlers.set(event, handler),
-                emit: vi.fn(),
+                emit,
                 connect,
                 disconnect,
-            } as unknown as ReturnType<typeof io>;
+                connected: true,
+                timeout: () => fake,
+            };
+            return fake as unknown as ReturnType<typeof io>;
         });
         TestBed.configureTestingModule({
             providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -142,5 +148,46 @@ describe('Socket authentication on reconnect', () => {
         sockets[0].handlers.get('access-revoked')!({ message: 'revoked' });
         expect(sockets[0].disconnect).toHaveBeenCalled();
         expect(sockets[0].connect).toHaveBeenCalledTimes(2);
+    });
+    it('keeps unacknowledged Yjs edits through transient authorization failure and replays after authorized sync', async () => {
+        vi.useFakeTimers();
+        const local = collab.connect('synthetic');
+        const socket = sockets[0];
+        const remote = new Y.Doc();
+        try {
+            const initial = Y.encodeStateAsUpdate(remote);
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(initial);
+            socket.handlers.get('session')!({ role: 'OWNER', isAnonymous: false });
+            local.getText('body').insert(0, 'pending');
+            expect(collab.hasPendingChanges()).toBe(true);
+            socket.handlers.get('access-unavailable')!({ message: 'Temporarily unavailable' });
+            socket.handlers.get('disconnect')!('io server disconnect');
+            expect(collab.accessRevoked()).toBe(false);
+            expect(collab.canEdit()).toBe(false);
+            expect(local.getText('body').toString()).toBe('pending');
+            const before = socket.emit.mock.calls.filter((x) => x[0] === 'update').length;
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(socket.connect).toHaveBeenCalledTimes(2);
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(initial);
+            expect(socket.emit.mock.calls.filter((x) => x[0] === 'update').length).toBe(before);
+            socket.handlers.get('session')!({ role: 'OWNER', isAnonymous: false });
+            const replay = socket.emit.mock.calls.filter((x) => x[0] === 'update').at(-1)!;
+            Y.applyUpdate(remote, replay[1] as Uint8Array);
+            expect(remote.getText('body').toString()).toBe('pending');
+            expect(collab.hasPendingChanges()).toBe(true);
+            const ack = replay[2] as (error: Error | null, accepted: boolean) => void;
+            ack(null, true);
+            expect(collab.hasPendingChanges()).toBe(false);
+            expect(collab.status()).toBe('connected');
+            socket.handlers.get('access-revoked')!({ message: 'revoked' });
+            await vi.advanceTimersByTimeAsync(60000);
+            expect(socket.connect).toHaveBeenCalledTimes(2);
+            expect(collab.accessRevoked()).toBe(true);
+        } finally {
+            remote.destroy();
+            vi.useRealTimers();
+        }
     });
 });

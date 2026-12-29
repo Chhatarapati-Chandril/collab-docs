@@ -8,7 +8,12 @@ import {
     WebSocketServer,
 } from '@nestjs/websockets';
 import { ConfigService } from '@nestjs/config';
-import { Logger, UnauthorizedException } from '@nestjs/common';
+import {
+    Logger,
+    NotFoundException,
+    ServiceUnavailableException,
+    UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Namespace, Socket } from 'socket.io';
 import * as Y from 'yjs';
@@ -70,10 +75,14 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
             }
 
             // Verify permissions via your CollabService logic
-            const { role, isAnonymous } = await this.collabService.authorizeUserForDocument(
-                userId,
-                docId,
-            );
+            let authorization: Awaited<ReturnType<CollabService['authorizeUserForDocument']>>;
+            try {
+                authorization = await this.collabService.authorizeUserForDocument(userId, docId);
+            } catch (error: unknown) {
+                this.handleAuthorizationFailure(client, docId, error);
+                return;
+            }
+            const { role, isAnonymous } = authorization;
 
             // Bind strongly-typed session metadata to the socket
             client.data = {
@@ -162,18 +171,29 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
             }
             return true;
         } catch (error: unknown) {
-            // Fail closed, including if the database cannot supply a reliable permission.
+            this.handleAuthorizationFailure(socket, docId, error);
+            return false;
+        }
+    }
+
+    private handleAuthorizationFailure(socket: CollabSocket, docId: string, error: unknown): void {
+        // Close the room connection while authorization is uncertain, never apply a write.
+        // Only a genuine permission/document denial is a terminal revocation.
+        if (error instanceof UnauthorizedException || error instanceof NotFoundException) {
             socket.data.accessRevoked = true;
             socket.emit('access-revoked', {
                 docId,
-                message: 'Your access to this document has been revoked or could not be verified.',
+                message: 'Your access to this document has been revoked.',
             });
-            socket.disconnect(true);
-            this.logger.warn(
-                `Document access no longer verified for user ${userId}: ${String(error)}`,
-            );
-            return false;
+        } else {
+            socket.emit('access-unavailable', {
+                docId,
+                message:
+                    'Collaboration is temporarily unavailable. Keep this tab open while local changes retry.',
+            });
+            this.logger.warn('Collaboration authorization temporarily unavailable');
         }
+        socket.disconnect(true);
     }
 
     // Broadcasts a deletion event and disconnects all users in a document room.
@@ -203,30 +223,30 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
     public async handleUpdate(
         @ConnectedSocket() client: CollabSocket,
         @MessageBody() updateBuffer: Buffer,
-    ): Promise<void> {
+    ): Promise<boolean> {
         const { docId, userRole, accessRevoked } = client.data ?? {};
 
         if (!docId || !userRole) {
             client.emit('error', { message: 'Socket state is uninitialized' });
-            return;
+            return false;
         }
 
         if (accessRevoked) {
             client.emit('error', { message: 'Access has been revoked' });
-            return;
+            return false;
         }
 
         // A write cannot rely solely on the role cached at connection time.
-        if (!(await this.refreshSocketAccess(client))) return;
+        if (!(await this.refreshSocketAccess(client))) return false;
 
         if (client.data.userRole === Permission.VIEWER) {
             client.emit('error', { message: 'Viewers cannot edit this document' });
-            return;
+            return false;
         }
 
         if (!Buffer.isBuffer(updateBuffer)) {
             client.emit('error', { message: 'Invalid payload structure' });
-            return;
+            return false;
         }
 
         try {
@@ -235,10 +255,16 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
             // Broadcast binary changes to all active room peers except sender
             client.to(docId).emit('update', updateBuffer);
+            return true;
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : String(error);
             this.logger.error(`Failed handling update for doc ${docId}: ${message}`);
-            client.emit('error', { message: 'Failed to process document update' });
+            if (error instanceof ServiceUnavailableException) {
+                this.handleAuthorizationFailure(client, docId, error);
+            } else {
+                client.emit('error', { message: 'Failed to process document update' });
+            }
+            return false;
         }
     }
 

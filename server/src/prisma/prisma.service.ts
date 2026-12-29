@@ -2,7 +2,6 @@ import { Injectable, OnModuleInit, OnApplicationShutdown, Logger } from '@nestjs
 import { PrismaClient } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
@@ -15,8 +14,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnAppli
             throw new Error('DATABASE_URL environment variable is missing!');
         }
 
-        const pool = new Pool({ connectionString: databaseUrl });
-        const adapter = new PrismaPg(pool);
+        // The adapter owns this pool and closes it on Prisma disconnect.
+        const adapter = new PrismaPg({ connectionString: databaseUrl });
 
         super({
             adapter,

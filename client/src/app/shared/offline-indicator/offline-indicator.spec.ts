@@ -11,7 +11,16 @@ describe('OfflineIndicator', () => {
         status.set('connecting');
         await TestBed.configureTestingModule({
             imports: [OfflineIndicator],
-            providers: [{ provide: Collab, useValue: { status } }],
+            providers: [
+                {
+                    provide: Collab,
+                    useValue: {
+                        status,
+                        errorMessage: signal<string | null>(null),
+                        hasPendingChanges: signal(false),
+                    },
+                },
+            ],
         }).compileComponents();
     });
 
@@ -33,7 +42,7 @@ describe('OfflineIndicator', () => {
         fixture.detectChanges();
         status.set('disconnected');
         fixture.detectChanges();
-        expect(host.textContent).toContain('No internet connection');
+        expect(host.textContent).toContain('Connection unavailable');
         status.set('connecting');
         fixture.detectChanges();
         expect(host.querySelector('.reconnecting')).not.toBeNull();

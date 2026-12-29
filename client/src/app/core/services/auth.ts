@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpContextToken, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
     defer,
@@ -146,6 +146,7 @@ export class Auth {
             if (this.inFlightRefresh) return this.inFlightRefresh;
 
             const version = this.sessionVersion;
+            const hadSession = this.accessTokenSig() !== null;
             const context = new HttpContext().set(SKIP_AUTH_RETRY, true);
             const request$ = this.http
                 .post<ApiResponse<RefreshResponse>>(
@@ -170,7 +171,14 @@ export class Auth {
                     }),
                     catchError((err: unknown) => {
                         if (this.inFlightRefresh === request$) this.inFlightRefresh = null;
-                        if (version === this.sessionVersion) this.clearSession();
+                        const transient =
+                            err instanceof HttpErrorResponse &&
+                            (err.status === 0 || err.status === 429 || err.status >= 500);
+                        // A temporary outage is not a logout. Keep the existing session
+                        // so collaboration can retain local changes and retry when DB returns.
+                        if (version === this.sessionVersion && !(hadSession && transient)) {
+                            this.clearSession();
+                        }
                         return throwError(() => err);
                     }),
                     finalize(() => {
