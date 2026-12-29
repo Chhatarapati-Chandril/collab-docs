@@ -15,6 +15,8 @@ export class OfflineIndicator {
     readonly OFFLINE_INDICATOR_CONSTANTS = OFFLINE_INDICATOR_CONSTANTS;
 
     readonly status = this.collab.status;
+    readonly errorMessage = this.collab.errorMessage;
+    readonly hasPendingChanges = this.collab.hasPendingChanges;
 
     // Latch: flips to true the first time the socket reaches 'connected'.
     // The banner must not show on the initial connecting → connected handshake —
@@ -30,6 +32,8 @@ export class OfflineIndicator {
     }
 
     readonly isVisible = computed(
-        () => this.hasConnectedOnce() && this.collab.status() !== 'connected',
+        () =>
+            (this.hasConnectedOnce() && this.collab.status() !== 'connected') ||
+            !!this.errorMessage(),
     );
 }

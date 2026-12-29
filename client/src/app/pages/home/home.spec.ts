@@ -1,0 +1,177 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { Router, provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Home } from './home';
+import { HOME_CONSTANTS } from './home.constants';
+import { Document } from '../../core/models/doc.model';
+import { environment } from '../../../environments/environment';
+
+describe('Rendered document dashboard', () => {
+    let fixture: ComponentFixture<Home>;
+    let http: HttpTestingController;
+    let host: HTMLElement;
+    let navigate: ReturnType<typeof vi.spyOn>;
+    let result: Subject<unknown>;
+    const open = vi.fn();
+    const snack = vi.fn();
+    const url = `${environment.apiUrl}/docs`;
+    const owned: Document = {
+        id: 'owned',
+        title: 'My document',
+        ownerId: 'me',
+        isAnonymous: false,
+        publicAccess: null,
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-02',
+    };
+    const shared: Document = {
+        ...owned,
+        id: 'shared',
+        title: 'Shared document',
+        ownerId: 'others',
+        owner: { id: 'others', displayName: 'Other User' },
+        permission: 'VIEWER',
+        updatedAt: '2026-02-01',
+    };
+    const refresh = (ownedDocs = [owned], sharedDocs = [shared]) =>
+        http
+            .expectOne(url)
+            .flush({
+                data: {
+                    myDocuments: { count: ownedDocs.length, documents: ownedDocs },
+                    sharedWithMe: { count: sharedDocs.length, documents: sharedDocs },
+                },
+            });
+    const render = async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        await fixture.whenStable();
+        fixture.detectChanges();
+    };
+    const titles = () =>
+        Array.from(host.querySelectorAll('.doc-title,.list-title'), (el) => el.textContent?.trim());
+    const toggle = (label: string) =>
+        Array.from(host.querySelectorAll<HTMLButtonElement>('mat-button-toggle button'))
+            .find(
+                (el) => el.textContent?.trim() === label || el.getAttribute('aria-label') === label,
+            )!
+            .click();
+    beforeEach(async () => {
+        localStorage.removeItem(HOME_CONSTANTS.viewModeKey);
+        open.mockReset();
+        snack.mockClear();
+        result = new Subject();
+        open.mockReturnValue({ afterClosed: () => result.asObservable() });
+        TestBed.configureTestingModule({
+            imports: [Home],
+            providers: [
+                provideRouter([]),
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: MatDialog, useValue: { open } },
+                { provide: MatSnackBar, useValue: { open: snack } },
+            ],
+        });
+        TestBed.overrideComponent(Home, {
+            add: {
+                providers: [
+                    { provide: MatSnackBar, useValue: { open: snack } },
+                    { provide: MatDialog, useValue: { open } },
+                ],
+            },
+        });
+        http = TestBed.inject(HttpTestingController);
+        navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        fixture = TestBed.createComponent(Home);
+        host = fixture.nativeElement;
+        fixture.detectChanges();
+    });
+    afterEach(() => {
+        result.complete();
+        http.verify();
+        TestBed.resetTestingModule();
+        localStorage.removeItem(HOME_CONSTANTS.viewModeKey);
+    });
+    it('renders loading, sorted documents and owned/shared filters; opens a selected document', async () => {
+        expect(host.querySelector('.center-spinner')).not.toBeNull();
+        refresh();
+        await render();
+        expect(titles()).toEqual(['Shared document', 'My document']);
+        expect(host.textContent).toContain('Viewer');
+        toggle('Owned by me');
+        fixture.detectChanges();
+        expect(titles()).toEqual(['My document']);
+        toggle('Shared with me');
+        fixture.detectChanges();
+        expect(titles()).toEqual(['Shared document']);
+        host.querySelector<HTMLElement>('.doc-card-grid')!.click();
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/editor', 'shared']);
+    });
+    it('renders the appropriate shared empty state and persists list mode', async () => {
+        refresh([owned], []);
+        await render();
+        toggle('Shared with me');
+        fixture.detectChanges();
+        expect(host.textContent).toContain(HOME_CONSTANTS.emptyStateShared);
+        toggle('All');
+        toggle('List view');
+        fixture.detectChanges();
+        expect(host.querySelector('.doc-list')).not.toBeNull();
+        expect(localStorage.getItem(HOME_CONSTANTS.viewModeKey)).toBe('list');
+    });
+    it('navigates only after successful blank creation and surfaces creation failure', async () => {
+        refresh();
+        await render();
+        const first = fixture.componentInstance.onCreateBlank();
+        const req = http.expectOne(url);
+        expect(req.request.method).toBe('POST');
+        req.flush({ data: { ...owned, id: 'new' } });
+        await first;
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/editor', 'new']);
+        const fail = fixture.componentInstance.onCreateBlank();
+        http.expectOne(url).flush({}, { status: 503, statusText: 'Unavailable' });
+        await fail;
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(snack).toHaveBeenCalledWith('Failed to create document', 'Close', expect.anything());
+    });
+    it('optimistic rename rolls back on server rejection', async () => {
+        refresh();
+        await render();
+        fixture.componentInstance.onRename(owned);
+        result.next('New title');
+        fixture.detectChanges();
+        expect(titles()).toContain('New title');
+        const failed = http.expectOne(url + '/owned');
+        expect(failed.request.method).toBe('PATCH');
+        expect(failed.request.body).toEqual({ title: 'New title' });
+        failed.flush({}, { status: 403, statusText: 'Forbidden' });
+        await render();
+        expect(titles()).toContain('My document');
+        expect(titles()).not.toContain('New title');
+    });
+    it('never deletes on cancel, and removes the confirmed document only after server success', async () => {
+        refresh();
+        await render();
+        fixture.componentInstance.onDelete('owned');
+        result.next(false);
+        result.complete();
+        http.expectNone(url + '/owned');
+        result = new Subject();
+        open.mockReturnValue({ afterClosed: () => result.asObservable() });
+        fixture.componentInstance.onDelete('owned');
+        result.next(true);
+        const req = http.expectOne(url + '/owned');
+        expect(req.request.method).toBe('DELETE');
+        expect(titles()).toContain('My document');
+        req.flush({ data: null });
+        await Promise.resolve();
+        await Promise.resolve();
+        refresh([], [shared]);
+        await render();
+        expect(titles()).toEqual(['Shared document']);
+    });
+});

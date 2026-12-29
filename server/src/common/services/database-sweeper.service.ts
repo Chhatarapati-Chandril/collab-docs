@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../../prisma/prisma.service';
+import { PENDING_ACCESS_REQUEST } from '../constants/notifications.constants';
 
 @Injectable()
 export class DatabaseSweeperService {
@@ -18,7 +19,7 @@ export class DatabaseSweeperService {
             where: { expiresAt: { lt: new Date() } },
         });
 
-        // 2. Delete READ notifications older than 7 days
+        // 2. Delete old read notifications, but preserve unresolved access decisions.
         const sevenDaysAgo = new Date();
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
@@ -26,6 +27,7 @@ export class DatabaseSweeperService {
             where: {
                 isRead: true,
                 createdAt: { lt: sevenDaysAgo },
+                NOT: PENDING_ACCESS_REQUEST,
             },
         });
 

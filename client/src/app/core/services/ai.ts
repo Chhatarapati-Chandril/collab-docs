@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
+import { Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ApiResponse } from '../models/api-response.model';
 import { AiActionPayload, AiChatPayload, AiResponse } from '../models/ai.model';
@@ -17,6 +18,7 @@ export interface StreamCallbacks {
 export class Ai {
     private http = inject(HttpClient);
     private authService = inject(Auth);
+    private router = inject(Router);
     private baseUrl = `${environment.apiUrl}/ai`;
 
     async executeAction(payload: AiActionPayload): Promise<AiResponse> {
@@ -55,24 +57,47 @@ export class Ai {
         callbacks: StreamCallbacks,
         signal?: AbortSignal,
     ): Promise<void> {
-        const headers: Record<string, string> = {
-            'Content-Type': 'application/json',
-            Accept: 'text/event-stream',
-        };
-
-        const token = this.authService.accessToken;
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
-
-        try {
-            const response = await fetch(url, {
+        const send = (token: string | null) => {
+            const headers: Record<string, string> = {
+                'Content-Type': 'application/json',
+                Accept: 'text/event-stream',
+            };
+            if (token) headers['Authorization'] = `Bearer ${token}`;
+            return fetch(url, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(body),
                 signal,
                 credentials: 'include',
             });
+        };
+
+        try {
+            signal?.throwIfAborted();
+            const originalToken = this.authService.accessToken;
+            const generation = this.authService.sessionGeneration;
+            let response = await send(originalToken);
+            if (response.status === 401) {
+                // Retry only the initial unauthorized response, never after
+                // consuming stream chunks. Cancellation releases this waiter
+                // without cancelling a cookie rotation shared by other calls.
+                await response.body?.cancel();
+                signal?.throwIfAborted();
+                const refresh$ = this.authService.refreshRejectedToken$(originalToken, generation);
+                let token: string;
+                try {
+                    token = await firstValueFrom(
+                        signal ? refresh$.pipe(takeUntil(fromEvent(signal, 'abort'))) : refresh$,
+                    );
+                } catch (err) {
+                    if (!signal?.aborted && !this.authService.isAuthenticated()) {
+                        void this.router.navigate(['/login']);
+                    }
+                    throw err;
+                }
+                signal?.throwIfAborted();
+                response = await send(token);
+            }
 
             if (!response.ok) {
                 let errorMsg = `Server returned ${response.status}: ${response.statusText}`;

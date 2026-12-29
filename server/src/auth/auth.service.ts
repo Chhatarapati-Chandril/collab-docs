@@ -110,7 +110,12 @@ export class AuthService {
 
     async refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
         try {
-            const payload = this.tokenService.verifyRefreshToken(refreshToken);
+            let payload: ReturnType<TokenService['verifyRefreshToken']>;
+            try {
+                payload = this.tokenService.verifyRefreshToken(refreshToken);
+            } catch {
+                throw new UnauthorizedException('Invalid refresh token');
+            }
 
             const hashedRefreshToken = this.hashService.hashToken(refreshToken);
 
@@ -123,8 +128,8 @@ export class AuthService {
             }
 
             if (storedToken.expiresAt <= new Date()) {
-                await this.prisma.refreshToken.delete({
-                    where: { id: storedToken.id },
+                await this.prisma.refreshToken.deleteMany({
+                    where: { id: storedToken.id, token: hashedRefreshToken },
                 });
                 throw new UnauthorizedException('Refresh token has expired');
             }
@@ -160,20 +165,20 @@ export class AuthService {
 
             const newHashedRefreshToken = this.hashService.hashToken(newRefreshToken);
 
-            await this.prisma.$transaction([
-                this.prisma.refreshToken.delete({
-                    where: {
-                        id: storedToken.id,
-                    },
-                }),
-                this.prisma.refreshToken.create({
-                    data: {
-                        token: newHashedRefreshToken,
-                        userId: user.id,
-                        expiresAt,
-                    },
-                }),
-            ]);
+            // Atomic compare-and-swap: a concurrent refresh can only consume
+            // the old hash once. An already-rotated or revoked session is 401.
+            const rotated = await this.prisma.refreshToken.updateMany({
+                where: {
+                    id: storedToken.id,
+                    token: hashedRefreshToken,
+                    userId: user.id,
+                    expiresAt: { gt: new Date() },
+                },
+                data: { token: newHashedRefreshToken, expiresAt },
+            });
+            if (rotated.count !== 1) {
+                throw new UnauthorizedException('Invalid refresh token');
+            }
 
             return {
                 accessToken: newAccessToken,

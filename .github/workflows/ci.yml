@@ -1,0 +1,329 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24.24.0
+
+jobs:
+  backend:
+    name: Backend validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+      DIRECT_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies and generate Prisma client
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/prisma generate
+      - run: npm run lint --prefix server
+      - run: npm run build --prefix server
+      - name: Check report validator
+        run: python3 -m unittest discover -s scripts/ci -p '*_test.py'
+      - name: Unit tests and coverage gate
+        run: bash scripts/ci/backend-unit.sh
+      - name: Package the exact validated backend
+        run: |
+          mkdir -p ci-artifacts/backend-build
+          cp -r server/dist ci-artifacts/backend-build/
+          cd ci-artifacts/backend-build
+          git rev-parse HEAD > commit.txt
+          find dist -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: validated-backend
+          path: ci-artifacts/backend-build/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect backend-unit
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-backend-unit
+          path: ci-artifacts/quality-summary/backend-unit/summary.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: backend-unit-reports
+          path: ci-artifacts/backend-unit/
+          if-no-files-found: warn
+          retention-days: 14
+
+  frontend:
+    name: Frontend validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --prefix client --no-audit --no-fund
+      - run: npm run lint --prefix client
+      - run: npm run build --prefix client
+      - name: Isolated component tests and coverage gate
+        run: bash scripts/ci/frontend-tests.sh
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect frontend
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-frontend
+          path: ci-artifacts/quality-summary/frontend/summary.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: frontend-reports
+          path: ci-artifacts/frontend/
+          if-no-files-found: warn
+          retention-days: 14
+
+  postgres:
+    name: PostgreSQL integration
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: collabdocs_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d collabdocs_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+      DIRECT_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+      TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies and generate Prisma client
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/prisma generate
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: validated-backend
+          path: ci-artifacts/backend-build
+      - name: Verify build identity and checksums
+        run: |
+          cd ci-artifacts/backend-build
+          test "$(cat commit.txt)" = "$(git rev-parse HEAD)"
+          sha256sum -c SHA256SUMS
+          cd ../..
+          test ! -e server/dist
+          mv ci-artifacts/backend-build/dist server/dist
+      - name: Apply migrations, test real HTTP / WebSocket / durability and gate coverage
+        run: bash scripts/ci/postgres-tests.sh
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect postgres
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-postgres
+          path: ci-artifacts/quality-summary/postgres/summary.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: postgres-reports
+          path: ci-artifacts/postgres/
+          if-no-files-found: warn
+          retention-days: 14
+
+  browser:
+    name: Browser end-to-end
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: collabdocs_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d collabdocs_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+      DIRECT_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+      TEST_DATABASE_URL: postgresql://test:test@127.0.0.1:5432/collabdocs_test
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+      - name: Install backend dependencies
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/prisma generate
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: validated-backend
+          path: ci-artifacts/backend-build
+      - name: Verify exact backend build and migrate disposable PostgreSQL
+        run: |
+          cd ci-artifacts/backend-build
+          test "$(cat commit.txt)" = "$(git rev-parse HEAD)"
+          sha256sum -c SHA256SUMS
+          cd ../..
+          test ! -e server/dist
+          mv ci-artifacts/backend-build/dist server/dist
+          cd server
+          ./node_modules/.bin/prisma migrate deploy
+      - name: Install and build loopback-only Angular E2E app
+        working-directory: client
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build:e2e
+          npx --no-install playwright install --with-deps chromium
+      - name: Run real Chromium browser journeys
+        working-directory: client
+        run: npm run test:e2e
+      - name: Require all browser journeys to execute and pass
+        run: python3 scripts/ci/browser-report.py ci-artifacts/browser/results.json
+      - name: Create validated stage dashboard summary
+        run: python3 scripts/ci/quality-summary.py collect browser
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: quality-summary-browser
+          path: ci-artifacts/quality-summary/browser/summary.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: browser-e2e-report
+          path: ci-artifacts/browser/
+          if-no-files-found: warn
+          retention-days: 14
+
+  dependency_report:
+    name: Dependency advisories (informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: python3 scripts/ci/dependency-report.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always()
+        with:
+          name: dependency-advisories
+          path: ci-artifacts/dependency-audit/
+          if-no-files-found: warn
+          retention-days: 14
+
+  quality_gate:
+    name: Quality gate
+    needs: [backend, frontend, postgres, browser, dependency_report]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BACKEND: ${{ needs.backend.result }}
+      FRONTEND: ${{ needs.frontend.result }}
+      POSTGRES: ${{ needs.postgres.result }}
+      BROWSER: ${{ needs.browser.result }}
+      ADVISORIES: ${{ needs.dependency_report.result }}
+    steps:
+      - name: Require every functional stage to succeed
+        run: |
+          {
+            echo '### Quality gate'
+            echo '| Stage | Result | Required |'
+            echo '| --- | --- | --- |'
+            echo "| Backend validation | $BACKEND | Yes |"
+            echo "| Frontend validation | $FRONTEND | Yes |"
+            echo "| PostgreSQL integration | $POSTGRES | Yes |"
+            echo "| Browser end-to-end | $BROWSER | Yes |"
+            echo "| Dependency advisories | $ADVISORIES | Informational |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for result in "$BACKEND" "$FRONTEND" "$POSTGRES" "$BROWSER"; do
+            if [ "$result" != success ]; then
+              echo "::error::Functional stage failed, was cancelled, or was skipped."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-backend-unit
+          path: ci-artifacts/quality-summary/backend-unit
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-frontend
+          path: ci-artifacts/quality-summary/frontend
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-postgres
+          path: ci-artifacts/quality-summary/postgres
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: quality-summary-browser
+          path: ci-artifacts/quality-summary/browser
+      - name: Consolidate and verify same-run engineering dashboard
+        run: python3 scripts/ci/quality-summary.py consolidate

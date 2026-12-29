@@ -1,12 +1,15 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { NOTIFICATION_CONSTANTS } from '../common/constants/notifications.constants';
+import {
+    NOTIFICATION_CONSTANTS,
+    PENDING_ACCESS_REQUEST,
+} from '../common/constants/notifications.constants';
 
 @Injectable()
 export class NotificationsService {
     constructor(private readonly prisma: PrismaService) {}
 
-    // Shows ALL unread notifications, but only read notifications from the last n days
+    // Shows unread and pending access requests, plus recently read notifications.
     async getUserNotifications(userId: string) {
         const notificationCutoffDate = new Date();
         notificationCutoffDate.setDate(
@@ -18,6 +21,7 @@ export class NotificationsService {
                 toUserId: userId,
                 OR: [
                     { isRead: false },
+                    PENDING_ACCESS_REQUEST,
                     { isRead: true, createdAt: { gte: notificationCutoffDate } },
                 ],
             },

@@ -7,7 +7,11 @@ import type { UpdateCoverDto } from './dto/update-cover.dto';
 import { DocumentResponseDto } from './dto/document-response.dto';
 import { GetDocumentsResponseDto } from './dto/get-documents-response.dto';
 import { DOC_CONSTANTS } from '../common/constants/doc.constants';
-import { PERMISSION_LEVELS, PERMISSION_MESSAGES } from '../common/constants/permission.constants';
+import {
+    effectiveDocumentPermission,
+    PERMISSION_LEVELS,
+    PERMISSION_MESSAGES,
+} from '../common/constants/permission.constants';
 import { CollabGateway } from '../collab/collab.gateway';
 import { CloudinaryService, CloudinaryUploadResult } from '../cloudinary/cloudinary.service';
 import 'multer';
@@ -215,7 +219,7 @@ export class DocsService {
 
     private async verifyPermission(
         userId: string,
-        document: { id: string; ownerId: string },
+        document: { id: string; ownerId: string; publicAccess: Permission | null },
         requiredPermission: Permission,
     ): Promise<void> {
         if (document.ownerId === userId) {
@@ -236,10 +240,13 @@ export class DocsService {
             },
         });
 
-        if (
-            !permission ||
-            PERMISSION_LEVELS[permission.permission] < PERMISSION_LEVELS[requiredPermission]
-        ) {
+        const role = effectiveDocumentPermission(
+            userId,
+            document.ownerId,
+            permission?.permission,
+            document.publicAccess,
+        );
+        if (!role || PERMISSION_LEVELS[role] < PERMISSION_LEVELS[requiredPermission]) {
             throw new ForbiddenException(PERMISSION_MESSAGES[requiredPermission]);
         }
     }

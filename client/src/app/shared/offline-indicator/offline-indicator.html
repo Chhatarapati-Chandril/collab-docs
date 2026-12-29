@@ -9,10 +9,14 @@
         </mat-icon>
         <span>
             {{
-                status() === 'connecting'
-                    ? OFFLINE_INDICATOR_CONSTANTS.connectingMessage
-                    : OFFLINE_INDICATOR_CONSTANTS.disconnectedMessage
+                errorMessage() ||
+                    (status() === 'connecting'
+                        ? OFFLINE_INDICATOR_CONSTANTS.connectingMessage
+                        : OFFLINE_INDICATOR_CONSTANTS.disconnectedMessage)
             }}
+            @if (hasPendingChanges()) {
+                <span> Pending local changes — keep this tab open.</span>
+            }
         </span>
     </div>
 }

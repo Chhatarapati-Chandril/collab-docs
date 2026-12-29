@@ -4,7 +4,8 @@ import { firstValueFrom, Subject } from 'rxjs';
 import { ApiResponse } from '../models/api-response.model';
 import { AppNotification } from '../models/notification.model';
 import { environment } from '../../../environments/environment';
-import { Socket } from 'socket.io-client';
+import { Auth } from './auth';
+import { io, Socket } from 'socket.io-client';
 
 @Injectable({ providedIn: 'root' })
 export class Notifications {
@@ -43,6 +44,7 @@ export class Notifications {
     // --- Real-time & Browser Notifications ---
 
     private socket: Socket | null = null;
+    private auth = inject(Auth);
     private zone = inject(NgZone);
 
     async requestNotificationPermission(): Promise<void> {
@@ -74,25 +76,61 @@ export class Notifications {
         };
     }
 
-    connectSocket(token: string) {
+    connectSocket(_token: string) {
         if (this.socket) return;
-        import('socket.io-client').then(({ io }) => {
-            this.socket = io(`${environment.socketUrl}/user`, {
-                auth: { token },
-            });
-
-            this.socket.on('notification', (notif: AppNotification) => {
-                this.zone.run(() => {
-                    this.unreadCount.update((c) => c + 1);
-                    this.showBrowserNotification(notif);
-                    this.newNotification$.next(notif);
-                });
+        const generation = this.auth.sessionGeneration;
+        let attemptedToken: string | null = null;
+        let retriedAuth = false;
+        const socket = io(`${environment.socketUrl}/user`, {
+            autoConnect: false,
+            auth: (callback) => {
+                void firstValueFrom(this.auth.socketToken$()).then(
+                    (token) => {
+                        if (this.socket === socket) {
+                            attemptedToken = token;
+                            callback({ token });
+                        }
+                    },
+                    () => {
+                        if (this.socket === socket) this.disconnectSocket();
+                    },
+                );
+            },
+        });
+        this.socket = socket;
+        // This gateway disconnects the namespace explicitly on auth failure.
+        // A transport disconnect is handled by Socket.IO's own reconnect.
+        socket.on('disconnect', (reason) => {
+            if (reason !== 'io server disconnect') {
+                retriedAuth = false;
+                return;
+            }
+            if (retriedAuth || this.socket !== socket || !this.auth.accessToken) return;
+            retriedAuth = true;
+            void firstValueFrom(this.auth.refreshRejectedToken$(attemptedToken, generation)).then(
+                () => {
+                    if (this.socket === socket && this.auth.accessToken) socket.connect();
+                },
+                () => {
+                    if (this.socket === socket) this.disconnectSocket();
+                },
+            );
+        });
+        socket.on('notification', (notif: AppNotification) => {
+            if (this.socket !== socket) return;
+            retriedAuth = false;
+            this.zone.run(() => {
+                this.unreadCount.update((c) => c + 1);
+                this.showBrowserNotification(notif);
+                this.newNotification$.next(notif);
             });
         });
+        socket.connect();
     }
 
     disconnectSocket() {
-        this.socket?.disconnect();
+        const socket = this.socket;
         this.socket = null;
+        socket?.disconnect();
     }
 }

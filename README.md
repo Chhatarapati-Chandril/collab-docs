@@ -8,11 +8,16 @@
 
 A collaborative document workspace with real-time rich-text editing, granular access control, live presence, and an integrated AI writing assistant.
 
-[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [Report an issue](https://github.com/Chhatarapati-Chandril/collab-docs/issues)
+[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md)
 
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-CRDT-4A90D9) ![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)
 
-[![Production health monitor](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml/badge.svg)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml)
+[![Latest main CI run](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest production monitor run](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml/badge.svg?branch=main)](https://github.com/Chhatarapati-Chandril/collab-docs/actions/workflows/backend-health.yml)
+
+[Pull requests & checks](https://github.com/Chhatarapati-Chandril/collab-docs/pulls) · [CI runs & reports](https://github.com/Chhatarapati-Chandril/collab-docs/actions) · [Issue tracker](https://github.com/Chhatarapati-Chandril/collab-docs/issues) · [Deployment verification](docs/deployed-verification.md)
+
+<sub>Badges describe workflow runs, not real-time uptime or deployed revisions. Main CI has no status until its first run; see the handbook to verify a release.</sub>
 
 </div>
 
@@ -77,7 +82,7 @@ flowchart LR
 2. The gateway authenticates the token, resolves document access, joins the document room, and sends the current Yjs state and session role.
 3. Quill binds to a local Yjs document. Local binary updates flow through the gateway, which rejects updates from viewer sessions and broadcasts accepted updates to room peers.
 4. Yjs awareness messages carry cursor and presence information independently of persisted document data.
-5. While a document is active, the backend attempts to persist a binary snapshot every 15 seconds. A final save is attempted when the room becomes empty, before the in-memory document is released.
+5. While a document is active, the backend checks every 15 seconds for unsaved edits. Checkpoints serialize per document; a final flush completes before eviction or graceful shutdown. An unchanged document does not write a snapshot.
 
 ### Permission model
 
@@ -201,7 +206,8 @@ npm start
 | Web application | `http://localhost:4200` |
 | REST API base | `http://localhost:3000/api/v1` |
 | Swagger (non-production only) | `http://localhost:3000/api/docs` |
-| Database-aware health check | `http://localhost:3000/api/v1/health` |
+| Process liveness (no database query) | `http://localhost:3000/api/v1/health/live` |
+| Database-aware readiness | `http://localhost:3000/api/v1/health` |
 
 ## API and WebSocket interfaces
 
@@ -215,7 +221,7 @@ REST routes are prefixed with `/api/v1`. For request and response schemas, use l
 | Sharing | `POST /share/email`, `POST /share/request-access`, `PATCH /share/resolve-request/:notificationId` |
 | Notifications | `GET /notifications`, `PATCH /notifications/:id/read` |
 | AI | `POST /ai/action`, `POST /ai/chat`, `POST /ai/action/stream`, `POST /ai/chat/stream` |
-| Health | `GET /health` |
+| Health | `GET /health/live` (process), `GET /health` (database readiness) |
 
 | Socket.IO namespace | Purpose | Event examples |
 | :--- | :--- | :--- |
@@ -245,7 +251,9 @@ collab-docs/
 │       ├── cloudinary/         # Cover image integration
 │       └── common/             # Shared validation, logging and utilities
 ├── wiki/                      # Additional architecture material
-├── .github/workflows/         # Production health monitoring
+├── docs/                      # Engineering, CI, browser and deployed-verification guides
+├── scripts/ci/                # Reproducible report gates and coverage baseline
+├── .github/workflows/         # CI pipeline and production health monitoring
 └── LICENSE
 ```
 
@@ -259,9 +267,16 @@ npm run build --prefix server       # Compile NestJS
 npm run build --prefix client       # Production Angular build
 ```
 
-The server provides Jest scripts (`npm test --prefix server`, `npm run test:cov --prefix server`) and the client provides Angular/Vitest (`npm test --prefix client`). These are configured entry points, but the repository does not currently contain tracked unit or integration spec files. A complete automated regression suite is not yet established; the root `npm test` is a placeholder.
+| Suite | Coverage | Run from repository root |
+| :--- | :--- | :--- |
+| Backend unit tests | Authentication, permission rules, error redaction, hashing and AI prompt contracts | `npm test --prefix server -- --runInBand` |
+| Angular component tests | Angular components and services: auth, dashboard, editor, sharing, notifications, recovery and AI | `npm test --prefix client -- --watch=false` |
+| PostgreSQL integration | Auth, token rotation/logout, document CRUD and roles, sharing, access requests, notifications, real Socket.IO/Yjs traffic and snapshot persistence | See the [isolated database setup](server/test/README.md). |
+| Browser E2E | Actual Chromium: protected route, editor persistence and two-user collaboration with a live role change | See the [Chromium guide](docs/browser-e2e.md). |
 
-The [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled API/database probe, not a build or test pipeline. Husky runs formatting and linting on commits.
+The [Build and test workflow](.github/workflows/ci.yml) validates backend and frontend in parallel, then runs genuine PostgreSQL integration and Chromium browser tests against the validated backend build. The final **Quality gate** requires every functional stage to pass and provides a consolidated engineering dashboard with tested revision, verified test counts, actual/floor coverage and artifact links. No production credentials are required. See [CI pipeline, coverage baselines and troubleshooting](docs/ci.md) for the complete graph and exact commands. Inspect the reports attached to your specific Actions run for measured coverage; no aggregate coverage percentage is claimed. Do not use the root `npm test` placeholder as test evidence.
+
+The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled process-liveness probe; it does not query PostgreSQL. Use the database-aware readiness endpoint for on-demand verification, not frequent host probes. Husky runs formatting and linting on commits.
 
 ### Manual smoke test
 
