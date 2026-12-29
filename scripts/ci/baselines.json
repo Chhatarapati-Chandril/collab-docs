@@ -403,7 +403,8 @@
           },
           "branches": {
             "covered": 687,
-            "total": 1070
+            "total": 1071,
+            "min_covered": 687
           }
         }
       }
@@ -524,5 +525,32 @@
   },
   "measuredRelease": "8557b96d017969be1279ae5447d413f831eceba0",
   "measurement": "Node 24.24.0, PostgreSQL 17.12; lowest observed ratio between two integration/frontend executions; backend unit measured once.",
-  "backendExpansionMeasurement": "Node 24.24.0 and PostgreSQL 17.12; repeated final real PostgreSQL suites twice; backend unit measured twice. Production dist excludes *.spec.ts, so only unexecuted compiled test artifacts were removed from PostgreSQL coverage inventory; no old ratio floor lowered. Frontend baseline unchanged."
+  "backendExpansionMeasurement": "Node 24.24.0 and PostgreSQL 17.12; repeated final real PostgreSQL suites twice; backend unit measured twice. Production dist excludes *.spec.ts, so only unexecuted compiled test artifacts were removed from PostgreSQL coverage inventory; no old ratio floor lowered. Frontend baseline unchanged.",
+  "nativeIntegrationBranchFloorMeasurement": {
+    "scope": "Native Node 24.24.0 integration branches only, PostgreSQL 17.12; server runtime source, server lockfile and build configuration unchanged between #36 and release #37.",
+    "evidence": [
+      {
+        "run": 52467272201,
+        "job": 162310546265,
+        "covered": 687,
+        "total": 1070
+      },
+      {
+        "run": 52469045393,
+        "attempt": 1,
+        "job": 162316402103,
+        "covered": 687,
+        "total": 1071
+      },
+      {
+        "run": 52469045393,
+        "attempt": 2,
+        "job": 162317434339,
+        "covered": 687,
+        "total": 1070
+      }
+    ],
+    "observation": "On the exact same docs-only commit the first and once-rerun reports differed by one denominator counter; only my-logger.service.js branch percentage changed, with identical covered integration counter count, all tests passing and unchanged line and function coverage. No loss of hits accepted.",
+    "policy": "Require both at least 687 hit counters and the lowest actually observed ratio 687/1071 (64.15%), above the original 576/933 floor. No change to any other metric, source inventory or required test identity."
+  }
 }

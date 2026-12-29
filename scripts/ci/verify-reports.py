@@ -134,6 +134,18 @@ def compare_coverage(observed, expected, name):
     require(not missing, f"{name}: required coverage source(s) missing: {sorted(missing)}")
     for metric, value in observed["metrics"].items():
         baseline = expected["metrics"][metric]
+        # Opt in only for a measured unstable instrumentation denominator.
+        # An equal/higher ratio may never hide a loss of covered counters.
+        if "min_covered" in baseline:
+            minimum = baseline["min_covered"]
+            require(
+                type(minimum) is int and baseline["covered"] <= minimum <= baseline["total"],
+                f"{name}: {metric} invalid covered-count floor",
+            )
+            require(
+                value["covered"] >= minimum,
+                f"{name}: {metric} covered-count regressed: {value['covered']} below {minimum}",
+            )
         require(
             value["covered"] * baseline["total"] >= baseline["covered"] * value["total"],
             f"{name}: {metric} coverage regressed: {value['covered']}/{value['total']} below {baseline['covered']}/{baseline['total']}",

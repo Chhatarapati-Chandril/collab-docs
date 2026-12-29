@@ -54,8 +54,8 @@ file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
 The 115 unit/component/integration tests and three required real browser
-journeys give 118 product tests. The Python report validators have eight
-additional infrastructure checks (five existing and three browser checks).
+journeys give 118 product tests. The Python report validators have twelve
+additional infrastructure checks, including four explicit native branch-floor controls.
 
 All product-suite coverage floors remeasured after test expansions based on
 release `87c9e9bf`, using Node 24.24.0 and real PostgreSQL 17.12. Backend and
@@ -69,7 +69,7 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 25 | 9.81% | 8.33% | 10.33% | 10.06% |
 | Angular Vitest TS | 58 | 50.95% | 47.15% | 42.32% | 50.84% |
-| PostgreSQL HTTP/socket/fence compiled JS | 26 | n/a | 64.21% | 88.57% | 87.55% |
+| PostgreSQL HTTP/socket/fence compiled JS | 26 | n/a | 64.15%* | 88.57% | 87.55% |
 | PostgreSQL durability compiled JS | 6 | n/a | 53.29% | 60.32% | 58.72% |
 | Playwright real Chromium journeys | 3 | n/a | n/a | n/a | n/a |
 
@@ -78,6 +78,20 @@ not total-project coverage. Unit and integration scopes differ, so don't average
 them. Integration reports use native Node V8 coverage over all compiled backend
 JS (including unloaded files); frontend uses instrumented `src/app/**/*.ts`
 excluding test files. The baseline's raw ratios are compared without rounding.
+**Native integration branch floor (*)**: actual Node 24.24.0 / PostgreSQL 17.12
+reports for unchanged backend code were 687/1070 in [#36 CI](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52467272201)
+and 687/1071 in the first [#40 docs-only CI attempt](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52469045393/attempts/1).
+Every integration and durability test passed (26 + 6); logs differed only in
+`my-logger.service.js` branch percentage (65.91% vs 64.44%), with unchanged line
+and function reports, uncovered line ranges, and 687 total hit branches.
+A single [rerun of #40](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52469045393/attempts/2)
+on the same revision returned 687/1070. The native integration branch baseline
+therefore requires **both ≥687 covered counters and ≥687/1071 (64.15%)**,
+the worst genuine measured ratio, still above the earlier 576/933 ratio.
+Dropping even one covered counter fails even with a better ratio; 687/1072
+also fails. This is not a general tolerance or a retry-to-green policy. No
+other metric, required test or source inventory changed.
+
 Add coverage and raise the baseline when coverage improves; a source/test
 rename or deliberate scope change requires explicit reviewed baseline changes
 with measured before/after evidence. Never lower the baseline merely to pass a
