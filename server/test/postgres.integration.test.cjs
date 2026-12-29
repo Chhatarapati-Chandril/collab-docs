@@ -191,7 +191,7 @@ after(async () => {
 });
 
 test('database health, Google identity verification and guarded routes', async () => {
-    const health = await request(server).get('/api/v1/health').expect(200);
+    const health = await request(server).get('/api/v1/health/ready').expect(200);
     assert.equal(health.body.checks.database.status, 'ok');
     await request(server).post('/api/v1/auth/google').send({ idToken: 'invalid' }).expect(401);
     await request(server).get('/api/v1/docs').expect(401);

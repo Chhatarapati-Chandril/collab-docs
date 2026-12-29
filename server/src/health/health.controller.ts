@@ -1,4 +1,5 @@
-import { Controller, Get, Logger } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Logger, Res } from '@nestjs/common';
+import type { Response } from 'express';
 
 import { HealthService } from './health.service';
 import { HealthResponse } from './health.types';
@@ -9,20 +10,26 @@ export class HealthController {
 
     constructor(private readonly healthService: HealthService) {}
 
-    @Get('live')
+    // Legacy /health is deliberately process-only too: recurring monitors must
+    // not wake the database. Database readiness is explicit at /health/ready.
+    @Get(['', 'live'])
     live() {
         return { status: 'ok', uptimeSeconds: Math.floor(process.uptime()) };
     }
 
-    @Get()
-    async check(): Promise<HealthResponse> {
+    @Get('ready')
+    async check(@Res({ passthrough: true }) res: Response): Promise<HealthResponse> {
         const startedAt = performance.now();
 
         const response = await this.healthService.check();
 
         const durationMs = Math.round(performance.now() - startedAt);
 
-        this.logger.log(`GET /health completed in ${durationMs}ms`);
+        this.logger.log(`GET /health/ready completed in ${durationMs}ms`);
+
+        // Return the sanitized readiness checks even on failure, rather than
+        // allowing the generic exception filter to discard their structure.
+        if (response.status === 'down') res.status(HttpStatus.SERVICE_UNAVAILABLE);
 
         return response;
     }

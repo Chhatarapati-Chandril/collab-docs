@@ -206,8 +206,8 @@ npm start
 | Web application | `http://localhost:4200` |
 | REST API base | `http://localhost:3000/api/v1` |
 | Swagger (non-production only) | `http://localhost:3000/api/docs` |
-| Process liveness (no database query) | `http://localhost:3000/api/v1/health/live` |
-| Database-aware readiness | `http://localhost:3000/api/v1/health` |
+| Process liveness (no database query) | `http://localhost:3000/api/v1/health/live` (legacy alias: `/api/v1/health`) |
+| Database-aware readiness (on demand only) | `http://localhost:3000/api/v1/health/ready` |
 
 ## API and WebSocket interfaces
 
@@ -221,7 +221,7 @@ REST routes are prefixed with `/api/v1`. For request and response schemas, use l
 | Sharing | `POST /share/email`, `POST /share/request-access`, `PATCH /share/resolve-request/:notificationId` |
 | Notifications | `GET /notifications`, `PATCH /notifications/:id/read` |
 | AI | `POST /ai/action`, `POST /ai/chat`, `POST /ai/action/stream`, `POST /ai/chat/stream` |
-| Health | `GET /health/live` (process), `GET /health` (database readiness) |
+| Health | `GET/HEAD /health`, `/health/live` (process only); `GET/HEAD /health/ready` (database readiness, on demand) |
 
 | Socket.IO namespace | Purpose | Event examples |
 | :--- | :--- | :--- |
@@ -278,7 +278,7 @@ The [Build and test workflow](.github/workflows/ci.yml) validates backend and fr
 
 For deliberate maintenance, the frontend automatically displays a branded overlay from the backend's explicit process-only maintenance header and resumes when the normal boot is confirmed. See the [maintenance fence guide](server/MIGRATION-FENCE.md#branded-frontend-maintenance-page) for the operator-controlled flag and restart procedure; the frontend does not toggle the backend.
 
-The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled process-liveness probe; it does not query PostgreSQL. Use the database-aware readiness endpoint for on-demand verification, not frequent host probes. Husky runs formatting and linting on commits.
+The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled process-liveness probe; it does not query PostgreSQL. Use `/api/v1/health/ready` for on-demand database verification, not frequent host probes. Existing monitors using `/api/v1/health` remain HTTP-compatible but now check process liveness only, with no database checks field. Any consumer requiring `checks.database` must explicitly migrate to `/api/v1/health/ready`. Husky runs formatting and linting on commits.
 
 ### Manual smoke test
 

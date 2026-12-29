@@ -37,6 +37,7 @@ const { CollabService } = require('../dist/collab/collab.service');
 const { CollabGateway } = require('../dist/collab/collab.gateway');
 const { TokenService } = require('../dist/auth/token.service');
 const { HealthService } = require('../dist/health/health.service');
+const { installMigrationFence } = require('../dist/migration-fence/migration-fence.http');
 let app, prisma, collab, gateway, token, owner, pool, baseUrl;
 const sockets = new Set();
 const docs = new Set();
@@ -114,6 +115,7 @@ before(async () => {
     }
     app = await NestFactory.create(AppModule, { logger: false });
     app.setGlobalPrefix('api/v1');
+    installMigrationFence(app, false, 'durability-fixture-boot');
     await app.listen(0, '127.0.0.1');
     baseUrl = await app.getUrl();
     prisma = app.get(PrismaService);
@@ -213,13 +215,22 @@ test('liveness is independent of database probe; readiness keeps its existing re
         throw new Error('readiness attempted');
     });
     try {
-        const live = await request(server).get('/api/v1/health/live').expect(200);
-        assert.equal(live.body.status, 'ok');
+        for (const path of ['/api/v1/health', '/api/v1/health/live', '/api/v1/health/']) {
+            const live = await request(server).get(path).expect(200)
+                .expect('X-CollabDocs-Migration-Fence', 'false')
+                .expect('Cache-Control', 'no-store');
+            assert.equal(live.body.status, 'ok');
+            assert.equal('checks' in live.body, false);
+            await request(server).head(path).expect(200)
+                .expect('X-CollabDocs-Boot-ID', 'durability-fixture-boot');
+        }
+        await request(server).get('/api/v1/health/ready/').expect(404);
+        await request(server).post('/api/v1/health/ready').expect(404);
         assert.equal(checked.mock.callCount(), 0);
     } finally {
         checked.mock.restore();
     }
-    const ready = await request(server).get('/api/v1/health').expect(200);
+    const ready = await request(server).get('/api/v1/health/ready').expect(200);
     assert.equal(ready.body.checks.database.status, 'ok');
 });
 

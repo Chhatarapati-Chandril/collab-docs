@@ -1,9 +1,4 @@
-import {
-    Injectable,
-    Module,
-    OnApplicationShutdown,
-    ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool } from 'pg';
 import { applicationConfiguration } from '../common/application-configuration';
@@ -56,7 +51,7 @@ export class FencedHealthService implements OnApplicationShutdown {
                 latencyMs: Math.round(performance.now() - start),
                 error: 'Database unavailable',
             };
-            throw new ServiceUnavailableException(response);
+            return response;
         }
     }
 

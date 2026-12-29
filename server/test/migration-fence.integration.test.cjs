@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { spawn } = require('node:child_process');
-const { createServer } = require('node:net');
+const { createServer, createConnection } = require('node:net');
 const { randomUUID, createHash } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 const { Pool } = require('pg');
@@ -47,6 +47,42 @@ async function availablePort() {
     const port = server.address().port;
     await new Promise((resolve) => server.close(resolve));
     return port;
+}
+
+// Genuine PostgreSQL traffic through a disposable loopback TCP proxy. Count
+// outbound bytes and connections without inspecting query payloads/credentials.
+// Closing this proxy makes the DB unavailable to the app, not the fixture pool.
+async function databaseProxy() {
+    let connections = 0, bytes = 0;
+    const sockets = new Set();
+    const proxy = createServer((client) => {
+        connections++;
+        const upstream = createConnection({ host: '127.0.0.1', port: Number(url.port) });
+        sockets.add(client);
+        sockets.add(upstream);
+        client.on('data', (chunk) => { bytes += chunk.length; });
+        client.on('error', () => upstream.destroy());
+        upstream.on('error', () => client.destroy());
+        client.on('close', () => { sockets.delete(client); upstream.destroy(); });
+        upstream.on('close', () => { sockets.delete(upstream); client.destroy(); });
+        client.pipe(upstream);
+        upstream.pipe(client);
+    });
+    await new Promise((resolve, reject) => {
+        proxy.once('error', reject);
+        proxy.listen(0, '127.0.0.1', resolve);
+    });
+    const dbUrl = new URL(testUrl);
+    dbUrl.hostname = '127.0.0.1';
+    dbUrl.port = String(proxy.address().port);
+    return {
+        url: dbUrl.toString(),
+        traffic: () => ({ connections, bytes }),
+        async stop() {
+            for (const socket of sockets) socket.destroy();
+            if (proxy.listening) await new Promise((resolve) => proxy.close(resolve));
+        },
+    };
 }
 
 async function launch(flag, options = {}) {
@@ -274,7 +310,16 @@ test(
 
         const oldBootId = normalLive.headers['x-collabdocs-boot-id'];
         assert.ok(oldBootId);
-        await request(normal.baseUrl).get('/api/v1/health').expect(200);
+        await request(normal.baseUrl).get('/api/v1/health/ready').expect(200);
+        // Ordinary app authentication and preflight must be untouched by the
+        // health-specific method gate. Actual production exception filter.
+        const denied = await request(normal.baseUrl).get('/api/v1/docs').expect(401);
+        assert.deepEqual(denied.body, { statusCode: 401, message: 'Unauthorized' });
+        await request(normal.baseUrl).options('/api/v1/docs')
+            .set('Origin', 'http://localhost:4200')
+            .set('Access-Control-Request-Method', 'POST')
+            .expect(204)
+            .expect('Access-Control-Allow-Origin', 'http://localhost:4200');
         const created = await request(normal.baseUrl)
             .post('/api/v1/docs')
             .set('Authorization', bearer)
@@ -333,7 +378,7 @@ test(
             assert.match(browserProbe.headers['access-control-expose-headers'], /X-CollabDocs-Migration-Fence/i);
 
             assert.notEqual(bootId, oldBootId);
-            const ready = await request(fenced.baseUrl).get('/api/v1/health').expect(200);
+            const ready = await request(fenced.baseUrl).get('/api/v1/health/ready').expect(200);
             assert.equal(ready.body.checks.database.status, 'ok');
             assert.equal(ready.headers['x-collabdocs-boot-id'], bootId);
             await request(fenced.baseUrl)
@@ -341,10 +386,12 @@ test(
                 .expect(200)
                 .expect('X-CollabDocs-Migration-Fence', 'true');
             await request(fenced.baseUrl).head('/api/v1/health').expect(200);
+            await request(fenced.baseUrl).head('/api/v1/health/ready').expect(200);
             const rejected = [
                 ['get', '/'],
                 ['head', '/api/v1/docs'],
                 ['get', '/api/v1/health/live/'],
+                ['get', '/api/v1/health/ready/'],
                 ['options', '/api/v1/health/live'],
                 ['get', '/api/v1/docs'],
                 ['get', '/api/docs'],
@@ -444,7 +491,7 @@ test(
         try {
             const live = await waitLive(down);
             assert.equal(live.headers['x-collabdocs-migration-fence'], 'true');
-            await request(down.baseUrl).get('/api/v1/health').expect(503);
+            await request(down.baseUrl).get('/api/v1/health/ready').expect(503);
             await request(down.baseUrl).get('/api/v1/health/live').expect(200);
             await request(down.baseUrl)
                 .post('/api/v1/docs')
@@ -460,5 +507,90 @@ test(
         assert.match(invalid.logs(), /COLLABDOCS_MIGRATION_FENCE must be exactly true or false/);
         await assert.rejects(request(invalid.baseUrl).get('/api/v1/health/live').timeout(500));
         processes.delete(invalid);
+    },
+);
+
+
+test(
+    'legacy and explicit liveness never contact PostgreSQL; explicit readiness does in both boot modes',
+    { timeout: 60000 },
+    async () => {
+        for (const flag of ['false', 'true']) {
+            const proxy = await databaseProxy();
+            const proc = await launch(flag, { DATABASE_URL: proxy.url });
+            try {
+                const live = await waitLive(proc);
+                const boot = live.headers['x-collabdocs-boot-id'];
+                const paths = ['/api/v1/health', '/api/v1/health/live'];
+                // Normal routing preserves previously harmless trailing slash/case.
+                if (flag === 'false') paths.push('/api/v1/health/', '/api/v1/HEALTH/LIVE/');
+                const assertProcessOnly = async () => {
+                    const before = proxy.traffic();
+                    for (const route of paths) {
+                        for (let i = 0; i < 3; i++) {
+                            const result = await request(proc.baseUrl).get(route)
+                                .expect(200).expect('X-CollabDocs-Migration-Fence', flag)
+                                .expect('X-CollabDocs-Boot-ID', boot)
+                                .expect('Cache-Control', 'no-store');
+                            assert.deepEqual(proxy.traffic(), before, 'liveness GET sent PostgreSQL traffic');
+                            assert.equal(result.body.status, 'ok');
+                            assert.equal(typeof result.body.uptimeSeconds, 'number');
+                            assert.equal('checks' in result.body, false, 'process-only health must not attest DB readiness');
+                            await request(proc.baseUrl).head(route)
+                                .expect(200).expect('X-CollabDocs-Migration-Fence', flag)
+                                .expect('X-CollabDocs-Boot-ID', boot)
+                                .expect('Cache-Control', 'no-store');
+                            assert.deepEqual(proxy.traffic(), before, 'liveness HEAD sent PostgreSQL traffic');
+                        }
+                    }
+                    // Actual database transport observer, not a mocked service.
+                    assert.deepEqual(proxy.traffic(), before, 'liveness sent PostgreSQL traffic');
+                };
+                await assertProcessOnly();
+                const beforeReady = proxy.traffic();
+                const ready = await request(proc.baseUrl).get('/api/v1/health/ready')
+                    .expect(200).expect('X-CollabDocs-Migration-Fence', flag)
+                    .expect('X-CollabDocs-Boot-ID', boot).expect('Cache-Control', 'no-store');
+                assert.equal(ready.body.status, 'ok');
+                assert.equal(ready.body.service, 'collab-docs-api');
+                assert.equal(ready.body.checks.database.status, 'ok');
+                assert.equal(typeof ready.body.checks.database.latencyMs, 'number');
+                assert.ok(proxy.traffic().bytes > beforeReady.bytes, 'readiness did not contact PostgreSQL');
+                const beforeHead = proxy.traffic();
+                await request(proc.baseUrl).head('/api/v1/health/ready')
+                    .expect(200).expect('X-CollabDocs-Migration-Fence', flag)
+                    .expect('X-CollabDocs-Boot-ID', boot);
+                assert.ok(proxy.traffic().bytes > beforeHead.bytes, 'HEAD readiness did not contact PostgreSQL');
+                await assertProcessOnly();
+
+                const rejected = flag === 'true' ? 503 : 404;
+                const beforeInvalid = proxy.traffic();
+                for (const path of ['/api/v1/health/ready/', '/api/v1/HEALTH/READY', '/api/v1/health/unknown']) {
+                    await request(proc.baseUrl).get(path).expect(rejected);
+                }
+                for (const path of ['/api/v1/health', '/api/v1/health/live', '/api/v1/health/ready']) {
+                    await request(proc.baseUrl).post(path).expect(rejected);
+                    await request(proc.baseUrl).options(path)
+                        .set('Origin', 'http://localhost:4200')
+                        .set('Access-Control-Request-Method', 'GET')
+                        .expect(rejected);
+                }
+                assert.deepEqual(proxy.traffic(), beforeInvalid, 'invalid health route contacted PostgreSQL');
+
+                await proxy.stop();
+                await assertProcessOnly(); // DB connectivity genuinely unavailable to app.
+                const down = await request(proc.baseUrl).get('/api/v1/health/ready')
+                    .expect(503).expect('X-CollabDocs-Migration-Fence', flag)
+                    .expect('X-CollabDocs-Boot-ID', boot).expect('Cache-Control', 'no-store');
+                assert.equal(down.body.status, 'down');
+                assert.equal(down.body.checks.database.status, 'down');
+                assert.equal(down.body.checks.database.error, 'Database unavailable');
+                await request(proc.baseUrl).head('/api/v1/health/ready').expect(503);
+                await assertProcessOnly();
+            } finally {
+                await stop(proc);
+                await proxy.stop();
+            }
+        }
     },
 );
