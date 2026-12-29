@@ -533,7 +533,9 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                 snap: getComputedStyle(document.documentElement).scrollSnapType,
                 behavior: getComputedStyle(document.documentElement).scrollBehavior,
             }));
-            expect(policy).toEqual({ snap: 'y proximity', behavior: 'smooth' });
+            // Browsers may omit the default proximity keyword when serializing CSS.
+            expect(policy.snap).toMatch(/^y(?: proximity)?$/);
+            expect(policy.behavior).toBe('smooth');
             // One actual wheel gesture near the next boundary; snap is proximity, not mandatory.
             await page.mouse.move(85, size.height / 2);
             await page.mouse.wheel(0, size.height - 18);
