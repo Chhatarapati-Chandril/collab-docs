@@ -20,7 +20,11 @@
             <p class="hero-tagline">Real-time collaborative documents, built for teams.</p>
         </div>
         <div class="login-card">
-            <div id="googleButtonContainer"></div>
+            @if (!googleConfigured) {
+                <p role="status">Google sign-in is not configured for this development environment.</p>
+            } @else {
+                <div id="googleButtonContainer"></div>
+            }
             @if (googleLoadFailed()) {
                 <button type="button" class="google-retry" (click)="initializeGoogle()">
                     Retry Google sign-in

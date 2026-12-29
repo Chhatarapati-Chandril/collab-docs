@@ -81,4 +81,25 @@ describe('Normal login SDK after maintenance', () => {
         );
         expect(host.querySelector('.google-retry')).toBeNull();
     });
+    it('does not request the Google SDK when development OAuth is unconfigured', async () => {
+        const previous = environment.GOOGLE_CLIENT_ID;
+        environment.GOOGLE_CLIENT_ID = '';
+        try {
+            active.set(false);
+            const fixture = TestBed.createComponent(Login);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            const host = fixture.nativeElement as HTMLElement;
+            expect(host.querySelector('[role="status"]')?.textContent).toContain(
+                'Google sign-in is not configured for this development environment.',
+            );
+            expect(host.querySelector('#googleButtonContainer')).toBeNull();
+            expect(load).not.toHaveBeenCalled();
+            expect(initialize).not.toHaveBeenCalled();
+            expect(showError).not.toHaveBeenCalled();
+        } finally {
+            environment.GOOGLE_CLIENT_ID = previous;
+        }
+    });
 });

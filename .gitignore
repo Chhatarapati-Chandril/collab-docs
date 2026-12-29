@@ -43,3 +43,6 @@ server/*.tsbuildinfo
 
 /scripts/ci/__pycache__/
 /server/ci-artifacts/
+
+# Dedicated local Compose overrides
+.env.docker
