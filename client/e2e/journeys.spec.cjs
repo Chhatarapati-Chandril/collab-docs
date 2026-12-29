@@ -372,6 +372,42 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await expect(page.locator('.doc-title')).toHaveText([longTitle, 'Workspace QA Zebra']);
         const desktopCard = await page.locator('app-doc-card').first().boundingBox();
         expect(desktopCard.width).toBe(256);
+        // A laptop-width toolbar must not waste a whole extra row.
+        await page.setViewportSize({ width: 1024, height: 768 });
+        const headingBounds = await page.getByRole('heading', { name: 'Documents' }).boundingBox();
+        const desktopCreateBounds = await page
+            .getByRole('button', { name: 'New document', exact: true })
+            .boundingBox();
+        expect(
+            Math.abs(
+                headingBounds.y +
+                    headingBounds.height / 2 -
+                    desktopCreateBounds.y -
+                    desktopCreateBounds.height / 2,
+            ),
+        ).toBeLessThan(3);
+        expect(headingBounds.height).toBeGreaterThanOrEqual(36);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+        await page.getByRole('radio', { name: 'List view' }).click();
+        await expect(page.locator('.doc-list')).toBeVisible();
+        await expect(page.locator('.list-title').first()).toHaveText(longTitle);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+        await page.getByRole('radio', { name: 'Grid view' }).click();
+        // Explicit and system dark theme must use the same card preview tokens.
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
+        await page.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        const preview = page.locator('.card-preview').first();
+        const darkBackground = await preview.evaluate((el) => getComputedStyle(el).backgroundImage);
+        await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
+        await page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }).click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+        await expect
+            .poll(() => preview.evaluate((el) => getComputedStyle(el).backgroundImage))
+            .toBe(darkBackground);
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.setViewportSize({ width: 1365, height: 768 });
         let menu = page.getByRole('button', {
             name: 'Actions for Workspace QA Zebra',
             exact: true,

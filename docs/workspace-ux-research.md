@@ -138,3 +138,59 @@ layout. It retains its original test identity and all keyboard, inbox, light/dar
 list and editor-open assertions. Desktop geometry is explicitly asserted.
 Synthetic images were visually inspected at 1365px, 390px, and 320px;
 no real phone hardware or production data accessed.
+
+## Desktop polish candidate
+
+The mobile refinement and approved 4-card desktop geometry remain intact.
+A second review of real desktop renders at 1440×900 and 1024×768 identified
+a concrete laptop-width issue: the title/toolbar unnecessarily wrapped at
+1024px, moving the first document row down 44px. We also found a system-dark
+preview inconsistency: the card stylesheet hard-coded the light texture and
+only overrode it for explicit dark, while the existing global tokens already
+cover both explicit and automatic dark mode.
+
+Further references: [Linear's calmer interface refresh](https://linear.app/now/behind-the-latest-design-refresh),
+[Vercel Geist typography](https://vercel.com/geist/typography) and
+[color roles](https://vercel.com/geist/colors),
+[Material elevation](https://m3.material.io/styles/elevation/applying-elevation),
+[Primer color usage](https://primer.style/product/getting-started/foundations/color-usage/).
+Their useful common principles are clear primary-vs-secondary action hierarchy,
+consistent semantic color tokens and type roles, subtle surface separation,
+and responsive density rather than additional decorations or features.
+
+- Retain the CollabDocs Fraunces wordmark and title, dotted initial-letter
+  preview, concise title/edited timestamp, card aspect ratio and content
+  columns. Improve heading scale/explicit line height, use quiet tinted selected
+  controls and keep the saturated primary color for New document; search/sort
+  use coherent surface tokens.
+- Desktop-only toolbar compacts at smaller laptop widths. Card/menu edges,
+  shadow and optional pointer hover are restrained; reduced-motion users keep
+  non-moving card behavior. Navbar height and structure remain unchanged, with
+  a subtle translucent token shadow and a semantic banner landmark.
+- Reuse existing global preview texture variables so system dark and explicit
+  dark render identically; no new palette, JS, dependencies or fake previews.
+  Mobile controls and card density remain those of the touch refinement.
+
+Actual deterministic fixture: ten synthetic documents (three with synthetic
+geometric cover images, seven with original initial/default previews), real
+local API, NestJS, PostgreSQL17, optimized Angular and Chromium. Stable
+document IDs and title/date fixture shape in both builds; no production data.
+
+| Viewport | Before toolbar height | After toolbar height | Before → after first card top | Card width before/after |
+| --- | ---: | ---: | ---: | ---: |
+| 1440 light/dark | 65px | 65px | 241px → 241px | 256px |
+| 1024 light/dark | 109px | 65px | 285px → 241px | 293.33px |
+
+Both document scroll widths equal their respective viewports. Heading box at
+1440 now has a proper 44px line-height instead of a 20px box containing
+36px text. Measured selected-filter text/background contrast is 7.26:1 in
+both themes. The shared navbar shadow is explicitly translucent (9%).
+The same dark-preview background CSS value was verified in explicit and
+system dark modes, previously 10% vs 40% white overlay respectively.
+The existing real browser workspace regression fails against the old 1024px
+toolbar: heading/creation control center difference 56px (expected <3px).
+It passes after the fix, preserving 1365px 256px cards, exercising the
+1024px list/grid and no overflow, explicit/system dark parity, plus all
+existing touch/keyboard/permission flows. Angular tests and exact coverage
+counters remain unchanged. This is a separate review candidate, not a
+production deployment or a blanket accessibility compliance claim.
