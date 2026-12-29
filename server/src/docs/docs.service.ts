@@ -13,6 +13,7 @@ import {
     PERMISSION_MESSAGES,
 } from '../common/constants/permission.constants';
 import { CollabGateway } from '../collab/collab.gateway';
+import { CollabService } from '../collab/collab.service';
 import { CloudinaryService, CloudinaryUploadResult } from '../cloudinary/cloudinary.service';
 import 'multer';
 
@@ -21,6 +22,7 @@ export class DocsService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly collabGateway: CollabGateway,
+        private readonly collabService: CollabService,
         private readonly cloudinaryService: CloudinaryService,
     ) {}
 
@@ -199,7 +201,7 @@ export class DocsService {
                 coverImageUrl: document.coverImageUrl,
                 coverPublicId: document.coverPublicId,
                 coverType: document.coverType,
-                yjsSnapshot: document.yjsSnapshot,
+                yjsSnapshot: await this.collabService.snapshotForCopy(docId),
                 snapshotUpdatedAt: new Date(),
             },
         });

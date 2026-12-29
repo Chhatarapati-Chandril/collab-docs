@@ -78,6 +78,29 @@ export class CollabService implements BeforeApplicationShutdown {
         throw new ServiceUnavailableException('Collaboration is shutting down');
     }
 
+    /**
+     * Capture a point-in-time independent snapshot for a previously authorized copy.
+     * This never creates a room or forces a source checkpoint. If eviction happens
+     * during the database read, that read was itself a coherent point in time.
+     */
+    async snapshotForCopy(docId: string): Promise<Uint8Array<ArrayBuffer> | null> {
+        const active = this.activeDocs.get(docId);
+        if (active) return Buffer.from(Y.encodeStateAsUpdate(active.doc));
+
+        // The authorization lookup can predate a recent checkpoint/eviction;
+        // fetch fresh persisted bytes instead of reusing the earlier document row.
+        const stored = await this.prisma.document.findUnique({
+            where: { id: docId },
+            select: { yjsSnapshot: true },
+        });
+        if (!stored) throw new NotFoundException('Document not found');
+
+        // A room can have loaded while the database read was pending. Prefer
+        // its accepted updates, without retaining a reference to the mutable Y.Doc.
+        const nowActive = this.activeDocs.get(docId);
+        return nowActive ? Buffer.from(Y.encodeStateAsUpdate(nowActive.doc)) : stored.yjsSnapshot;
+    }
+
     async saveSnapshot(docId: string): Promise<void> {
         const state = this.activeDocs.get(docId);
         if (!state) return;

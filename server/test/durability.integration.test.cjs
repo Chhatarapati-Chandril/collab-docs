@@ -208,6 +208,55 @@ test('idle document does not write snapshots; real edit advances one checkpoint'
     }
 });
 
+test('copy stays coherent while a checkpoint is in flight and after room eviction', async () => {
+    const row = await fixture();
+    const first = await open(row.id),
+        second = await open(row.id);
+    const lock = await pool.connect();
+    let saving;
+    const copy = async () => {
+        const result = await request(app.getHttpServer())
+            .post(`/api/v1/docs/${row.id}/copy`)
+            .set('Authorization', `Bearer ${token}`)
+            .expect(201);
+        docs.add(result.body.data.id);
+        return result.body.data.id;
+    };
+    let liveCopy;
+    try {
+        await append(first, second, 'first');
+        await lock.query('BEGIN');
+        await lock.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [row.id]);
+        saving = collab.saveSnapshot(row.id);
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const waiting = await pool.query(
+                "SELECT 1 FROM pg_stat_activity WHERE wait_event_type='Lock' AND query LIKE '%UPDATE%documents%'",
+            );
+            if (waiting.rowCount) break;
+            if (attempt === 99) assert.fail('checkpoint did not reach blocked UPDATE');
+            await delay(20);
+        }
+        await append(first, second, ' second');
+        liveCopy = await copy();
+        assert.equal(await content(liveCopy), 'first second');
+        assert.equal(await content(row.id), '');
+        await append(first, second, ' third');
+    } finally {
+        await lock.query('ROLLBACK');
+        lock.release();
+        await saving;
+        disconnect(first, second);
+    }
+    await collab.cleanupDoc(row.id);
+    const coldCopy = await copy();
+    assert.equal(await content(liveCopy), 'first second');
+    assert.equal(await content(coldCopy), 'first second third');
+    assert.equal(await content(row.id), 'first second third');
+    await assert.rejects(collab.snapshotForCopy('missing-fixture'), {
+        message: 'Document not found',
+    });
+});
+
 test('liveness is independent of database probe; readiness keeps its existing response', async () => {
     const server = app.getHttpServer();
     const health = app.get(HealthService);
