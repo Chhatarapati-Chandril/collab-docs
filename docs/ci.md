@@ -68,12 +68,12 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
-| Angular Vitest TS | 164 | 78.15% | 71.77% | 74.78% | 79.67% |
+| Angular Vitest TS | 165 | 78.19% | 71.77% | 74.89% | 79.71% |
 | PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
 | PostgreSQL durability compiled JS | 8 | n/a | 56.66%* | 61.52% | 60.68% |
 | Playwright real Chromium journeys | 28 | n/a | n/a | n/a | n/a |
 
-The authenticated workspace integration retains the independently reviewed foundation, secondary surfaces and drafting desk. The complete local frontend report measured the raised ratios above; the exact hosted gate revalidates these counters and all 267 required product test identities.
+The authenticated workspace integration retains the independently reviewed foundation, secondary surfaces and drafting desk. The complete local frontend report measured the raised ratios above; the exact hosted gate revalidates these counters and all 268 required product test identities. The first integrated hosted run correctly failed when Material’s deferred initial menu focus stole focus from the next dashboard radio control. The scoped menu lifecycle fix prevents a closed panel from receiving focus, adding one required lifecycle unit and strengthening the original Chromium journey without weakening its assertions or any coverage floor.
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
 coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140

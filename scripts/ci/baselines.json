@@ -286,6 +286,7 @@
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
       "src/app/shared/directives/stable-menu-focus.spec.ts :: Opt-in action menu dismissal closes on Escape while the trigger still owns focus before the first menu render",
       "src/app/shared/directives/stable-menu-focus.spec.ts :: Opt-in action menu dismissal lets an outside control retain focus after menu closure",
+      "src/app/shared/directives/stable-menu-focus.spec.ts :: Opt-in action menu dismissal makes the closing panel inert immediately and reactivates a rapid reopening",
       "src/app/shared/maintenance-page/maintenance-page.spec.ts :: Branded maintenance overlay uses a non-dismissable modal, accessible title and manual retry; avoids fake ETA or reload",
       "src/app/shared/navbar/navbar.spec.ts :: Workspace navigation contracts cancels sign-out without clearing the session and navigates only after confirmation",
       "src/app/shared/navbar/navbar.spec.ts :: Workspace navigation contracts does not preload notifications without an authenticated identity",
@@ -387,20 +388,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 2639,
-          "total": 3377
+          "covered": 2645,
+          "total": 3383
         },
         "branches": {
           "covered": 1396,
           "total": 1945
         },
         "functions": {
-          "covered": 501,
-          "total": 670
+          "covered": 504,
+          "total": 673
         },
         "lines": {
-          "covered": 2320,
-          "total": 2912
+          "covered": 2326,
+          "total": 2918
         }
       }
     },
@@ -833,5 +834,34 @@
       }
     },
     "observation": "The cumulative tree retains all named identities and coverage source files from the three exact green inputs. Full local Angular/Vitest on Node 24.24.0 measured these counters after integration; every ratio exceeds the highest independently observed passing input ratio. The required exact hosted quality gate validates the integrated tree against these measured floors. Backend and PostgreSQL contracts remain unchanged."
+  },
+  "workspaceMenuLifecycleMeasurement": {
+    "base": "089856c1a4e2c984b9c88828a7e73a0a5c10abd4",
+    "negativeControl": {
+      "hostedRun": 52586457423,
+      "failedBrowserIdentity": "workspace foundation keeps readable controls, approved cards and editor isolation",
+      "observation": "A closed list card menu could reclaim focus from Grid/List radio navigation during Material deferred initial focus. The real pre-render boundary reproduced 12/12 times on the previous optimized build; no previous test skipped or relaxed."
+    },
+    "frontendTests": 165,
+    "browserWorkflows": 28,
+    "frontendCoverage": {
+      "statements": {
+        "covered": 2645,
+        "total": 3383
+      },
+      "branches": {
+        "covered": 1396,
+        "total": 1945
+      },
+      "functions": {
+        "covered": 504,
+        "total": 673
+      },
+      "lines": {
+        "covered": 2326,
+        "total": 2918
+      }
+    },
+    "observation": "The scoped action-menu directive uses the public MatMenuTrigger open/close lifecycle to toggle inertness only on that overlay panel, preventing stale initial focus while preserving the existing guarded close-reason recovery. Full local Node 24.24.0 report retained the exact prior branch floor and raised statements/functions/lines. One required lifecycle unit plus a strengthened existing real Chromium journey were added."
   }
 }

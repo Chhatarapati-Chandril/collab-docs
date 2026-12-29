@@ -461,6 +461,31 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         await page.keyboard.press('ArrowLeft');
         await expect(grid).toHaveAttribute('aria-checked', 'true');
         await expect(page.locator('.doc-grid')).toBeVisible();
+        // Force the pre-render dismissal boundary once, then use the actual
+        // ArrowLeft gesture. A dismissed Material panel must not reclaim focus
+        // from the radio, even when all three intent changes occur in one tick.
+        await grid.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(list).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.doc-list')).toBeVisible();
+        await action.evaluate((button) => {
+            const next = document.querySelector('button[aria-label="List view"]');
+            button.focus();
+            button.click();
+            button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            next.focus();
+        });
+        await page.evaluate(
+            () =>
+                new Promise((resolve) => {
+                    requestAnimationFrame(() => requestAnimationFrame(resolve));
+                }),
+        );
+        await expect(action).toHaveAttribute('aria-expanded', 'false');
+        await expect(list).toBeFocused();
+        await page.keyboard.press('ArrowLeft');
+        await expect(grid).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.doc-grid')).toBeVisible();
         await page.keyboard.press('Tab');
         await open.focus();
         await expect(open).toBeFocused();

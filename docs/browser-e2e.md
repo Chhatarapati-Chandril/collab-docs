@@ -14,7 +14,7 @@ Required workflow manifest:
 
 - Workspace title/owner discovery and sorting, long-title laptop reflow, keyboard document action isolation and focus return, explicit/system theme consistency, touch-first 390px light/320px dark grid and list reflow, native Space to open, and actual notification read/pending/deny flows.
 
-- The shared workspace foundation verifies rendered light/dark contrast, the approved desktop card footprint and 52px navbar, 44px grid/list controls, rapid keyboard Escape dismissal and focus restoration on the appearance, create and list/grid card action menus, and isolation of the protected editor canvas.
+- The shared workspace foundation verifies rendered light/dark contrast, the approved desktop card footprint and 52px navbar, 44px grid/list controls, rapid keyboard Escape dismissal and focus restoration on the appearance, create and list/grid card action menus, and isolation of the protected editor canvas. A deliberately early close followed by focus on the List radio reproduces the previous stale focus boundary; an actual ArrowLeft must switch back to Grid while preserving the expected focus destination.
 
 - Profile keyboard editing preserves validation, saves one acknowledged identity change and restores focus; the inbox tests role/decision buttons remain reachable and share controls use acknowledged real permissions.
 
