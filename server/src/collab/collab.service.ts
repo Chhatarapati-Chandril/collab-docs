@@ -150,6 +150,7 @@ export class CollabService implements BeforeApplicationShutdown {
         // Prisma disconnects only in OnApplicationShutdown, after this flush completes and
         // the HTTP/WebSocket server is disposed. Fail visibly if a checkpoint cannot be saved.
         await Promise.all([...this.activeDocs.keys()].map((docId) => this.cleanupDoc(docId)));
+        this.logger.log('Collaboration drain complete: all active checkpoints flushed');
     }
 
     async authorizeUserForDocument(

@@ -24,6 +24,7 @@ Object.assign(process.env, {
     DATABASE_URL: testUrl,
     DIRECT_URL: testUrl,
     NODE_ENV: 'test',
+    COLLABDOCS_MIGRATION_FENCE: 'false',
     GOOGLE_CLIENT_ID: 'test-client-id',
     JWT_ACCESS_SECRET: 'disposable-ci-access-secret',
     JWT_REFRESH_SECRET: 'disposable-ci-refresh-secret',
