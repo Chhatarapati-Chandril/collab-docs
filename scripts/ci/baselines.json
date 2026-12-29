@@ -402,12 +402,18 @@
         "test/postgres.integration.test.cjs :: AI API validates and authorizes before contacting the provider; handles missing provider and model fallback",
         "test/postgres.integration.test.cjs :: AI SSE streams ordered provider chunks and marks partial failures without replay or false completion",
         "test/postgres.integration.test.cjs :: AI nonstream chat uses structured history and streaming action retries before output only",
+        "test/postgres.integration.test.cjs :: Google identity cannot replace a legacy account without a linked provider subject",
+        "test/postgres.integration.test.cjs :: Google identity cannot replace the subject bound to an existing account",
         "test/postgres.integration.test.cjs :: access request, duplicate protection, owner approval and revocation",
         "test/postgres.integration.test.cjs :: access requests resolve exactly once even when read and when decisions race",
         "test/postgres.integration.test.cjs :: authenticated profile update and email search validate input, exclude self and hide stored credentials",
         "test/postgres.integration.test.cjs :: authentication rejects missing and wrong-kind tokens; database-expired refresh session is consumed safely",
         "test/postgres.integration.test.cjs :: awareness relays binary presence only inside its document and does not write document data",
         "test/postgres.integration.test.cjs :: concurrent Yjs edits converge, replay is idempotent, and delete-only updates survive snapshot rehydration",
+        "test/postgres.integration.test.cjs :: concurrent first Google logins create one identity and never rebind a conflicting subject",
+        "test/postgres.integration.test.cjs :: concurrent first Google logins with different subjects and one email produce only one account",
+        "test/postgres.integration.test.cjs :: copy preserves accepted edits from a persisted inactive source without creating a room",
+        "test/postgres.integration.test.cjs :: copy preserves accepted live Yjs edits before a source checkpoint and remains independent",
         "test/postgres.integration.test.cjs :: database health, Google identity verification and guarded routes",
         "test/postgres.integration.test.cjs :: document CRUD, list, input validation, authorization and copying",
         "test/postgres.integration.test.cjs :: document and user socket namespaces reject unauthorized handshakes without disclosing snapshots",
@@ -517,17 +523,17 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4656,
-            "total": 5298
+            "covered": 4684,
+            "total": 5320
           },
           "functions": {
-            "covered": 381,
-            "total": 428
+            "covered": 382,
+            "total": 429
           },
           "branches": {
-            "covered": 721,
-            "total": 1104,
-            "min_covered": 721
+            "covered": 732,
+            "total": 1116,
+            "min_covered": 732
           }
         }
       }
@@ -536,6 +542,7 @@
       "tests": [
         "test/durability.integration.test.cjs :: an authorization outage leaves the existing checkpoint intact and replay persists exactly once after recovery",
         "test/durability.integration.test.cjs :: cleanup waits for blocked checkpoint and saves newer socket edits before eviction",
+        "test/durability.integration.test.cjs :: copy stays coherent while a checkpoint is in flight and after room eviction",
         "test/durability.integration.test.cjs :: failed checkpoint leaves unsaved data in memory for retry and successful cleanup",
         "test/durability.integration.test.cjs :: graceful shutdown checkpoints unsaved active edits before disconnecting PostgreSQL",
         "test/durability.integration.test.cjs :: idle document does not write snapshots; real edit advances one checkpoint",
@@ -633,17 +640,17 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 3215,
-            "total": 5298
+            "covered": 3299,
+            "total": 5320
           },
           "functions": {
-            "covered": 243,
-            "total": 395
+            "covered": 256,
+            "total": 397
           },
           "branches": {
-            "covered": 421,
-            "total": 743,
-            "min_covered": 421
+            "covered": 439,
+            "total": 765,
+            "min_covered": 439
           }
         }
       }
@@ -792,5 +799,14 @@
     "base": "9d59889ca12e0b32d64c006e9e869bbae0343b1a",
     "input": "4fe9927468e9981f71d4312d31bbe6c01b13afe8",
     "observation": "All stage-two foundation identities retained alongside seven new Angular and seven new browser cases (151 and 24). Actual merged Angular 151/151 with each measured ratio and covered count above inherited floors and initial guest integration. 250 required product tests. Continuous scroll eliminates snap trapping; added wheel-delta and stable lazy notebook geometry regression."
+  },
+  "backendIdentityAndCopyMeasurement": {
+    "base": "f25dd16437306a965e9056a7745af465f413000b",
+    "hostedMeasurement": {
+      "run": 52573091844,
+      "postgresJob": 162670721287,
+      "backendJob": 162670049659
+    },
+    "observation": "All 250 prior named product tests retained, plus 3 unit, 6 integration and 1 durability cases (260 total). Hosted Node 24.24.0/PostgreSQL 17.12 measured 36 integration and 9 durability, both passing with zero skipped/failed; local and hosted unit counters reproduced exactly. The original app returned success for a different verified Google subject matching an existing account and copied stale bytes despite actual socket acknowledgement; three focused pre-fix checks failed. New regression tests passed locally on a fresh PostgreSQL, including a copy during a real blocked checkpoint. Explicit competing INSERT locks remove the initial-login timing dependency. All inherited ratios, named tests and covered-count minima are preserved or raised; frontend and browser manifests are unchanged."
   }
 }

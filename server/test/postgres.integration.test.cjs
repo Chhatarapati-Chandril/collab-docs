@@ -280,9 +280,39 @@ test('Google identity cannot replace a legacy account without a linked provider 
     }
 });
 
+// Force both login requests past their read and into real competing INSERTs.
+async function raceFirstGoogleLogins(idTokens) {
+    const observer = new Pool({ connectionString: testUrl });
+    const lock = await observer.connect();
+    let pending;
+    try {
+        await lock.query('BEGIN');
+        await lock.query('LOCK TABLE users IN SHARE MODE');
+        pending = Promise.all(
+            idTokens.map((idToken) =>
+                request(server).post('/api/v1/auth/google').send({ idToken }),
+            ),
+        );
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const { rows } = await observer.query(
+                "SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query ILIKE '%INSERT%users%'",
+            );
+            if (rows[0].waiting === idTokens.length) break;
+            if (attempt === 99) assert.fail('Both initial account INSERTs did not reach the lock');
+            await delay(20);
+        }
+    } finally {
+        await lock.query('ROLLBACK');
+        lock.release();
+        await observer.end();
+        if (pending) await pending;
+    }
+    return pending;
+}
+
 test('concurrent first Google logins create one identity and never rebind a conflicting subject', async () => {
     const login = (idToken) => request(server).post('/api/v1/auth/google').send({ idToken });
-    const [a, b] = await Promise.all([login('first-login-race'), login('first-login-race')]);
+    const [a, b] = await raceFirstGoogleLogins(['first-login-race', 'first-login-race']);
     // Two tabs completing first-time login must both reach the same user.
     assert.deepEqual([a.status, b.status], [200, 200]);
     assert.equal(a.body.data.user.id, b.body.data.user.id);
@@ -301,9 +331,8 @@ test('concurrent first Google logins create one identity and never rebind a conf
 });
 
 test('concurrent first Google logins with different subjects and one email produce only one account', async () => {
-    const login = (idToken) => request(server).post('/api/v1/auth/google').send({ idToken });
     try {
-        const responses = await Promise.all([login('conflict-a'), login('conflict-b')]);
+        const responses = await raceFirstGoogleLogins(['conflict-a', 'conflict-b']);
         assert.deepEqual(responses.map((r) => r.status).sort(), [200, 401]);
         const winner = responses.findIndex((r) => r.status === 200);
         const user = await prisma.user.findUniqueOrThrow({
