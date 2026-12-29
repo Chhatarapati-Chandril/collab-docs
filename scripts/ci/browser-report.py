@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "a real transport interruption retains local edits and resumes authorized convergence",
     "workspace AI append converges once with zero and two open editor tabs and persists",
     "unauthenticated browser is redirected from protected editor",
     "owner creates, edits, checkpoints and reopens a document",

@@ -313,3 +313,95 @@ test('workspace AI append converges once with zero and two open editor tabs and 
         await owner.close();
     }
 });
+
+test('a real transport interruption retains local edits and resumes authorized convergence', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    const collaborator = await isolated(browser);
+    let online = true;
+    let upgradedConnection;
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        await signIn(collaborator, 'browser-editor-fixture');
+        const a = await dashboard(owner);
+        const { editor: editorA, id } = await createBlank(a, 'Browser reconnect fixture');
+        await a.getByRole('button', { name: /Share/ }).click();
+        const panel = a.getByRole('dialog');
+        await panel.getByPlaceholder('Email address').fill('browser-editor@example.invalid');
+        const shared = a.waitForResponse(
+            (response) =>
+                response.url().endsWith('/api/v1/share/email') &&
+                response.request().method() === 'POST',
+        );
+        await panel
+            .locator('form.share-form')
+            .getByRole('button', { name: 'Share', exact: true })
+            .click();
+        expect((await shared).status()).toBe(200);
+        await panel.getByRole('button', { name: 'Done' }).click();
+
+        const b = await collaborator.newPage();
+        const socketEndpoint = (url) =>
+            url.host === new URL(API).host && url.pathname === '/socket.io/';
+        // Observe the real Engine.IO upgrade, then sever that connection and
+        // block both polling and WebSocket reconnects until an offline edit is made.
+        // All accepted packets still go to the real Nest / Socket.IO server.
+        await b.route(socketEndpoint, (route) => (online ? route.continue() : route.abort()));
+        await b.routeWebSocket(socketEndpoint, async (ws) => {
+            if (!online) {
+                await ws.close({ code: 1001, reason: 'Synthetic network interruption' });
+                return;
+            }
+            const server = ws.connectToServer();
+            ws.onMessage((message) => {
+                server.send(message);
+                if (message === '5') upgradedConnection = ws; // Engine.IO upgrade
+            });
+        });
+        await b.goto(FRONT + '/editor/' + id);
+        const editorB = await editorReady(b);
+        await expect.poll(() => !!upgradedConnection).toBe(true);
+        await editorB.click();
+        await b.keyboard.type('Online marker ');
+        await expect(editorA).toContainText('Online marker');
+        await expect(a.locator('app-presence-bar [title="Browser Editor"]')).toBeVisible();
+
+        online = false;
+        await upgradedConnection.close({ code: 1001, reason: 'Synthetic network interruption' });
+        await expect(b.locator('.status-disconnected')).toContainText('Offline');
+        await expect(editorB).toHaveAttribute('contenteditable', 'true');
+        await editorB.click();
+        await b.keyboard.press('End');
+        await b.keyboard.type('Offline retained marker');
+        await expect(editorB).toContainText('Offline retained marker');
+        await expect(b.locator('app-offline-indicator')).toContainText('Pending local changes');
+        await expect(editorA).not.toContainText('Offline retained marker');
+
+        online = true;
+        await expect(b.locator('.status-connected')).toContainText('Live', { timeout: 30000 });
+        await expect(editorA).toContainText('Offline retained marker');
+        await expect(b.locator('app-offline-indicator .offline-indicator')).toHaveCount(0);
+        expect((await editorA.innerText()).match(/Offline retained marker/g)).toHaveLength(1);
+        expect((await editorB.innerText()).match(/Offline retained marker/g)).toHaveLength(1);
+        await expect
+            .poll(
+                async () =>
+                    (await persistedText(id)).match(/Offline retained marker/g)?.length ?? 0,
+                {
+                    timeout: 20000,
+                },
+            )
+            .toBe(1);
+        // Force a fresh cursor announcement from the other live peer. Both
+        // document synchronization and ephemeral presence must recover.
+        await editorA.click();
+        await a.keyboard.press('End');
+        await a.keyboard.press('Home');
+        await expect(b.locator('app-presence-bar [title="Browser Owner"]')).toBeVisible();
+    } finally {
+        online = true;
+        await Promise.all([owner.close(), collaborator.close()]);
+    }
+});

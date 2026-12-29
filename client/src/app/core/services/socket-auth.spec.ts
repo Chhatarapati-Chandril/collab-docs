@@ -5,6 +5,12 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { io } from 'socket.io-client';
 import { SOCKET_FACTORY } from './socket-factory';
 import * as Y from 'yjs';
+import {
+    Awareness,
+    applyAwarenessUpdate,
+    encodeAwarenessUpdate,
+    removeAwarenessStates,
+} from 'y-protocols/awareness';
 import { Auth } from './auth';
 import { Collab } from './collab';
 import { Maintenance, MAINTENANCE_HEADER } from './maintenance';
@@ -28,6 +34,7 @@ describe('Socket authentication on reconnect', () => {
         disconnect: ReturnType<typeof vi.fn>;
         connect: ReturnType<typeof vi.fn>;
         emit: ReturnType<typeof vi.fn>;
+        removeAllListeners: ReturnType<typeof vi.fn>;
         handlers: Map<string, (...args: unknown[]) => void>;
     }[] = [];
     const turn = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -42,11 +49,23 @@ describe('Socket authentication on reconnect', () => {
             const disconnect = vi.fn();
             const connect = vi.fn();
             const emit = vi.fn();
-            sockets.push({ handshake: options.auth, disconnect, connect, handlers, emit });
+            const removeAllListeners = vi.fn(() => handlers.clear());
+            sockets.push({
+                handshake: options.auth,
+                disconnect,
+                connect,
+                handlers,
+                emit,
+                removeAllListeners,
+            });
             const fake = {
                 on: (event: string, handler: (...args: unknown[]) => void) =>
                     handlers.set(event, handler),
                 emit,
+                get volatile() {
+                    return fake;
+                },
+                removeAllListeners,
                 connect,
                 disconnect,
                 connected: true,
@@ -357,5 +376,197 @@ describe('Socket authentication on reconnect', () => {
         expect(collab.ready()).toBe(true);
         handlers.get('access-revoked')!({ message: 'revoked' });
         expect(collab.ready()).toBe(false);
+    });
+    it('only announces the latest local presence after admission and never relays a remote timeout', () => {
+        const local = collab.connect('presence');
+        const socket = sockets[0];
+        const awareness = collab.getAwareness()!;
+        const remote = new Y.Doc();
+        const peer = new Awareness(remote);
+        const observerDoc = new Y.Doc();
+        const observer = new Awareness(observerDoc);
+        const packets = () =>
+            socket.emit.mock.calls.filter((call) => call[0] === 'awareness-update');
+        try {
+            // An identity/cursor change during handshake is not a room event.
+            awareness.setLocalStateField('cursor', { index: 1 });
+            expect(packets()).toHaveLength(0);
+            socket.handlers.get('connect')!();
+            socket.handlers.get('session')!({ role: 'OWNER', isAnonymous: false });
+            awareness.setLocalStateField('cursor', { index: 2 });
+            expect(packets()).toHaveLength(0);
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            expect(packets()).toHaveLength(1);
+            applyAwarenessUpdate(observer, packets()[0][1] as Uint8Array, 'fixture');
+            expect(observer.getStates().get(local.clientID)?.['cursor']).toEqual({ index: 2 });
+
+            peer.setLocalStateField('user', { name: 'Peer' });
+            socket.handlers.get('awareness-update')!(
+                encodeAwarenessUpdate(peer, [remote.clientID]),
+            );
+            expect(awareness.getStates().get(remote.clientID)?.['user']).toEqual({ name: 'Peer' });
+            removeAwarenessStates(awareness, [remote.clientID], 'timeout');
+            expect(packets()).toHaveLength(1);
+
+            awareness.setLocalStateField('cursor', { index: 3 });
+            expect(packets()).toHaveLength(2);
+            peer.setLocalStateField('user', { name: 'Peer again' });
+            socket.handlers.get('awareness-update')!(
+                encodeAwarenessUpdate(peer, [remote.clientID]),
+            );
+            expect(awareness.getStates().has(remote.clientID)).toBe(true);
+            socket.handlers.get('disconnect')!('transport close');
+            expect(awareness.getStates().has(remote.clientID)).toBe(false);
+            awareness.setLocalStateField('cursor', { index: 4 });
+            awareness.setLocalStateField('cursor', { index: 5 });
+            expect(packets()).toHaveLength(2);
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            socket.handlers.get('session')!({ role: 'OWNER', isAnonymous: false });
+            expect(packets()).toHaveLength(3);
+            applyAwarenessUpdate(observer, packets()[2][1] as Uint8Array, 'fixture');
+            expect(observer.getStates().get(local.clientID)?.['cursor']).toEqual({ index: 5 });
+        } finally {
+            remote.destroy();
+            observerDoc.destroy();
+        }
+    });
+
+    it('cannot let a retired document socket alter the replacement document or its status', () => {
+        collab.connect('old');
+        const old = sockets[0];
+        const late = new Map(old.handlers);
+        const next = collab.connect('new');
+        const socket = sockets[1];
+        const remote = new Y.Doc();
+        try {
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            socket.handlers.get('session')!({ role: 'OWNER', isAnonymous: false });
+            remote.getText('body').insert(0, 'old-world');
+            late.get('sync')!(Y.encodeStateAsUpdate(remote));
+            late.get('session')!({ role: 'VIEWER', isAnonymous: true });
+            late.get('access-revoked')!({ message: 'old revocation' });
+            late.get('disconnect')!('transport close');
+            expect(collab.ready()).toBe(true);
+            expect(collab.role()).toBe('OWNER');
+            expect(collab.accessRevoked()).toBe(false);
+            expect(next.getText('body').toString()).toBe('');
+            expect(old.removeAllListeners).toHaveBeenCalledTimes(1);
+        } finally {
+            remote.destroy();
+        }
+    });
+
+    it('does not complete a superseded handshake with the same socket after shared refresh', async () => {
+        collab.connect('doc');
+        const socket = sockets[0];
+        const stale = vi.fn();
+        const live = vi.fn();
+        socket.handshake(stale);
+        socket.handshake(live);
+        http.expectOne(`${environment.apiUrl}/auth/refresh`).flush({
+            data: { accessToken: fresh },
+        });
+        http.expectOne(`${environment.apiUrl}/users/me`).flush({ data: { id: 'user' } });
+        await turn();
+        expect(stale).not.toHaveBeenCalled();
+        expect(live).toHaveBeenCalledExactlyOnceWith({ token: fresh, docId: 'doc' });
+    });
+
+    it('does not reset the document retry backoff until pending edits are accepted', async () => {
+        vi.useFakeTimers();
+        const local = collab.connect('backoff');
+        const socket = sockets[0];
+        const remote = new Y.Doc();
+        const join = () => {
+            socket.handlers.get('connect')!();
+            socket.handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+            socket.handlers.get('session')!({ role: 'EDITOR', isAnonymous: false });
+        };
+        const lastAck = () =>
+            socket.emit.mock.calls.filter((call) => call[0] === 'update').at(-1)![2] as (
+                error: Error | null,
+                accepted: boolean,
+            ) => void;
+        try {
+            join();
+            local.getText('body').insert(0, 'pending');
+            lastAck()(new Error('timeout'), false);
+            await vi.advanceTimersByTimeAsync(1000);
+            expect(socket.connect).toHaveBeenCalledTimes(2);
+            join();
+            lastAck()(null, false);
+            expect(collab.hasPendingChanges()).toBe(true);
+            await vi.advanceTimersByTimeAsync(1999);
+            expect(socket.connect).toHaveBeenCalledTimes(2);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(socket.connect).toHaveBeenCalledTimes(3);
+            join();
+            lastAck()(null, true);
+            expect(collab.ready()).toBe(true);
+            local.getText('body').insert(7, ' more');
+            lastAck()(new Error('timeout'), false);
+            await vi.advanceTimersByTimeAsync(999);
+            expect(socket.connect).toHaveBeenCalledTimes(3);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(socket.connect).toHaveBeenCalledTimes(4);
+        } finally {
+            remote.destroy();
+            vi.useRealTimers();
+        }
+    });
+    it('tears down a document when a different account replaces the active session', async () => {
+        TestBed.tick();
+        collab.connect('user-one');
+        const socket = sockets[0];
+        const late = new Map(socket.handlers);
+        const login = auth.googleLogin('replacement');
+        http.expectOne(`${environment.apiUrl}/auth/google`).flush({
+            data: { accessToken: fresh, user: { id: 'user-two' } },
+        });
+        await login;
+        TestBed.tick();
+        expect(socket.disconnect).toHaveBeenCalledTimes(1);
+        expect(socket.removeAllListeners).toHaveBeenCalledTimes(1);
+        expect(collab.getAwareness()).toBeNull();
+        late.get('session')!({ role: 'OWNER', isAnonymous: false });
+        expect(collab.role()).toBeNull();
+        expect(collab.ready()).toBe(false);
+    });
+
+    it('ignores superseded notification authentication and notifications from a retired account', async () => {
+        notifications.connectSocket(auth.accessToken!);
+        const old = sockets[0];
+        const obsolete = vi.fn();
+        const active = vi.fn();
+        old.handshake(obsolete);
+        old.handshake(active);
+        http.expectOne(`${environment.apiUrl}/auth/refresh`).flush({
+            data: { accessToken: fresh },
+        });
+        http.expectOne(`${environment.apiUrl}/users/me`).flush({ data: { id: 'user' } });
+        await turn();
+        expect(obsolete).not.toHaveBeenCalled();
+        expect(active).toHaveBeenCalledExactlyOnceWith({ token: fresh });
+        const late = old.handlers.get('notification')!;
+
+        const login = auth.googleLogin('replacement');
+        http.expectOne(`${environment.apiUrl}/auth/google`).flush({
+            data: {
+                accessToken: token(Math.floor(Date.now() / 1000) + 1800),
+                user: { id: 'user-two' },
+            },
+        });
+        await login;
+        notifications.connectSocket(auth.accessToken!);
+        expect(sockets).toHaveLength(2);
+        expect(old.removeAllListeners).toHaveBeenCalledTimes(1);
+        expect(old.disconnect).toHaveBeenCalledTimes(1);
+        const notice = { id: 'late', type: 'PERMISSION_CHANGED', isRead: false };
+        late(notice);
+        expect(notifications.unreadCount()).toBe(0);
+        sockets[1].handlers.get('notification')!(notice);
+        expect(notifications.unreadCount()).toBe(1);
     });
 });
