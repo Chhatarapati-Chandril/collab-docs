@@ -12,6 +12,12 @@
       "src/auth/token.service.spec.ts :: TokenService rejects non-positive token lifetime configuration",
       "src/auth/token.service.spec.ts :: TokenService signs and verifies access tokens with the configured lifetime",
       "src/auth/token.service.spec.ts :: TokenService signs refresh tokens with a separate key and a seven-day lifetime",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission admits only the updated permission and emits sync before session",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission distinguishes transient final authorization failure from terminal revocation",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission does not hydrate denied or disconnected clients",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects invalid token before DB access",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects missing token before DB access",
+      "src/collab/collab.gateway.spec.ts :: CollabGateway session admission rejects non-string document ID before DB access",
       "src/common/constants/permission.constants.spec.ts :: effective document permission always recognizes the actual owner without any grant",
       "src/common/constants/permission.constants.spec.ts :: effective document permission fails closed on legacy non-owner OWNER grants and invalid public OWNER",
       "src/common/constants/permission.constants.spec.ts :: effective document permission falls back to public access only when no explicit grant exists",
@@ -116,20 +122,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 229,
-          "total": 1670
+          "covered": 309,
+          "total": 1689
         },
         "branches": {
-          "covered": 114,
-          "total": 1123
+          "covered": 175,
+          "total": 1145
         },
         "functions": {
-          "covered": 30,
-          "total": 215
+          "covered": 36,
+          "total": 219
         },
         "lines": {
-          "covered": 212,
-          "total": 1547
+          "covered": 285,
+          "total": 1558
         }
       }
     }
@@ -174,14 +180,20 @@
       "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling single-flights manual retry and suppresses polling while hidden, resumes upon visibility",
       "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling times out an unknown bootstrap check without falsely declaring maintenance",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect applies remote Yjs updates idempotently without echoing them to the server",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect cannot let a retired document socket alter the replacement document or its status",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not complete a disconnected socket handshake after refresh",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not complete a superseded handshake with the same socket after shared refresh",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not reset the document retry backoff until pending edits are accepted",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect ignores superseded notification authentication and notifications from a retired account",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect keeps unacknowledged Yjs edits through transient authorization failure and replays after authorized sync",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect never sends local Yjs updates from a viewer and stops reconnect after document deletion",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect only announces the latest local presence after admission and never relays a remote timeout",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect pauses transport during confirmed maintenance and replays local edits without destroying the Y.Doc",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect reconnects both namespaces with one refreshed token and no duplicate notification socket",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect requires both synchronized state and authorized session on every connection",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains pending local revisions when an acknowledgement is lost and replays idempotently",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries an explicit auth rejection once, not a revoked document",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect tears down a document when a different account replaces the active session",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction extracts structured validation and authorization errors",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction returns usable text for empty or malformed validation message arrays",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction uses caller fallback for non-JSON, missing and non-string errors",
@@ -191,12 +203,36 @@
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery keeps request retryable and does not claim success after server rejection",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery offers access request instead of editor content for a 403; sends selected role and disables a completed request",
       "src/app/pages/editor/editor-access.spec.ts :: Rendered editor access denial and recovery renders not-found error, not an access request form, for missing documents",
+      "src/app/pages/editor/editor-view.spec.ts :: Document workspace view helpers counts actual document words without treating empty Quill sentinel as a word",
+      "src/app/pages/editor/editor-view.spec.ts :: Document workspace view helpers derives navigable headings without modifying editor DOM and preserves existing identities",
+      "src/app/pages/editor/editor-view.spec.ts :: Document workspace view helpers names generated format buttons and picker options and supports Space through native handlers",
+      "src/app/pages/editor/editor-view.spec.ts :: Local AI selection relative positions follows concurrent inserts before selected text without changing shared document state",
+      "src/app/pages/editor/editor-view.spec.ts :: Local AI selection relative positions keeps a zero-length caret zero-length through concurrent insertion",
+      "src/app/pages/editor/editor-view.spec.ts :: Local AI selection relative positions rejects a selection when a remote editor changes its actual contents or formatting",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog checks current authority synchronously in the print handler and beforeprint",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog clears a displayed snapshot on reactive loss of authority",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog does not render when access is already uncertain",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog keeps a successfully decoded local raster in the read-only snapshot",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog never prints an unfinished preview and closes it before browser printing",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog renders one unbound read-only copy and requests native print only when ready",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog replaces an undecodable raster by visible text rather than dropping content silently",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog reports a browser print error without claiming a successful print",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog reports a failed renderer and removes its retained snapshot",
+      "src/app/pages/editor/print-preview/print-preview.spec.ts :: Read-only print preview dialog reports omitted media and formatting without loading a remote image",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot bounds oversized images and aggregate data and never converts them to a remote resource",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot drops unsupported attributes and retains all supported link schemes and valid formats",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot preserves all supported formats, plain text and the source Yjs state",
+      "src/app/pages/editor/print-preview/print-snapshot.spec.ts :: Safe local print snapshot uses only text inserts and local raster images; never embeds remote or active media",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs appends formatted content once per response, with no destructive replacement",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies once with no editor tab and never claims persistence",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs applies one insertion when two independent editor tabs receive converging updates",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs does not append before sync, offline or after viewer downgrade",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs marks an uncertain transaction without offering a duplicate retry",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs rejects stale local assistant actions after a peer edits the pinned text or permissions change",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs reports pending edits separately from connected and invalidates a navigated-away selection",
       "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs requires the actual editor selection for local replacement and never falls back to inserting",
+      "src/app/pages/gemini-workspace/gemini-workspace.spec.ts :: Gemini Workspace document application across tabs uses a fresh caret for local insertion but never replaces a collapsed selection",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard does not open a document from action menu keyboard events",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard navigates only after successful blank creation and surfaces creation failure",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard never deletes on cancel, and removes the confirmed document only after server success",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard optimistic rename rolls back on server rejection",
@@ -204,10 +240,12 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders loading, sorted documents and owned/shared filters; opens a selected document",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard searches title and owner within scope, distinguishes no matches and keeps source order immutable when sorting",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a read access request in Needs response and prevents duplicate pending mutations",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions prepends new realtime notification and drops component subscription on destroy",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions preserves loaded notifications and unread count after refresh failure then shows a successful empty result",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders failed initial load instead of empty notifications and retries from actual error state",
@@ -221,12 +259,17 @@
       "src/app/shared/maintenance-page/maintenance-page.spec.ts :: Branded maintenance overlay uses a non-dismissable modal, accessible title and manual retry; avoids fake ETA or reload",
       "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator does not display before the first successful connection",
       "src/app/shared/offline-indicator/offline-indicator.spec.ts :: OfflineIndicator shows loss of connectivity, reconnecting, and hides on recovery",
+      "src/app/shared/presence-bar/presence-bar.spec.ts :: Rendered collaborator presence names collaborator avatars and renders contrast-safe foregrounds without changing their palette",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls blocks invalid email and displays failed invite without claiming success",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls exposes names for invitation, collaborator role, general access and removal controls",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls hides mutation controls from non-owners and disables all role selections",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps existing permission after failed update and renders new permission only upon successful change",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps link access unchanged on failed mutation and sends null for explicit restriction",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls revokes only after confirmation and server success",
-      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success"
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success",
+      "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds handles opaque hex colors including reproduced light-green contrast failure",
+      "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds normalizes unsupported and malformed peer colors to a readable opaque grey",
+      "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds preserves every deterministic palette color and chooses at least 4.5 to 1 contrast"
     ],
     "coverage": {
       "files": [
@@ -261,8 +304,11 @@
         "src/app/core/utils/http-error.util.ts",
         "src/app/core/utils/markdown-to-html.util.ts",
         "src/app/layout/shell/shell.ts",
+        "src/app/pages/editor/editor-view.ts",
         "src/app/pages/editor/editor.constants.ts",
         "src/app/pages/editor/editor.ts",
+        "src/app/pages/editor/print-preview/print-preview.ts",
+        "src/app/pages/editor/print-preview/print-snapshot.ts",
         "src/app/pages/gemini-workspace/gemini-workspace.constants.ts",
         "src/app/pages/gemini-workspace/gemini-workspace.ts",
         "src/app/pages/home/home.constants.ts",
@@ -298,20 +344,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1515,
-          "total": 2381
+          "covered": 1972,
+          "total": 2829
         },
         "branches": {
-          "covered": 778,
-          "total": 1302
+          "covered": 1039,
+          "total": 1582
         },
         "functions": {
-          "covered": 268,
-          "total": 491
+          "covered": 362,
+          "total": 575
         },
         "lines": {
-          "covered": 1342,
-          "total": 2092
+          "covered": 1742,
+          "total": 2464
         }
       }
     },
@@ -336,6 +382,7 @@
         "test/postgres.integration.test.cjs :: document CRUD, list, input validation, authorization and copying",
         "test/postgres.integration.test.cjs :: document and user socket namespaces reject unauthorized handshakes without disclosing snapshots",
         "test/postgres.integration.test.cjs :: document deletion disconnects active peers and cascades permissions and notifications",
+        "test/postgres.integration.test.cjs :: joining peer receives no room traffic or accepts writes before final authorization and syncs latest state",
         "test/postgres.integration.test.cjs :: malformed socket updates fail safely without changing persisted state; a later valid edit still succeeds",
         "test/postgres.integration.test.cjs :: nightly cleanup removes expired sessions and old resolved notifications but retains unread and recent records",
         "test/postgres.integration.test.cjs :: normal Nest scheduler registers exactly one nightly cleanup job and fenced startup registers none",
@@ -343,6 +390,7 @@
         "test/postgres.integration.test.cjs :: public link roles match REST and live sessions, including restriction and explicit precedence",
         "test/postgres.integration.test.cjs :: real WebSocket room relays Yjs updates, rejects viewer writes, revokes live access and persists binary snapshots",
         "test/postgres.integration.test.cjs :: refresh token is hashed at rest, rotated, rejected after rotation and logout",
+        "test/postgres.integration.test.cjs :: revoking a pending join prevents initial sync and a disconnected admission cannot leak a document",
         "test/postgres.integration.test.cjs :: role downgrade immediately rejects Yjs writes; removal falls back to public viewer",
         "test/postgres.integration.test.cjs :: same-second independent sessions and one-time concurrent refresh",
         "test/postgres.integration.test.cjs :: sharing enforces owner-only management and rejects malformed or elevated grants",
@@ -439,28 +487,30 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4631,
-            "total": 5276
+            "covered": 4656,
+            "total": 5298
           },
           "functions": {
-            "covered": 377,
-            "total": 424
+            "covered": 381,
+            "total": 428
           },
           "branches": {
-            "covered": 701,
-            "total": 1084,
-            "min_covered": 701
+            "covered": 721,
+            "total": 1104,
+            "min_covered": 721
           }
         }
       }
     },
     "durability": {
       "tests": [
+        "test/durability.integration.test.cjs :: an authorization outage leaves the existing checkpoint intact and replay persists exactly once after recovery",
         "test/durability.integration.test.cjs :: cleanup waits for blocked checkpoint and saves newer socket edits before eviction",
         "test/durability.integration.test.cjs :: failed checkpoint leaves unsaved data in memory for retry and successful cleanup",
         "test/durability.integration.test.cjs :: graceful shutdown checkpoints unsaved active edits before disconnecting PostgreSQL",
         "test/durability.integration.test.cjs :: idle document does not write snapshots; real edit advances one checkpoint",
         "test/durability.integration.test.cjs :: liveness is independent of database probe; readiness keeps its existing response",
+        "test/durability.integration.test.cjs :: pending admission pins the current Yjs instance across cleanup and an abandoned join releases it",
         "test/durability.integration.test.cjs :: room that rejoins during final checkpoint keeps its original active Yjs instance"
       ],
       "coverage": {
@@ -553,16 +603,16 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 3164,
-            "total": 5276
+            "covered": 3215,
+            "total": 5298
           },
           "functions": {
-            "covered": 237,
-            "total": 389
+            "covered": 243,
+            "total": 395
           },
           "branches": {
-            "covered": 386,
-            "total": 709
+            "covered": 422,
+            "total": 744
           }
         }
       }
@@ -613,5 +663,54 @@
     "issue": 46,
     "observation": "Two independent final real PostgreSQL 17.12 and backend Jest executions on Node 24.24.0 matched exact counters. All prior test and source identities preserved. Four health unit cases and one real PostgreSQL transport-observer integration case added. Prior 156 product tests retained (new 161); no lower coverage ratio accepted. Native integration branch ratio now 701/1084 with minimum covered count 701. Historical 687/1071 ratio and 687 hit-count floor both exceeded.",
     "negativeControl": "Exact #45 legacy GET /api/v1/health produced one new PostgreSQL TCP connection and 89 bytes versus 0/0 before. Fixed subprocesses in both boot modes send zero new DB bytes/connections on repeated liveness GET/HEAD, explicit readiness sends real traffic and returns sanitized 503 if proxy is stopped."
+  },
+  "realtimeAdmissionMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "observation": "Node 24.24.0, real PostgreSQL 17.12; two identical complete PG integration/durability observations on final runtime; backend Jest 37 passed. Six new unit, two integration and one durability tests mandatory; all legacy test/source identities and every ratio floor retained or increased. Frontend/browser unchanged. Integration native branch floor now 721/1104 and minimum 721 covered counters.",
+    "negativeControl": "Same deterministic final-authorization barrier against unmodified main admitted=true, preReadyAck=true, events=[update,awareness-update]; fixed admission admitted=false, preReadyAck=false, events=[] before final authorization, then current snapshot and VIEWER role."
+  },
+  "workspaceUxMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "observation": "Two independent final formatted Angular/Vitest executions on Node 24.24.0 had identical covered and total counters (94 required tests; 91 prior identities retained). One real Chromium workspace journey added; existing maintenance browser journey strengthened for 320px login and reduced motion. All prior coverage source identities and backend floors unchanged; frontend floors raised to actual measured ratios."
+  },
+  "mobileShareAccessibilityMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "productTests": "96 frontend and six real Chromium journeys; all prior frontend/browser identities preserved",
+    "frontendCoverage": {
+      "statements": {
+        "covered": 1565,
+        "total": 2409
+      },
+      "branches": {
+        "covered": 807,
+        "total": 1318
+      },
+      "functions": {
+        "covered": 278,
+        "total": 495
+      },
+      "lines": {
+        "covered": 1389,
+        "total": 2118
+      }
+    },
+    "measurement": "Local isolated Angular/Vitest Node 24.24.0 with full instrumented source inventory, actual synthetic PostgreSQL/Chromium mobile invite and role update. No baseline lowered."
+  },
+  "editorWorkspaceMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "observation": "Frontend editor workspace adds nine required frontend cases and three required Chromium journeys, preserves all earlier identities and source files; original 91 frontend and five browser workflows remain required. No existing coverage ratio lowered. Actual real Quill/Yjs fixture and Chromium/PostgreSQL tests cover local history, outline/width, responsive controls and assistant relative selection. All source and test identities come from exact reports. Two independent final Angular/Vitest executions on Node 24.24.0 reproduced identical 1667/2555 statements, 851/1393 branches, 295/518 functions and 1482/2242 lines. Independent accessibility review made three covered canvas landmark/focus statements additive; new counts 1670/2558 statements and 1485/2245 lines, branch/function counts unchanged."
+  },
+  "modernizationIntegrationMeasurement": {
+    "base": "4364e60655a41959b7c01e0f5e24a25148067211",
+    "inputs": {
+      "50": "93b036e7f769ebbe647b81beb411ff15899c4257",
+      "51": "7f190d96493799cad53e7860d007b0e79ef84929",
+      "52": "225e286bac761210e30213066f8594fde62e080c",
+      "53": "ff62bae9161e5b805e61f539960a2f05a4377e08",
+      "54": "5e3036f55303988d859ce4323d1ad4dad921297e",
+      "55": "394aa78cce9728e4b06d777641dbb2956a1046f3"
+    },
+    "observation": "All six exact candidate heads passed isolated remote CI. The combined Node 24.24.0 backend and Angular reports each passed twice with identical counters. Two complete PG17.12 suites after adding the checkpoint/outage regression matched exact counters: 30 integration and 8 durability. Actual Chromium executed all twelve unique required journeys on the combined runtime, no failures/skips. 215 mandatory product tests; no prior source/test identity removed and every strongest inherited ratio and covered-count minimum preserved or raised.",
+    "durabilityNegativeControl": "A repeated unmodified durability run had one fewer covered native V8 branch at dist/collab/collab.service.js:144 (412/735 vs 413/736) despite all tests passing. Explicit repeat-cleanup assertion retains idempotency, but alone did not stabilize instrumentation. Added actual PostgreSQL authorization-outage/checkpoint/replay regression with byte/timestamp preservation, no unauthorized write, exactly-once recovered edit and rehydration; two final runs both 422/744. No runtime change and no floor lowered."
   }
 }

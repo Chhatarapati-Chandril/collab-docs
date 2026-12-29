@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal, NgZone } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal, NgZone } from '@angular/core';
 import { firstValueFrom, Subject } from 'rxjs';
 import { ApiResponse } from '../models/api-response.model';
 import { AppNotification } from '../models/notification.model';
@@ -46,10 +46,15 @@ export class Notifications {
     // --- Real-time & Browser Notifications ---
 
     private socket: Socket | null = null;
+    private socketGeneration: number | null = null;
     private auth = inject(Auth);
     private maintenance = inject(Maintenance);
     private createSocket = inject(SOCKET_FACTORY);
     private zone = inject(NgZone);
+
+    constructor() {
+        inject(DestroyRef).onDestroy(() => this.disconnectSocket());
+    }
 
     async requestNotificationPermission(): Promise<void> {
         if (!('Notification' in window)) return;
@@ -81,23 +86,35 @@ export class Notifications {
     }
 
     connectSocket(_token: string) {
-        if (this.socket || this.maintenance.active()) return;
+        if (this.maintenance.active()) return;
         const generation = this.auth.sessionGeneration;
+        if (this.socket) {
+            if (this.socketGeneration === generation) return;
+            this.disconnectSocket();
+        }
+
+        this.socketGeneration = generation;
+        const isCurrent = () =>
+            this.socket === socket && this.socketGeneration === this.auth.sessionGeneration;
+        const usable = () => isCurrent() && !this.maintenance.active();
         let attemptedToken: string | null = null;
         let retriedAuth = false;
+        let authAttempt = 0;
         const socket = this.createSocket(`${environment.socketUrl}/user`, {
             autoConnect: false,
             auth: (callback) => {
-                if (this.maintenance.active()) return;
+                if (!usable()) return;
+                const attempt = ++authAttempt;
+                const isLatest = () => usable() && attempt === authAttempt;
                 void firstValueFrom(this.auth.socketToken$()).then(
                     (token) => {
-                        if (this.socket === socket && !this.maintenance.active()) {
+                        if (isLatest()) {
                             attemptedToken = token;
                             callback({ token });
                         }
                     },
                     () => {
-                        if (this.socket === socket) this.disconnectSocket();
+                        if (isLatest()) this.disconnectSocket();
                     },
                 );
             },
@@ -105,37 +122,32 @@ export class Notifications {
         this.socket = socket;
         // This gateway disconnects the namespace explicitly on auth failure.
         // A transport disconnect is handled by Socket.IO's own reconnect.
-        socket.on('connect_error', () => this.maintenance.checkSoon());
+        socket.on('connect_error', () => {
+            if (usable()) this.maintenance.checkSoon();
+        });
         socket.on('disconnect', (reason) => {
+            if (!isCurrent()) return;
+            authAttempt++;
             this.maintenance.checkSoon();
             if (reason !== 'io server disconnect') {
                 retriedAuth = false;
                 return;
             }
-            if (
-                this.maintenance.active() ||
-                retriedAuth ||
-                this.socket !== socket ||
-                !this.auth.accessToken
-            )
-                return;
+            if (!usable() || retriedAuth || !this.auth.accessToken) return;
             retriedAuth = true;
+            const attempt = authAttempt;
+            const isLatest = () => usable() && attempt === authAttempt;
             void firstValueFrom(this.auth.refreshRejectedToken$(attemptedToken, generation)).then(
                 () => {
-                    if (
-                        this.socket === socket &&
-                        this.auth.accessToken &&
-                        !this.maintenance.active()
-                    )
-                        socket.connect();
+                    if (isLatest() && this.auth.accessToken) socket.connect();
                 },
                 () => {
-                    if (this.socket === socket) this.disconnectSocket();
+                    if (isLatest()) this.disconnectSocket();
                 },
             );
         });
         socket.on('notification', (notif: AppNotification) => {
-            if (this.socket !== socket) return;
+            if (!usable()) return;
             retriedAuth = false;
             this.zone.run(() => {
                 this.unreadCount.update((c) => c + 1);
@@ -149,6 +161,8 @@ export class Notifications {
     disconnectSocket() {
         const socket = this.socket;
         this.socket = null;
+        this.socketGeneration = null;
+        socket?.removeAllListeners();
         socket?.disconnect();
     }
 }

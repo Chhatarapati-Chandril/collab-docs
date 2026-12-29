@@ -1,5 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { MatListModule } from '@angular/material/list';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -22,7 +22,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     selector: 'app-notifications',
     standalone: true,
     imports: [
-        MatListModule,
+        MatButtonToggleModule,
         MatButtonModule,
         MatIconModule,
         MatProgressSpinnerModule,
@@ -47,6 +47,32 @@ export class Notifications implements OnInit {
     readonly isLoading = signal(true);
     readonly error = signal<string | null>(null);
     readonly unreadCount = this.notificationsService.unreadCount;
+    readonly filter = signal<'all' | 'unread' | 'pending'>('all');
+    readonly pendingRead = signal<ReadonlySet<string>>(new Set());
+    readonly pendingResolution = signal<ReadonlySet<string>>(new Set());
+    readonly counts = computed(() => {
+        const notifications = this.notifications();
+        return {
+            all: notifications.length,
+            unread: notifications.filter((n) => !n.isRead).length,
+            pending: notifications.filter((n) => this.needsResponse(n)).length,
+        };
+    });
+    readonly visibleNotifications = computed(() =>
+        this.notifications().filter(
+            (n) =>
+                this.filter() === 'all' ||
+                (this.filter() === 'unread' ? !n.isRead : this.needsResponse(n)),
+        ),
+    );
+    needsResponse(notification: AppNotification): boolean {
+        return (
+            notification.type === 'ACCESS_REQUEST' &&
+            !notification._resolved &&
+            !notification.meta?.resolvedAction
+        );
+    }
+
     readonly grantedPermissions = signal<Record<string, string>>({});
     readonly needsPermission = signal<boolean>(
         'Notification' in window && Notification.permission === 'default',
@@ -54,7 +80,7 @@ export class Notifications implements OnInit {
 
     constructor() {
         this.notificationsService.newNotification$.pipe(takeUntilDestroyed()).subscribe((notif) => {
-            this.notifications.update((list) => [notif, ...list]);
+            this.notifications.update((list) => [notif, ...list.filter((n) => n.id !== notif.id)]);
         });
     }
 
@@ -99,7 +125,8 @@ export class Notifications implements OnInit {
     }
 
     async markAsRead(notification: AppNotification) {
-        if (notification.isRead) return;
+        if (notification.isRead || this.pendingRead().has(notification.id)) return;
+        this.pendingRead.update((ids) => new Set([...ids, notification.id]));
 
         try {
             await this.notificationsService.markAsRead(notification.id);
@@ -108,6 +135,10 @@ export class Notifications implements OnInit {
             );
         } catch (err) {
             this.notifier.showError(extractErrorMessage(err, this.CONSTANTS.errorAction));
+        } finally {
+            this.pendingRead.update(
+                (ids) => new Set([...ids].filter((id) => id !== notification.id)),
+            );
         }
     }
 
@@ -124,7 +155,9 @@ export class Notifications implements OnInit {
     }
 
     async resolveRequest(notification: AppNotification, action: 'APPROVE' | 'DENY') {
-        if (notification._resolved) return;
+        if (!this.needsResponse(notification) || this.pendingResolution().has(notification.id))
+            return;
+        this.pendingResolution.update((ids) => new Set([...ids, notification.id]));
 
         try {
             const grantedPermission = this.getGrantedPermission(notification);
@@ -151,11 +184,15 @@ export class Notifications implements OnInit {
             );
 
             // Still mark as read so the unread count drops
-            if (!notification.isRead) {
-                this.markAsRead(notification);
+            if (!this.notifications().find((n) => n.id === notification.id)?.isRead) {
+                void this.markAsRead(notification);
             }
         } catch (err) {
             this.notifier.showError(extractErrorMessage(err, this.CONSTANTS.errorAction));
+        } finally {
+            this.pendingResolution.update(
+                (ids) => new Set([...ids].filter((id) => id !== notification.id)),
+            );
         }
     }
 }

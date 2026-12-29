@@ -81,6 +81,25 @@ describe('Rendered document sharing and role controls', () => {
         http.verify();
         TestBed.resetTestingModule();
     });
+    it('exposes names for invitation, collaborator role, general access and removal controls', async () => {
+        await start();
+        expect(host.querySelector('input')?.getAttribute('placeholder')).toBe('Email address');
+        expect(host.querySelector('.role-field mat-select')?.getAttribute('aria-label')).toBe(
+            'Invite permission',
+        );
+        expect(host.querySelector('.user-role-field mat-select')?.getAttribute('aria-label')).toBe(
+            'Permission for Synthetic Person',
+        );
+        expect(
+            host.querySelector('.public-access-field mat-select')?.getAttribute('aria-label'),
+        ).toBe('General access');
+        expect(host.querySelector('.revoke-button')?.getAttribute('aria-label')).toBe(
+            'Remove access for Synthetic Person',
+        );
+        const avatar = host.querySelector<HTMLElement>('.user-avatar')!;
+        expect(avatar.style.backgroundColor).not.toBe('');
+        expect(['rgb(0, 0, 0)', 'rgb(255, 255, 255)']).toContain(avatar.style.color);
+    });
     it('hides mutation controls from non-owners and disables all role selections', async () => {
         await start(false);
         expect(host.querySelector('form.share-form')).toBeNull();

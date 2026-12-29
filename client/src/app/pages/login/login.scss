@@ -7,6 +7,7 @@ $text-muted: var(--mat-sys-on-surface-variant);
 :host {
     display: block;
     min-height: 100vh;
+    min-height: 100dvh;
     background-color: var(--mat-sys-surface);
     color: var(--mat-sys-on-surface);
     font-family:
@@ -53,6 +54,7 @@ $text-muted: var(--mat-sys-on-surface-variant);
     display: flex;
     position: relative;
     min-height: 100vh;
+    min-height: 100dvh;
     width: 100%;
     box-sizing: border-box;
 
@@ -77,8 +79,11 @@ $text-muted: var(--mat-sys-on-surface-variant);
     }
 
     @media (max-width: 900px) {
-        order: 2;
-        padding: 2rem;
+        order: 1;
+        width: 100%;
+        min-width: 0;
+        flex: 0 0 auto;
+        padding: 5rem 16px 1rem;
         align-items: center;
         text-align: center;
     }
@@ -117,13 +122,7 @@ $text-muted: var(--mat-sys-on-surface-variant);
     font-weight: 700;
     margin: 0 0 1.5rem 0;
     letter-spacing: -2.5px;
-    background: linear-gradient(
-        135deg,
-        var(--mat-sys-on-surface) 0%,
-        color-mix(in srgb, var(--mat-sys-on-surface) 50%, transparent) 100%
-    );
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--mat-sys-on-surface);
 
     @media (max-width: 1200px) {
         font-size: 4rem;
@@ -131,7 +130,7 @@ $text-muted: var(--mat-sys-on-surface-variant);
     }
 
     @media (max-width: 900px) {
-        font-size: 3.2rem;
+        font-size: clamp(2.2rem, 7vw, 3.2rem);
         letter-spacing: -1.5px;
     }
 }
@@ -144,21 +143,24 @@ $text-muted: var(--mat-sys-on-surface-variant);
     font-size: 1.25rem;
     font-weight: 400;
     letter-spacing: -0.2px;
-    color: color-mix(in srgb, var(--mat-sys-on-surface-variant) 80%, transparent);
+    color: var(--mat-sys-on-surface-variant);
     margin: 0;
     line-height: 1.6;
 }
 
 .login-card {
-    padding: 1.5rem;
+    padding: 0;
     border-radius: 16px;
     display: inline-flex;
     justify-content: center;
     align-items: center;
-    width: fit-content;
+    width: min(100%, 300px);
+    flex-direction: column;
+    gap: 12px;
     background: transparent;
 
     #googleButtonContainer {
+        width: 100%;
         min-height: 40px; /* Prevent layout shift */
         background: transparent;
     }
@@ -175,8 +177,8 @@ $text-muted: var(--mat-sys-on-surface-variant);
     z-index: 10;
 
     @media (max-width: 900px) {
-        order: 1;
-        padding: 3rem 1rem 1rem;
+        order: 2;
+        padding: 1rem 1rem 2rem;
         width: 100%;
         max-width: 400px;
         flex: 0 0 auto;
@@ -208,7 +210,7 @@ $text-muted: var(--mat-sys-on-surface-variant);
     border-radius: 50%;
     z-index: 0;
     pointer-events: none;
-    animation: pulse 8s infinite alternate ease-in-out;
+    animation: pulse 4s 1 alternate ease-in-out both;
 }
 
 @keyframes pulse {
@@ -346,13 +348,13 @@ $text-muted: var(--mat-sys-on-surface-variant);
 .cursor-1 {
     top: 45%;
     left: 20%;
-    animation: cursorAnim1 8s infinite ease-in-out;
+    animation: cursorAnim1 4s 1 ease-in-out both;
 }
 
 .cursor-2 {
     top: 60%;
     left: 55%;
-    animation: cursorAnim2 10s infinite ease-in-out reverse;
+    animation: cursorAnim2 4s 1 ease-in-out reverse both;
 }
 
 @keyframes cursorAnim1 {
@@ -410,4 +412,23 @@ $text-muted: var(--mat-sys-on-surface-variant);
     padding: 12px 20px;
     font: inherit;
     cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spotlight,
+    .cursor-1,
+    .cursor-2 {
+        animation: none !important;
+    }
+}
+@media (max-width: 480px) {
+    .hero-content {
+        margin-bottom: 1.5rem;
+    }
+    .hero-tagline {
+        font-size: 1rem;
+    }
+    .login-right {
+        display: none;
+    }
 }

@@ -1,14 +1,19 @@
-<div class="login-wrapper">
+<main class="login-wrapper">
     <div class="theme-toggle-container">
         <mat-button-toggle-group
             [value]="themeService.themeSig()"
             (change)="themeService.setTheme($event.value)"
+            aria-label="Theme"
             hideSingleSelectionIndicator="true"
             class="theme-toggle"
         >
-            <mat-button-toggle value="light"><mat-icon>light_mode</mat-icon></mat-button-toggle>
-            <mat-button-toggle value="dark"><mat-icon>dark_mode</mat-icon></mat-button-toggle>
-            <mat-button-toggle value="system"
+            <mat-button-toggle value="light" aria-label="Light theme"
+                ><mat-icon>light_mode</mat-icon></mat-button-toggle
+            >
+            <mat-button-toggle value="dark" aria-label="Dark theme"
+                ><mat-icon>dark_mode</mat-icon></mat-button-toggle
+            >
+            <mat-button-toggle value="system" aria-label="System theme"
                 ><mat-icon>brightness_auto</mat-icon></mat-button-toggle
             >
         </mat-button-toggle-group>
@@ -28,7 +33,7 @@
             }
         </div>
     </div>
-    <div class="login-right">
+    <div class="login-right" aria-hidden="true">
         <div class="animation-scene">
             <div class="spotlight"></div>
 
@@ -93,4 +98,4 @@
             </div>
         </div>
     </div>
-</div>
+</main>

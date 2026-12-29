@@ -6,9 +6,18 @@ Required workflow manifest:
 - Unauthenticated navigation to a protected editor redirects to sign-in.
 - Owner dashboard → blank creation → rename → actual editor typing → checkpoint → dashboard/fresh editor reopen, with scoped PostgreSQL snapshot verification.
 - Two isolated browser contexts share through the UI, synchronize edits and enforce a live Editor→Viewer downgrade.
-- Real normal→fenced→normal backend processes: active editor gets the maintenance modal in the same tab; fresh visitor keeps protected URL without auth/Google SDK traffic while fenced, automatically recovers to normal Google button and actual synthetic login; existing editor reconnects Live. The harness-only loopback control restarts the actual backend, never a production runtime toggle.
+- Real normal→fenced→normal backend processes: active editor gets the maintenance modal in the same tab; fresh visitor keeps protected URL without auth/Google SDK traffic while fenced, automatically recovers to normal Google button and actual synthetic login; existing editor reconnects Live. It also validates a narrow 320px sign-in button inside the viewport and reduced-motion artwork. The harness-only loopback control restarts the actual backend, never a production runtime toggle.
 
 - Workspace sends two synthetic AI responses through the real authorized SSE endpoint, appends once without an editor and once with two live editor tabs, checks both replicas, disables repeat append, and independently checks exact PostgreSQL checkpoint content.
+
+- Workspace title/owner discovery, title sorting, keyboard document action isolation and focus return, 390px light/320px dark grid and list reflow, native Space to open, and actual notification read/pending/deny flows.
+
+- An owner sharing at a 320 CSS-pixel viewport can reach labeled invitation and access controls without horizontal clipping, invite a viewer, see both real collaborators with readable avatars, change access to Editor live, and close the dialog with Escape returning focus to the trigger. The fixture checks browser-computed avatar contrast, actual layout bounds and real backend permissions.
+- The editor canvas switches local width modes, navigates actual heading outline, escapes the keyboard writing area, keeps toolbar and assistant usable at 320/390px, and emits no document update for view changes.
+- Two authenticated editor contexts prove local undo/redo preserves remote changes and hydration is not undoable; downgrade disables undo/redo and persisted text remains correct.
+- Two active editor tabs exercise a real assistant response, relative selection movement after a peer prefix insertion, and refusal to apply a stale selection after an interior edit.
+- Native print preview uses real document content, generates multi-page A4 PDF in Chromium, preserves the persisted snapshot, refuses external media, retains readable inline raster images, restores focus on Escape, fits a narrow viewport, and closes on role change/revocation. The maintenance journey also verifies preview closure.
+- Actual Engine.IO transport interruption: the editor remains editable offline; unacknowledged changes are retained, replay exactly once after authorized reconnection, presence returns, and persisted content is verified.
 
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 

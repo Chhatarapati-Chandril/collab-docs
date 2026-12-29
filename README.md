@@ -8,7 +8,7 @@
 
 A collaborative document workspace with real-time rich-text editing, granular access control, live presence, and an integrated AI writing assistant.
 
-[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md)
+[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md) · [Workspace UX research](docs/workspace-ux-research.md)
 
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-CRDT-4A90D9) ![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)
 
@@ -36,7 +36,7 @@ Instead of sending entire documents on every keystroke or relying on last-write-
 | **Collaborative editing** | Edit rich text simultaneously with other authorized collaborators using Quill and Yjs. |
 | **Live presence** | See collaborators, cursor positions, and optional anonymous display identities. |
 | **Sharing and permissions** | Grant access to registered users by email, configure link access, or approve and deny access requests. |
-| **Document management** | Create, rename, duplicate, delete, and export documents as PDFs. |
+| **Document management** | Create, rename, duplicate, delete, [preview printing](docs/print-preview.md), and export documents as PDFs. |
 | **AI writing assistance** | Generate, summarize, rewrite, translate, or discuss document text with Gemini, including streamed responses. |
 | **Document covers** | Choose built-in templates or upload custom covers through Cloudinary. |
 | **Identity and notifications** | Sign in with Google, maintain sessions with JWTs, and receive in-app permission and access notifications. |

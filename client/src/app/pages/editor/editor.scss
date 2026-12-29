@@ -2,789 +2,433 @@
     display: block;
     width: 100%;
     height: 100%;
+    min-width: 0;
 }
 
 .editor-page {
+    --paper-width: 794px; // A4-inspired reading width, not a paginated document.
+    --canvas-gap: 24px;
+    --paper-padding-x: clamp(24px, 7vw, 72px);
+    --paper-padding-y: clamp(32px, 5vw, 64px);
     display: flex;
     flex-direction: column;
-
-    height: calc(100vh - var(--app-navbar-height, 52px));
-    min-height: 0;
     width: 100%;
-
-    background: var(--mat-sys-surface);
-
-    // Prevent the whole page from scrolling.
-    // Only the Quill document itself should scroll.
+    height: min(100%, calc(100dvh - var(--app-navbar-height, 52px)));
+    min-height: 0;
     overflow: hidden;
+    background: var(--mat-sys-surface-container);
+    color: var(--mat-sys-on-surface);
 }
 
-// =========================================================
-// TOP APPLICATION HEADER
-// =========================================================
-
-.editor-toolbar-row {
+.editor-toolbar-row,
+.editor-controls,
+.editor-footer {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
-
     gap: 12px;
-    padding: 8px 32px;
-    width: 100%;
-    box-sizing: border-box;
-
-    flex-shrink: 0;
-
-    min-height: 56px;
-
+    min-width: 0;
+    padding: 8px 24px;
     background: var(--mat-sys-surface);
-
-    border-bottom: 1px solid var(--mat-sys-surface-container);
-
-    z-index: 20;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
-.doc-title {
+.editor-toolbar-row {
+    justify-content: space-between;
+    min-height: 66px;
+}
+
+.document-identity,
+.editor-actions,
+.document-actions,
+.session-meta,
+.document-title-group {
+    display: flex;
+    align-items: center;
     min-width: 0;
+    gap: 8px;
+}
 
-    font-size: 1.1rem;
-    font-weight: 500;
+.document-identity {
+    flex: 1 1 auto;
+    overflow: hidden;
+}
 
+.document-title-group {
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    overflow: hidden;
+}
+
+.doc-title,
+.doc-title-input {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    padding: 2px 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
     color: var(--mat-sys-on-surface);
-
+    text-align: left;
+    font:
+        600 1.1rem/1.4 system-ui,
+        sans-serif;
+    text-overflow: ellipsis;
     white-space: nowrap;
     overflow: hidden;
-    text-overflow: ellipsis;
+}
 
-    &.editable {
-        cursor: pointer;
-        border-radius: 4px;
-        padding: 2px 6px;
-
-        &:hover {
-            background: var(--mat-sys-surface-container-high);
-        }
+.doc-title.editable {
+    cursor: text;
+    &:hover {
+        background: var(--mat-sys-surface-container-high);
     }
 }
 
 .doc-title-input {
-    min-width: 0;
-    width: 280px;
-    max-width: 40vw;
-
-    font-size: 1.1rem;
-    font-weight: 500;
-    font-family: inherit;
-
-    color: var(--mat-sys-on-surface);
-
-    border: none;
-    border-bottom: 2px solid var(--mat-sys-primary);
-    border-radius: 0;
-
-    outline: none;
-    background: transparent;
-
-    padding: 2px 4px;
+    width: min(100%, 34rem);
+    border-color: var(--mat-sys-primary);
+    outline: 2px solid color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
 }
 
-.spacer {
-    flex: 1;
-}
-
-.gemini-toggle-btn {
-    --mdc-icon-button-state-layer-size: 40px !important;
-    --mat-icon-button-state-layer-size: 40px !important;
-    width: 40px !important;
-    height: 40px !important;
-    padding: 0 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
+.document-context {
+    font-size: 0.72rem;
+    padding-left: 6px;
     color: var(--mat-sys-on-surface-variant);
-    transition: all 0.2s ease;
+}
 
-    .gemini-sparkle-icon {
-        color: #1a73e8;
-        font-size: 20px !important;
-        width: 20px !important;
-        height: 20px !important;
-        line-height: 20px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-    }
+.editor-actions {
+    justify-content: flex-end;
+    flex-shrink: 0;
+    gap: 14px;
+    flex-wrap: wrap;
+}
 
-    .mat-mdc-button-persistent-ripple,
-    .mat-ripple {
-        width: 40px !important;
-        height: 40px !important;
-        border-radius: 50% !important;
-    }
+.session-meta,
+.document-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+}
 
-    &.active {
-        background-color: var(--mat-sys-surface-container-high);
-        color: #1a73e8;
-    }
+.status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-inline-end: 5px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: currentColor;
+}
 
-    &:hover {
-        background-color: var(--mat-sys-surface-container-highest);
+.status-connected {
+    color: var(--mat-sys-on-surface);
+    .status-dot {
+        color: #17803d;
     }
 }
 
-// =========================================================
-// MAIN EDITOR + SIDEBAR LAYOUT
-// =========================================================
+.status-connecting .status-dot {
+    color: #a2670b;
+}
 
-.editor-main-layout {
+.status-disconnected .status-dot {
+    color: var(--mat-sys-error);
+}
+
+.share-action {
+    border-radius: 24px;
+}
+
+.has-cover,
+.gemini-toggle-btn.active {
+    color: var(--mat-sys-primary);
+    background: var(--mat-sys-primary-container);
+}
+
+.editor-controls {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 5px;
+}
+
+.view-controls,
+.history-controls {
     display: flex;
-    flex-direction: row;
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    position: relative;
-    overflow: hidden;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
 }
 
-// =========================================================
-// QUILL WRAPPER
-// =========================================================
+.view-control,
+.history-button,
+.view-switch button,
+.outline-link {
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--mat-sys-on-surface-variant);
+    font: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    min-height: 36px;
+    font-size: 0.82rem;
+
+    &:hover:not(:disabled),
+    &.selected {
+        background: var(--mat-sys-surface-container-high);
+        color: var(--mat-sys-on-surface);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 0.45;
+    }
+
+    mat-icon {
+        width: 18px;
+        height: 18px;
+        font-size: 18px;
+        line-height: 18px;
+    }
+}
+
+.view-control.selected,
+.view-switch button.selected {
+    background: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+}
+
+.view-switch {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 9px;
+    button {
+        min-height: 30px;
+        padding-inline: 12px;
+    }
+}
+
+.history-button {
+    min-width: 36px;
+    padding-inline: 6px;
+}
+
+.continuous-note,
+.editor-keyboard-hint {
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    margin-left: 4px;
+}
+
+.editor-workspace {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: stretch;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    &.wide-canvas {
+        --paper-width: 1200px;
+        --paper-padding-x: clamp(24px, 5vw, 64px);
+    }
+}
+
+.document-outline {
+    flex: 0 0 224px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    border-right: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-sys-surface);
+    padding: 12px 10px;
+    box-sizing: border-box;
+}
+
+.outline-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 6px;
+    font-size: 0.8rem;
+    font-weight: 650;
+    color: var(--mat-sys-on-surface);
+}
+
+.document-outline p {
+    margin: 12px 6px;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.document-outline ol {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+}
+
+.outline-link {
+    width: 100%;
+    min-height: 38px;
+    justify-content: flex-start;
+    text-align: left;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+    &[data-level='1'] {
+        font-weight: 600;
+    }
+    &[data-level='2'] {
+        padding-left: 20px;
+    }
+    &[data-level='3'] {
+        padding-left: 32px;
+    }
+}
 
 .quill-container {
-    flex: 1;
-
+    flex: 1 1 auto;
     min-height: 0;
-
-    width: 100%;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-
-    padding: 12px 0 24px;
-    box-sizing: border-box;
-
-    background: var(--mat-sys-surface);
-
-    // .editor-page already has overflow: hidden to prevent body scroll.
-    // Do NOT set overflow: hidden here — it would clip toolbar dropdowns
-    // (position: absolute) making them invisible. .ql-container handles
-    // its own scrolling with overflow-y: auto.
-    overflow: visible;
+    position: relative;
 }
 
-// =========================================================
-// QUILL EDITOR ROOT
-// =========================================================
-
-::ng-deep .quill-container .document-editor {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-
-    width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
-    height: 100%;
-
-    min-height: 0;
-}
-
-// =========================================================
-// QUILL SNOW TOOLBAR
-// =========================================================
-
-::ng-deep .quill-container .ql-toolbar.ql-snow {
-    width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
-
-    flex-shrink: 0;
-
-    padding: 6px 20px;
-    // Do NOT set overflow-x here — it creates a clipping context
-    // that hides position:absolute picker dropdowns
-    overflow: visible;
-
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 10px 10px 0 0;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
-    box-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.04),
-        0 1px 2px rgba(0, 0, 0, 0.03);
-
-    background: var(--mat-sys-surface-container);
-
+.readonly-notice {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 8px;
+    padding: 7px;
+    color: var(--mat-sys-on-surface-variant);
+    background: var(--mat-sys-surface);
+    font-size: 0.82rem;
+    mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+    }
+}
 
-    // Toolbar must sit above the document surface so dropdowns overlay it
+:host ::ng-deep .document-editor {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+// Quill's generated Snow controls. Wrapping preserves every action and leaves
+// dropdowns visible; a scrolling toolbar clips the absolutely positioned menus.
+:host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px 7px;
     position: relative;
     z-index: 20;
-
-    // =====================================================
-    // TOOLBAR GROUPS
-    // =====================================================
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 12px;
+    overflow: visible;
+    border: 0;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-sys-surface);
 
     .ql-formats {
         display: flex;
         align-items: center;
-        gap: 2px;
         margin: 0;
-        padding: 0 20px;
-        position: relative;
-
-        &:first-child {
-            padding-left: 0;
-        }
-
+        padding: 0 7px 0 0;
+        border-right: 1px solid var(--mat-sys-outline-variant);
+        gap: 2px;
         &:last-child {
-            padding-right: 0;
-        }
-
-        // Industry-standard separator: perfectly centered in the padding gap
-        &:not(:last-child)::after {
-            content: '';
-            position: absolute;
-            right: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 1px;
-            height: 16px;
-            background: var(--mat-sys-outline-variant);
+            border-right: 0;
         }
     }
 
-    // =====================================================
-    // BUTTONS
-    // =====================================================
-
-    button {
-        width: 26px;
-        height: 26px;
-
-        padding: 4px;
-
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
-        border: none;
+    button,
+    .ql-picker-label {
+        height: 34px;
+        border: 0;
         border-radius: 5px;
-        background: transparent;
-        cursor: pointer;
-
-        transition:
-            background-color 0.12s ease,
-            color 0.12s ease;
-
+        color: var(--mat-sys-on-surface-variant);
         &:hover {
             background: var(--mat-sys-surface-container-high);
         }
-
         &:focus-visible {
             outline: 2px solid var(--mat-sys-primary);
-            outline-offset: 1px;
+            outline-offset: -2px;
+        }
+        &.ql-active {
+            background: var(--mat-sys-primary-container);
+            color: var(--mat-sys-on-primary-container);
         }
     }
 
-    // Active formatting button
-    button.ql-active {
-        background: var(--mat-sys-primary-container) !important;
-        color: var(--mat-sys-on-primary-container) !important;
-
-        .ql-stroke {
-            stroke: var(--mat-sys-on-primary-container) !important;
-        }
-        .ql-fill,
-        .ql-stroke.ql-fill {
-            fill: var(--mat-sys-on-primary-container) !important;
-        }
+    button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        padding: 6px;
     }
-
-    // =====================================================
-    // PICKERS
-    // =====================================================
 
     .ql-picker {
-        height: 26px;
+        height: 34px;
         color: var(--mat-sys-on-surface-variant);
     }
 
     .ql-picker-label {
-        height: 26px;
-        padding: 0 5px;
         display: flex;
         align-items: center;
-        border: none;
-        border-radius: 5px;
-        color: var(--mat-sys-on-surface-variant);
+        padding: 0 7px;
         font-size: 12px;
-        cursor: pointer;
-        transition: background 0.12s ease;
-
-        &:hover {
-            background: var(--mat-sys-surface-container-high);
-        }
-        &.ql-active {
-            background: var(--mat-sys-primary-container) !important;
-            color: var(--mat-sys-on-primary-container) !important;
-
-            .ql-stroke {
-                stroke: var(--mat-sys-on-primary-container) !important;
-            }
-            .ql-fill,
-            .ql-stroke.ql-fill {
-                fill: var(--mat-sys-on-primary-container) !important;
-            }
-        }
     }
 
     .ql-picker-options {
-        padding: 4px;
         border: 1px solid var(--mat-sys-outline-variant);
-        min-width: max-content;
         border-radius: 8px;
-        background: var(--mat-sys-surface);
-        box-shadow:
-            0 4px 16px rgba(0, 0, 0, 0.12),
-            0 2px 4px rgba(0, 0, 0, 0.06);
-
-        // Critical: must be above toolbar z-index (20) and editor surface
-        z-index: 1000;
+        padding: 4px;
+        background: var(--mat-sys-surface-container-high);
+        box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+        z-index: 30;
     }
 
     .ql-picker-item {
-        font-size: 12px;
         border-radius: 4px;
-        padding: 5px 10px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-
-        &:hover {
-            background: var(--mat-sys-surface-container-high);
+        &:hover,
+        &:focus-visible {
+            background: var(--mat-sys-surface-container-highest);
+            outline: 2px solid var(--mat-sys-primary);
+            outline-offset: -2px;
         }
     }
-
-    // =====================================================
-    // SVG ICONS — slightly smaller, uniform
-    // =====================================================
 
     svg {
-        width: 15px;
-        height: 15px;
-        display: block;
+        width: 16px;
+        height: 16px;
         flex-shrink: 0;
     }
-}
 
-// =========================================================
-// QUILL CONTAINER
-// =========================================================
-
-::ng-deep .quill-container .ql-container.ql-snow {
-    width: 100%;
-    max-width: 1200px;
-    margin: 0 auto;
-
-    flex: 1;
-
-    min-height: 0;
-
-    // Remove Quill's default box
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-top: none;
-    border-radius: 0 0 12px 12px;
-
-    background: var(--mat-sys-surface);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-
-    // =====================================================
-    // THIS IS THE IMPORTANT SCROLL AREA
-    // =====================================================
-
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    // Firefox scrollbar
-    scrollbar-width: thin;
-    scrollbar-color: var(--mat-sys-outline-variant) transparent;
-
-    // Chrome / Edge / Safari
-    &::-webkit-scrollbar {
-        width: 8px;
-    }
-
-    &::-webkit-scrollbar-track {
-        background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-        background: #c7c7c7;
-
-        border-radius: 10px;
-
-        &:hover {
-            background: #a9a9a9;
-        }
-    }
-}
-
-// =========================================================
-// QUILL EDITOR CONTENT
-// =========================================================
-
-::ng-deep .quill-container .ql-editor {
-    width: 100%;
-
-    min-height: 100%;
-
-    padding: 32px 72px 120px;
-
-    font-size: 16px;
-
-    line-height: 1.7;
-
-    color: var(--mat-sys-on-surface);
-
-    background: transparent;
-
-    // Better rendering
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
-
-    // Prevent weird horizontal overflow
-    overflow-wrap: break-word;
-
-    // =====================================================
-    // PLACEHOLDER
-    // =====================================================
-
-    &.ql-blank::before {
-        left: 72px;
-        right: 72px;
-
-        margin: 0;
-
-        color: var(--mat-sys-outline);
-
-        font-size: 16px;
-        font-style: normal;
-
-        opacity: 1;
-
-        pointer-events: none;
-    }
-
-    // =====================================================
-    // PARAGRAPHS
-    // =====================================================
-
-    p {
-        margin: 0 0 12px;
-    }
-
-    // =====================================================
-    // HEADINGS
-    // =====================================================
-
-    h1 {
-        margin: 0 0 20px;
-
-        font-size: 2.2rem;
-        line-height: 1.25;
-
-        font-weight: 600;
-
-        color: var(--mat-sys-on-surface);
-    }
-
-    h2 {
-        margin: 0 0 16px;
-
-        font-size: 1.7rem;
-        line-height: 1.3;
-
-        font-weight: 600;
-
-        color: var(--mat-sys-on-surface);
-    }
-
-    h3 {
-        margin: 0 0 14px;
-
-        font-size: 1.35rem;
-        line-height: 1.4;
-
-        font-weight: 600;
-
-        color: var(--mat-sys-on-surface);
-    }
-
-    // =====================================================
-    // LISTS
-    // =====================================================
-
-    ul,
-    ol {
-        margin-top: 0;
-        margin-bottom: 12px;
-    }
-
-    li {
-        margin-bottom: 4px;
-    }
-
-    // =====================================================
-    // BLOCKQUOTE
-    // =====================================================
-
-    blockquote {
-        margin: 16px 0;
-
-        padding-left: 16px;
-
-        border-left: 3px solid var(--mat-sys-outline-variant);
-
-        color: var(--mat-sys-on-surface-variant);
-    }
-
-    // =====================================================
-    // CODE BLOCK
-    // =====================================================
-
-    pre {
-        margin: 16px 0;
-
-        padding: 16px;
-
-        border-radius: 8px;
-
-        background: #f6f8fa;
-
-        overflow-x: auto;
-
-        font-size: 14px;
-        line-height: 1.6;
-    }
-
-    // =====================================================
-    // INLINE CODE
-    // =====================================================
-
-    code {
-        padding: 2px 5px;
-
-        border-radius: 4px;
-
-        background: var(--mat-sys-surface-container);
-
-        font-size: 0.9em;
-    }
-
-    // =====================================================
-    // LINKS
-    // =====================================================
-
-    a {
-        color: var(--mat-sys-primary);
-
-        text-decoration: none;
-
-        &:hover {
-            text-decoration: underline;
-        }
-    }
-
-    // =====================================================
-    // IMAGES
-    // =====================================================
-
-    img {
-        display: block;
-
-        max-width: 100%;
-        height: auto;
-
-        margin: 16px 0;
-
-        border-radius: 6px;
-    }
-
-    // =====================================================
-    // HORIZONTAL RULE
-    // =====================================================
-
-    hr {
-        margin: 24px 0;
-
-        border: 0;
-
-        border-top: 1px solid var(--mat-sys-outline-variant);
-    }
-}
-
-// =========================================================
-// LOADING STATE
-// =========================================================
-
-.center-spinner {
-    display: flex;
-    flex-direction: column;
-
-    align-items: center;
-    justify-content: center;
-
-    width: 100%;
-    height: 100%;
-
-    gap: 16px;
-
-    background: var(--mat-sys-surface);
-}
-
-// =========================================================
-// ERROR STATE
-// =========================================================
-
-.fatal-error {
-    display: flex;
-    flex-direction: column;
-
-    align-items: center;
-    justify-content: center;
-
-    width: 100%;
-    height: 100%;
-
-    padding: 64px;
-
-    gap: 16px;
-
-    background: var(--mat-sys-surface);
-
-    color: var(--mat-sys-on-surface);
-
-    text-align: center;
-}
-
-// =========================================================
-// RESPONSIVE — TABLET
-// =========================================================
-
-@media (max-width: 900px) {
-    .editor-toolbar-row {
-        padding: 8px 16px;
-    }
-
-    ::ng-deep .quill-container .ql-toolbar.ql-snow {
-        max-width: none;
-
-        margin: 24px 16px 0;
-
-        width: calc(100% - 32px);
-
-        overflow-x: auto;
-
-        .ql-formats {
-            margin-right: 8px;
-        }
-    }
-
-    ::ng-deep .quill-container .ql-container.ql-snow {
-        max-width: none;
-        width: calc(100% - 32px);
-        margin: 0 16px 24px;
-    }
-
-    ::ng-deep .quill-container .ql-editor {
-        padding: 28px 40px 100px;
-
-        &.ql-blank::before {
-            left: 40px;
-            right: 40px;
-        }
-    }
-}
-
-// =========================================================
-// RESPONSIVE — MOBILE
-// =========================================================
-
-@media (max-width: 600px) {
-    .editor-toolbar-row {
-        min-height: 52px;
-
-        padding: 8px 12px;
-
-        gap: 8px;
-    }
-
-    .doc-title,
-    .doc-title-input {
-        font-size: 1rem;
-    }
-
-    ::ng-deep .quill-container .ql-toolbar.ql-snow {
-        margin: 20px 8px 0;
-
-        width: calc(100% - 16px);
-
-        .ql-formats {
-            margin-right: 6px;
-        }
-
-        button {
-            width: 32px;
-            height: 32px;
-        }
-
-        .ql-picker-label {
-            height: 32px;
-        }
-
-        .ql-picker {
-            height: 32px;
-        }
-    }
-
-    ::ng-deep .quill-container .ql-container.ql-snow {
-        max-width: none;
-        width: calc(100% - 16px);
-        margin: 0 8px 24px;
-    }
-
-    ::ng-deep .quill-container .ql-editor {
-        padding: 24px 20px 80px;
-
-        font-size: 15px;
-
-        &.ql-blank::before {
-            left: 20px;
-            right: 20px;
-
-            font-size: 15px;
-        }
-
-        h1 {
-            font-size: 1.8rem;
-        }
-
-        h2 {
-            font-size: 1.45rem;
-        }
-
-        h3 {
-            font-size: 1.2rem;
-        }
-    }
-}
-
-// =========================================================
-// QUILL DARK MODE / THEME ADAPTATION
-// =========================================================
-
-::ng-deep .quill-container .ql-toolbar.ql-snow {
     .ql-stroke {
         stroke: var(--mat-sys-on-surface-variant);
     }
@@ -792,32 +436,367 @@
     .ql-stroke.ql-fill {
         fill: var(--mat-sys-on-surface-variant);
     }
-    .ql-picker {
+    .ql-active .ql-stroke {
+        stroke: var(--mat-sys-on-primary-container);
+    }
+    .ql-active .ql-fill,
+    .ql-active .ql-stroke.ql-fill {
+        fill: var(--mat-sys-on-primary-container);
+    }
+}
+
+:host ::ng-deep .is-read-only .ql-toolbar {
+    display: none !important;
+}
+
+// One actual scroll surface. The editable element grows as a single document
+// so Y.Text offsets, cursor awareness, IME and selections do not change.
+:host ::ng-deep .quill-container .ql-container.ql-snow {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+    height: auto;
+    box-sizing: border-box;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    background: var(--mat-sys-surface-container);
+    scrollbar-width: thin;
+    scrollbar-color: var(--mat-sys-outline-variant) transparent;
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary);
+        outline-offset: -2px;
+    }
+}
+
+:host ::ng-deep .quill-container .ql-editor {
+    position: relative;
+    box-sizing: border-box;
+    width: min(var(--paper-width), calc(100% - 2 * var(--canvas-gap)));
+    height: auto;
+    min-height: max(52rem, calc(100% - 2 * var(--canvas-gap)));
+    margin: var(--canvas-gap) auto;
+    padding: var(--paper-padding-y) var(--paper-padding-x) max(96px, var(--paper-padding-y));
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 3px;
+    background: var(--mat-sys-surface);
+    box-shadow: 0 3px 14px rgb(0 0 0 / 6%);
+    color: var(--mat-sys-on-surface);
+    overflow: visible;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+    font:
+        400 16px/1.7 'Segoe UI',
+        Arial,
+        system-ui,
+        sans-serif;
+
+    &:focus-visible {
+        outline: 2px solid color-mix(in srgb, var(--mat-sys-primary) 60%, transparent);
+        outline-offset: -2px;
+    }
+
+    &.ql-blank::before {
+        left: var(--paper-padding-x);
+        right: var(--paper-padding-x);
         color: var(--mat-sys-on-surface-variant);
+        font-style: normal;
     }
-    .ql-picker-options {
-        background-color: var(--mat-sys-surface-container-high);
-        border-color: var(--mat-sys-outline-variant);
+
+    p {
+        margin: 0 0 10px;
     }
-    button:hover .ql-stroke,
-    .ql-picker-label:hover .ql-stroke,
-    button:hover .ql-fill,
-    .ql-picker-label:hover .ql-fill,
-    .ql-picker-item:hover {
+    h1,
+    h2,
+    h3 {
+        font-weight: 650;
+        line-height: 1.25;
+        color: inherit;
+        margin: 1.2em 0 0.5em;
+    }
+    h1:first-child,
+    h2:first-child,
+    h3:first-child {
+        margin-top: 0;
+    }
+    h1 {
+        font-size: 2rem;
+        letter-spacing: -0.025em;
+    }
+    h2 {
+        font-size: 1.5rem;
+        letter-spacing: -0.015em;
+    }
+    h3 {
+        font-size: 1.2rem;
+    }
+    li {
+        margin-bottom: 4px;
+    }
+    blockquote {
+        border-left: 3px solid var(--mat-sys-outline-variant);
+        padding-left: 16px;
+        color: var(--mat-sys-on-surface-variant);
+        margin: 14px 0;
+    }
+    pre,
+    .ql-code-block-container {
+        margin: 14px 0;
+        padding: 12px;
+        border-radius: 6px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        background: var(--mat-sys-surface-container-high);
+        color: var(--mat-sys-on-surface);
+    }
+    code {
+        background: var(--mat-sys-surface-container-high);
+        border-radius: 3px;
+        padding: 2px 4px;
+    }
+    a {
         color: var(--mat-sys-primary);
     }
+    img,
+    iframe.ql-video {
+        max-width: 100%;
+    }
+    img {
+        height: auto;
+    }
 }
 
-// =========================================================
-// DARK MODE SPECIFIC OVERRIDES
-// =========================================================
-
-html[data-theme='dark'] ::ng-deep .quill-container .ql-toolbar.ql-snow {
-    background: var(--mat-sys-surface-container);
+.editor-footer {
+    justify-content: space-between;
+    gap: 8px;
+    padding-block: 6px;
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 0.75rem;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+    border-bottom: 0;
+    flex-wrap: wrap;
 }
 
-@media (prefers-color-scheme: dark) {
-    html:not([data-theme='light']) ::ng-deep .quill-container .ql-toolbar.ql-snow {
+.pending-notice {
+    color: var(--mat-sys-on-surface);
+    font-weight: 500;
+}
+
+.center-spinner,
+.fatal-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 24px;
+    gap: 16px;
+    overflow: auto;
+    text-align: center;
+    background: var(--mat-sys-surface);
+}
+
+.fatal-error > div {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+:host button:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+    .editor-page {
+        --canvas-gap: 14px;
+        --paper-padding-x: clamp(22px, 6vw, 52px);
+        --paper-padding-y: 36px;
+    }
+    .editor-toolbar-row,
+    .editor-controls,
+    .editor-footer {
+        padding-inline: 12px;
+    }
+    .editor-toolbar-row {
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .editor-actions {
+        gap: 4px;
+    }
+    .continuous-note {
+        display: none;
+    }
+    .document-outline {
+        flex-basis: 190px;
+    }
+    :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+        gap: 2px 3px;
+        padding: 4px 6px;
+        .ql-formats {
+            padding-right: 4px;
+        }
+    }
+}
+
+@media (max-width: 640px) {
+    .editor-page {
+        --canvas-gap: 8px;
+        --paper-padding-x: clamp(16px, 5vw, 24px);
+        --paper-padding-y: 24px;
+    }
+    .editor-toolbar-row {
+        align-items: flex-start;
+        padding: 5px 8px;
+    }
+    .document-identity {
+        flex-basis: 100%;
+    }
+    .doc-title,
+    .doc-title-input {
+        font-size: 1rem;
+    }
+    .document-context {
+        display: none;
+    }
+    .editor-actions {
+        flex: 1 1 100%;
+        justify-content: space-between;
+        gap: 4px;
+    }
+    .session-meta,
+    .document-actions {
+        gap: 0;
+    }
+    .editor-controls {
+        padding: 4px 8px;
+    }
+    .view-controls,
+    .history-controls {
+        gap: 3px;
+    }
+    .view-control {
+        padding-inline: 6px;
+    }
+    .view-switch button {
+        padding-inline: 8px;
+    }
+    .editor-keyboard-hint {
+        display: none;
+    }
+    .editor-workspace {
+        flex-direction: column;
+    }
+    .document-outline {
+        flex: 0 0 auto;
+        max-height: min(34dvh, 240px);
+        border-right: 0;
+        border-bottom: 1px solid var(--mat-sys-outline-variant);
+        padding: 4px 8px;
+    }
+    :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+        button {
+            width: 32px;
+            height: 32px;
+            padding: 5px;
+        }
+        .ql-picker,
+        .ql-picker-label {
+            height: 32px;
+        }
+    }
+    :host ::ng-deep .quill-container .ql-editor {
+        min-height: max(32rem, calc(100% - 2 * var(--canvas-gap)));
+        font-size: 15px;
+        h1 {
+            font-size: 1.65rem;
+        }
+        h2 {
+            font-size: 1.3rem;
+        }
+    }
+    .wide-canvas {
+        --paper-padding-x: clamp(16px, 5vw, 24px);
+    }
+    .editor-footer {
+        padding: 4px 8px;
+    }
+    .footer-note {
+        display: none;
+    }
+}
+
+// Preserve the established laptop-wide workspace as an optional local view.
+// Paper remains the default and mobile reflows both views.
+@media (min-width: 801px) {
+    .editor-toolbar-row {
+        min-height: 56px;
+        padding-block: 4px;
+    }
+    .document-context {
+        display: none;
+    }
+    .doc-title {
+        font-weight: 400;
+    }
+    .editor-workspace.wide-canvas {
+        --paper-padding-x: 72px;
+        --paper-padding-y: 32px;
+        --canvas-gap: 12px;
+    }
+    :host ::ng-deep .wide-canvas .ql-toolbar.ql-snow {
+        width: min(1200px, calc(100% - 24px));
+        align-self: center;
+        border: 1px solid var(--mat-sys-outline-variant);
+        border-radius: 10px 10px 0 0;
         background: var(--mat-sys-surface-container);
+    }
+    :host ::ng-deep .wide-canvas .ql-container.ql-snow {
+        background: var(--mat-sys-surface);
+    }
+    :host ::ng-deep .wide-canvas .ql-editor {
+        margin-top: 0;
+        min-height: max(100%, 32rem);
+        border-top: 0;
+        border-radius: 0 0 10px 10px;
+    }
+}
+
+// Generated Quill controls use its real built-in font/size attributors;
+// selection, persistence and undo remain the editor engine's responsibility.
+:host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+    .ql-font {
+        width: 108px;
+    }
+    .ql-size {
+        width: 78px;
+    }
+}
+@media (min-width: 801px) {
+    :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+        gap: 3px 4px;
+        .ql-formats {
+            padding-right: 4px;
+            gap: 1px;
+        }
+        button {
+            width: 30px;
+        }
+    }
+}
+@media (max-width: 640px) {
+    :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+        .ql-picker {
+            position: static;
+        }
+        .ql-picker-options {
+            left: 8px;
+            right: auto;
+            top: 100%;
+            min-width: 130px;
+            max-width: calc(100vw - 16px);
+        }
     }
 }

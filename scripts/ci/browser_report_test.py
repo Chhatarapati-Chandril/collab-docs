@@ -20,7 +20,7 @@ class BrowserReportTests(unittest.TestCase):
         }
 
     def test_complete_manifest_passes(self):
-        self.assertEqual(reporter.validate(self.report), 5)
+        self.assertEqual(reporter.validate(self.report), len(reporter.EXPECTED))
 
     def test_missing_or_duplicate_workflow_rejected(self):
         specs = self.report["suites"][0]["specs"]

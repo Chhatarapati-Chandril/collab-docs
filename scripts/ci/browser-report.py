@@ -4,11 +4,18 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
-    "workspace AI append converges once with zero and two open editor tabs and persists",
-    "unauthenticated browser is redirected from protected editor",
+    "a real transport interruption retains local edits and resumes authorized convergence",
+    "assistant replacement follows concurrent prefix edits and rejects a modified selection",
+    "collaborative undo and redo preserve peer changes and hydrated history",
+    "editor canvas fits narrow screens and outline navigation never writes shared content",
+    "mobile sharing reflows with named controls and readable collaborator avatars",
+    "native print preview preserves the snapshot and closes on live permission changes",
     "owner creates, edits, checkpoints and reopens a document",
-    "two authenticated browser contexts share, sync and downgrade live editor",
     "real maintenance boot overlays active editor and blocks fresh bootstrap until automatic recovery",
+    "two authenticated browser contexts share, sync and downgrade live editor",
+    "unauthenticated browser is redirected from protected editor",
+    "workspace AI append converges once with zero and two open editor tabs and persists",
+    "workspace discovery, action menus and inbox reflow with keyboard and mobile themes",
 }
 
 def specs(suite):

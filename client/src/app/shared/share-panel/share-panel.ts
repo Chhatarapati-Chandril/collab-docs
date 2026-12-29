@@ -27,7 +27,7 @@ import { SHARE_PANEL_CONSTANTS } from './share-panel.constants';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { Notifier } from '../services/notifier';
 import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dialog';
-import { getInitial, getColorForUser } from '../utils/avatar.util';
+import { getAvatarColors, getInitial, getColorForUser } from '../utils/avatar.util';
 
 export interface SharePanelData {
     document: Document;
@@ -64,6 +64,7 @@ export class SharePanel implements OnInit, OnDestroy {
 
     readonly getInitial = getInitial;
     readonly getColorForUser = getColorForUser;
+    readonly getAvatarColors = getAvatarColors;
     readonly noErrorMatcher = new NoErrorMatcher();
 
     // Manage access state

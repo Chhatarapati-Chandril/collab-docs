@@ -39,44 +39,35 @@
     position: relative;
 }
 
-.theme-menu-anchor {
-    position: absolute;
-    pointer-events: none;
-    opacity: 0;
-    width: 0;
-    height: 0;
+.toolbar-actions > a,
+.toolbar-actions > button {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary);
+        outline-offset: -2px;
+    }
+    &.active-route {
+        color: var(--mat-sys-primary);
+        background: var(--mat-sys-secondary-container);
+    }
 }
-
-.theme-toggle-btn {
-    --mdc-icon-button-state-layer-size: 40px !important;
-    --mat-icon-button-state-layer-size: 40px !important;
-    width: 40px !important;
-    height: 40px !important;
-    padding: 0 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    color: var(--mat-sys-on-surface);
-    transition:
-        transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
-        background-color 0.15s ease;
-
-    mat-icon {
-        font-size: 20px !important;
-        width: 20px !important;
-        height: 20px !important;
-        line-height: 20px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
+.brand:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+}
+@media (max-width: 480px) {
+    .app-toolbar {
+        padding: 0 8px;
     }
-
-    &:hover {
-        background-color: var(--mat-sys-surface-container-highest);
+    .brand {
+        font-size: 19px;
     }
-
-    &:active {
-        transform: scale(0.92);
+    .toolbar-actions {
+        gap: 2px;
     }
 }
 

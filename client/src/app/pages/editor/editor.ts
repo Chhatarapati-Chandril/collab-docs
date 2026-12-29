@@ -6,6 +6,7 @@ import {
     OnInit,
     ViewChild,
     computed,
+    effect,
     inject,
     signal,
 } from '@angular/core';
@@ -17,11 +18,12 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatDialog } from '@angular/material/dialog';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { QuillEditorComponent, QuillModules } from 'ngx-quill';
 import Quill, { Delta } from 'quill';
 import QuillCursors from 'quill-cursors';
 import { QuillBinding } from 'y-quill';
+import * as Y from 'yjs';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { Auth } from '../../core/services/auth';
@@ -34,6 +36,16 @@ import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { parseMarkdownToSanitizedHtml } from '../../core/utils/markdown-to-html.util';
 import { Notifier } from '../../shared/services/notifier';
 import { EDITOR_CONSTANTS } from './editor.constants';
+import {
+    anchorSelection,
+    DocumentOutline,
+    documentWordCount,
+    EditorRange,
+    labelFormattingControls,
+    OutlineEntry,
+    resolveSelection,
+    SelectionAnchor,
+} from './editor-view';
 import { PresenceBar } from '../../shared/presence-bar/presence-bar';
 import { OfflineIndicator } from '../../shared/offline-indicator/offline-indicator';
 import { SharePanel, SharePanelData } from '../../shared/share-panel/share-panel';
@@ -43,6 +55,8 @@ import {
     CoverDialogResult,
 } from '../../shared/cover-dialog/cover-dialog';
 import { AiSidebar } from '../../shared/ai-sidebar/ai-sidebar';
+import { PrintPreview, PrintPreviewData } from './print-preview/print-preview';
+import { createPrintSnapshot } from './print-preview/print-snapshot';
 
 Quill.register('modules/cursors', QuillCursors);
 
@@ -68,6 +82,7 @@ Quill.register('modules/cursors', QuillCursors);
 })
 export class Editor implements OnInit, OnDestroy {
     @ViewChild('titleInput') private titleInputRef?: ElementRef<HTMLInputElement>;
+    @ViewChild('outlineToggle') private outlineToggleRef?: ElementRef<HTMLButtonElement>;
 
     private route = inject(ActivatedRoute);
     private router = inject(Router);
@@ -77,6 +92,31 @@ export class Editor implements OnInit, OnDestroy {
     docId!: string;
     private binding: QuillBinding | null = null;
     private quillInstance: Quill | null = null;
+    private sharedText: Y.Text | null = null;
+    private selectionAnchor: SelectionAnchor | null = null;
+    private selectionInvalidated = false;
+    private readonly outlineModel = new DocumentOutline();
+    private cleanupToolbar?: () => void;
+    private canvas?: HTMLElement;
+    private updateQueued = false;
+    private destroyed = false;
+
+    readonly outlineOpen = signal(false);
+    readonly wideCanvas = signal(false);
+    readonly outlineEntries = signal<OutlineEntry[]>([]);
+    readonly undoAvailable = signal(false);
+    readonly redoAvailable = signal(false);
+    readonly wordCount = computed(() => documentWordCount(this.documentContent()));
+    readonly pendingChanges = this.collabService.hasPendingChanges;
+    readonly connectionLabel = computed(() =>
+        this.connectionStatus() === 'connected'
+            ? this.pendingChanges()
+                ? 'Sending edits'
+                : 'Live'
+            : this.connectionStatus() === 'connecting'
+              ? 'Connecting'
+              : 'Offline',
+    );
 
     readonly isAiSidebarOpen = signal(false);
     readonly selectedText = signal('');
@@ -95,70 +135,25 @@ export class Editor implements OnInit, OnDestroy {
     role = this.collabService.role;
     canEdit = computed(() => this.collabService.canEdit());
 
-    TOOLBAR_TOOLTIPS: Record<string, string> = {
-        font: 'Font',
-        size: 'Font size',
-        bold: 'Bold (Ctrl+B)',
-        italic: 'Italic (Ctrl+I)',
-        underline: 'Underline (Ctrl+U)',
-        strike: 'Strikethrough',
-        color: 'Text color',
-        background: 'Highlight color',
-        script: 'Script',
-        header: 'Heading',
-        list: 'List',
-        indent: 'Indent',
-        align: 'Align',
-        blockquote: 'Blockquote',
-        'code-block': 'Code block',
-        link: 'Insert link',
-        video: 'Insert video',
-        clean: 'Clear formatting',
-    };
-
-    // value-specific overrides, keyed by "format:value"
-    TOOLBAR_VALUE_TOOLTIPS: Record<string, string> = {
-        'list:ordered': 'Numbered list',
-        'list:bullet': 'Bulleted list',
-        'list:check': 'Checklist',
-        'indent:-1': 'Decrease indent',
-        'indent:+1': 'Increase indent',
-        'script:sub': 'Subscript',
-        'script:super': 'Superscript',
-        'header:1': 'Heading 1',
-        'header:2': 'Heading 2',
-        'header:3': 'Heading 3',
-        'header:false': 'Normal text',
-    };
-
-    private setToolbarTooltips(toolbarEl: HTMLElement): void {
-        const controls = toolbarEl.querySelectorAll<HTMLElement>(
-            'button, .ql-picker-item, .ql-picker-label',
-        );
-
-        controls.forEach((el) => {
-            const formatClass = [...el.classList].find(
-                (c) => c.startsWith('ql-') && c !== 'ql-active' && c !== 'ql-picker-label',
-            );
-            if (!formatClass) return;
-
-            const format = formatClass.replace('ql-', '');
-            const value = el.getAttribute('value');
-            const key = value !== null ? `${format}:${value}` : format;
-
-            const tooltip = this.TOOLBAR_VALUE_TOOLTIPS[key] ?? this.TOOLBAR_TOOLTIPS[format];
-            if (tooltip) el.setAttribute('title', tooltip);
+    constructor() {
+        effect(() => {
+            const canEdit = this.canEdit();
+            this.quillInstance?.root.setAttribute('aria-readonly', String(!canEdit));
         });
     }
 
     quillModules: QuillModules = {
         cursors: true,
+        // Quill transforms local history against remote updates rather than
+        // adding a collaborator's edits to this user's undo stack.
+        history: { userOnly: true },
 
         toolbar: [
+            [{ header: [1, 2, 3, false] }],
+            [{ font: [] }, { size: ['small', false, 'large', 'huge'] }],
             ['bold', 'italic', 'underline', 'strike'],
             [{ color: [] }, { background: [] }],
             [{ script: 'sub' }, { script: 'super' }],
-            [{ header: [1, 2, 3, false] }],
             [{ list: 'ordered' }, { list: 'bullet' }, { list: 'check' }],
             [{ indent: '-1' }, { indent: '+1' }],
             [{ align: [] }],
@@ -195,6 +190,7 @@ export class Editor implements OnInit, OnDestroy {
                 // Revert on error
                 this.document.update((doc) => (doc ? { ...doc, title: currentTitle } : null));
                 appLogger.error(EDITOR_CONSTANTS.renameErrorLog);
+                this.notifier.showError(EDITOR_CONSTANTS.renameErrorLog);
             }
         }
     }
@@ -211,6 +207,18 @@ export class Editor implements OnInit, OnDestroy {
 
     // PDF Export
     readonly isDownloadingPdf = signal(false);
+    private printPreviewDialog: MatDialogRef<PrintPreview> | null = null;
+    readonly canPreviewPrint = computed(
+        () =>
+            this.collabService.ready() &&
+            (['OWNER', 'EDITOR', 'VIEWER'] as const).some((role) => role === this.role()) &&
+            this.document() !== null &&
+            !this.isLoading() &&
+            !this.fatalError() &&
+            !this.accessDeniedDocId() &&
+            !!this.quillInstance &&
+            !!this.binding,
+    );
 
     private shareService = inject(Share);
     private notifier = inject(Notifier);
@@ -298,9 +306,48 @@ export class Editor implements OnInit, OnDestroy {
         });
     }
 
+    openPrintPreview(): void {
+        const doc = this.document();
+        const role = this.role();
+        if (
+            !this.canPreviewPrint() ||
+            !this.quillInstance ||
+            !doc ||
+            !role ||
+            this.printPreviewDialog
+        )
+            return;
+        try {
+            const snapshot = createPrintSnapshot(this.quillInstance.getContents());
+            const dialog = this.dialog.open<PrintPreview, PrintPreviewData>(PrintPreview, {
+                data: {
+                    title: doc.title,
+                    snapshot,
+                    authorized: () =>
+                        this.canPreviewPrint() &&
+                        this.document()?.id === doc.id &&
+                        this.role() === role,
+                },
+                width: '960px',
+                maxWidth: '96vw',
+                maxHeight: '96dvh',
+                panelClass: 'collabdocs-print-preview-overlay',
+                autoFocus: 'first-heading',
+                restoreFocus: true,
+                ariaLabel: 'Print preview',
+            });
+            this.printPreviewDialog = dialog;
+            dialog.afterClosed().subscribe(() => {
+                this.printPreviewDialog = null;
+            });
+        } catch {
+            this.notifier.showError('Unable to prepare the print preview. Try Download as PDF.');
+        }
+    }
+
     async downloadPdf(): Promise<void> {
         // Target ONLY the content area (.ql-editor), bypassing the toolbar entirely
-        const editorEl = document.querySelector('.ql-editor') as HTMLElement;
+        const editorEl = this.quillInstance?.root;
         if (!editorEl) {
             this.notifier.showError(EDITOR_CONSTANTS.pdfError);
             return;
@@ -346,6 +393,18 @@ export class Editor implements OnInit, OnDestroy {
                         if (clonedEditor) {
                             clonedEditor.style.padding = '0';
                             clonedEditor.style.height = 'auto';
+                            clonedEditor.style.minHeight = '0';
+                            clonedEditor.style.width = '687px';
+                            clonedEditor.style.maxWidth = 'none';
+                            clonedEditor.style.margin = '0';
+                            clonedEditor.style.border = '0';
+                            clonedEditor.style.boxShadow = 'none';
+                            clonedEditor.style.background = '#ffffff';
+                            clonedEditor.style.setProperty('--mat-sys-on-surface', '#202124');
+                            clonedEditor.style.setProperty(
+                                '--mat-sys-on-surface-variant',
+                                '#454b54',
+                            );
                             clonedEditor.style.overflow = 'visible';
                         }
                     },
@@ -397,45 +456,139 @@ export class Editor implements OnInit, OnDestroy {
     onEditorCreated(quill: Quill): void {
         this.quillInstance = quill;
         const toolbarModule = quill.getModule('toolbar') as { container: HTMLElement };
-        this.setToolbarTooltips(toolbarModule.container);
-
-        quill.on('selection-change', (range) => {
-            if (range && range.length > 0) {
-                this.selectedText.set(quill.getText(range.index, range.length));
-            } else {
-                this.selectedText.set('');
-            }
-        });
-
-        quill.on('text-change', () => {
-            this.documentContent.set(quill.getText());
-        });
-
-        setTimeout(() => {
-            this.documentContent.set(quill.getText());
-        }, 150);
+        this.cleanupToolbar = labelFormattingControls(toolbarModule.container);
+        quill.root.setAttribute('role', 'textbox');
+        quill.root.setAttribute('aria-multiline', 'true');
+        quill.root.setAttribute('aria-label', 'Document content');
+        quill.root.setAttribute('aria-readonly', String(!this.canEdit()));
+        quill.root.addEventListener('keydown', this.onEditorEscape);
+        this.canvas = quill.container;
+        this.canvas.setAttribute('tabindex', '0');
+        this.canvas.setAttribute('role', 'region');
+        this.canvas.setAttribute('aria-label', 'Scrollable document canvas');
+        this.canvas.addEventListener('scroll', this.onCanvasScroll, { passive: true });
 
         const ydoc = this.collabService.connect(this.docId);
-        const ytext = ydoc.getText('content');
+        this.sharedText = ydoc.getText('content');
         const awareness = this.collabService.getAwareness();
-
         if (!awareness) {
             appLogger.error('Awareness not initialized — cursors will not sync');
             return;
         }
+        quill.on('selection-change', this.onSelectionChange);
+        quill.on('editor-change', this.onEditorChange);
+        this.binding = new QuillBinding(this.sharedText, quill, awareness);
+        this.refreshView();
+    }
 
-        this.binding = new QuillBinding(ytext, quill, awareness);
+    private readonly onSelectionChange = (
+        range: EditorRange | null,
+        _oldRange: EditorRange | null,
+        source: string,
+    ): void => {
+        // Focus leaving the editor (e.g. the assistant) is not a new selection.
+        // A programmatic remote reflow must not replace the user's original target.
+        if (range && source === 'user') this.rememberSelection(range);
+        else if (!range && !this.isAiSidebarOpen()) this.selectedText.set('');
+    };
+
+    private readonly onEditorEscape = (event: KeyboardEvent): void => {
+        if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+        const target = this.outlineToggleRef?.nativeElement;
+        if (!target) return;
+        event.preventDefault();
+        this.invalidateSelection();
+        target.focus();
+    };
+
+    private readonly onEditorChange = (eventName: string): void => {
+        if (eventName !== 'text-change' || this.updateQueued) return;
+        this.updateQueued = true;
+        queueMicrotask(() => {
+            this.updateQueued = false;
+            this.refreshView();
+        });
+    };
+
+    private readonly onCanvasScroll = (): void => {
+        // A navigation scroll while the editor is blurred invalidates the old
+        // assistant target rather than unexpectedly replacing an offscreen range.
+        if (!this.quillInstance?.hasFocus()) this.invalidateSelection();
+    };
+
+    private invalidateSelection(): void {
+        this.selectionInvalidated = this.selectionInvalidated || this.selectionAnchor !== null;
+        this.selectionAnchor = null;
+        this.selectedText.set('');
+    }
+
+    private refreshView(): void {
+        const quill = this.quillInstance;
+        if (!quill || this.destroyed) return;
+        this.documentContent.set(quill.getText());
+        this.outlineEntries.set(this.outlineModel.read(quill.root));
+        this.undoAvailable.set(quill.history.stack.undo.length > 0);
+        this.redoAvailable.set(quill.history.stack.redo.length > 0);
+        const range = this.resolveAiRange();
+        this.selectedText.set(range?.length ? quill.getText(range.index, range.length) : '');
+    }
+
+    private rememberSelection(range: EditorRange): void {
+        const quill = this.quillInstance;
+        if (!quill || !this.sharedText) return;
+        // Y.Text can omit Quill's trailing sentinel; never anchor beyond its end.
+        const index = Math.min(range.index, this.sharedText.length);
+        const length = Math.min(range.length, this.sharedText.length - index);
+        this.selectionInvalidated = false;
+        this.selectionAnchor = anchorSelection(
+            this.sharedText,
+            { index, length },
+            quill.getContents(index, length),
+        );
+        this.selectedText.set(length ? quill.getText(index, length) : '');
+    }
+
+    private resolveAiRange(): EditorRange | null {
+        const quill = this.quillInstance;
+        if (!quill || !this.sharedText || !this.selectionAnchor) return null;
+        return resolveSelection(this.sharedText, this.selectionAnchor, (index, length) =>
+            quill.getContents(index, length),
+        );
+    }
+
+    toggleOutline(): void {
+        this.outlineOpen.update((value) => !value);
+    }
+
+    setWideCanvas(wide: boolean): void {
+        this.wideCanvas.set(wide);
+    }
+
+    jumpToHeading(entry: OutlineEntry): void {
+        const root = this.quillInstance?.root;
+        if (!root?.contains(entry.element) || !this.canvas) return;
+        const top =
+            entry.element.getBoundingClientRect().top - this.canvas.getBoundingClientRect().top;
+        this.canvas.scrollTo({ top: this.canvas.scrollTop + top - 16, behavior: 'auto' });
+        // Keep focus on the outline link. Do not move the editing caret or write
+        // a navigation marker into the shared document.
+    }
+
+    undo(): void {
+        if (!this.quillInstance || !this.canEdit()) return;
+        this.quillInstance.history.undo();
+        this.refreshView();
+    }
+
+    redo(): void {
+        if (!this.quillInstance || !this.canEdit()) return;
+        this.quillInstance.history.redo();
+        this.refreshView();
     }
 
     toggleAiSidebar(): void {
-        this.isAiSidebarOpen.update((v) => !v);
-        if (this.quillInstance) {
-            const range = this.quillInstance.getSelection();
-            if (range && range.length > 0) {
-                this.selectedText.set(this.quillInstance.getText(range.index, range.length));
-            }
-            this.documentContent.set(this.quillInstance.getText());
-        }
+        this.isAiSidebarOpen.update((value) => !value);
+        this.refreshView();
     }
 
     onAiInsert(markdownOrHtml: string): void {
@@ -446,14 +599,23 @@ export class Editor implements OnInit, OnDestroy {
             return;
         }
         const cleanHtml = parseMarkdownToSanitizedHtml(markdownOrHtml);
-        const range = this.quillInstance.getSelection();
-        const index = range ? range.index : this.quillInstance.getLength();
-
+        const range = this.resolveAiRange();
+        if (this.selectionInvalidated || (this.selectionAnchor && !range)) {
+            this.notifier.showError(
+                'Your selection changed. Place the cursor again before inserting.',
+            );
+            return;
+        }
+        const index = range ? range.index : Math.max(0, this.quillInstance.getLength() - 1);
+        this.quillInstance.history.cutoff();
         const lengthBefore = this.quillInstance.getLength();
         this.quillInstance.clipboard.dangerouslyPasteHTML(index, cleanHtml, 'user');
         const insertedLength = this.quillInstance.getLength() - lengthBefore;
 
-        this.quillInstance.setSelection(index + Math.max(0, insertedLength), 0);
+        this.quillInstance.history.cutoff();
+        const caret = index + Math.max(0, insertedLength);
+        this.quillInstance.setSelection(caret, 0, 'user');
+        this.rememberSelection({ index: caret, length: 0 });
         this.quillInstance.focus();
     }
 
@@ -465,7 +627,7 @@ export class Editor implements OnInit, OnDestroy {
             return;
         }
         const cleanHtml = parseMarkdownToSanitizedHtml(markdownOrHtml);
-        const range = this.quillInstance.getSelection();
+        const range = this.resolveAiRange();
 
         if (!range || range.length === 0) {
             this.notifier.showError('Select the text you want to replace in this editor first.');
@@ -476,11 +638,15 @@ export class Editor implements OnInit, OnDestroy {
             this.notifier.showError('No content to replace the selection with.');
             return;
         }
+        this.quillInstance.history.cutoff();
         this.quillInstance.updateContents(
             new Delta().retain(range.index).delete(range.length).concat(replacement),
             'user',
         );
-        this.quillInstance.setSelection(range.index + replacement.length(), 0);
+        this.quillInstance.history.cutoff();
+        const caret = range.index + replacement.length();
+        this.quillInstance.setSelection(caret, 0, 'user');
+        this.rememberSelection({ index: caret, length: 0 });
         this.quillInstance.focus();
     }
 
@@ -491,7 +657,17 @@ export class Editor implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.printPreviewDialog?.componentInstance?.invalidate();
+        this.destroyed = true;
+        this.quillInstance?.root.removeEventListener('keydown', this.onEditorEscape);
+        this.quillInstance?.off('selection-change', this.onSelectionChange);
+        this.quillInstance?.off('editor-change', this.onEditorChange);
+        this.canvas?.removeEventListener('scroll', this.onCanvasScroll);
+        this.cleanupToolbar?.();
         this.binding?.destroy();
+        this.selectionAnchor = null;
+        this.sharedText = null;
+        this.quillInstance = null;
         this.collabService.disconnect();
     }
 }

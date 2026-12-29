@@ -1,0 +1,166 @@
+// No styles alter the live editor, even when this dialog is open.
+.collabdocs-preview-content {
+    padding: 0 16px 20px !important;
+    background: var(--mat-sys-surface-container);
+}
+.collabdocs-preview-info {
+    padding: 4px 4px 16px;
+    color: var(--mat-sys-on-surface);
+    p {
+        margin: 4px 0 8px;
+    }
+    p:first-child {
+        font-size: 1rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+}
+.collabdocs-preview-warning {
+    padding: 8px 10px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 6px;
+    color: var(--mat-sys-on-surface-variant);
+}
+.collabdocs-preview-paper {
+    width: min(100%, 210mm);
+    min-height: min(297mm, 75vh);
+    margin: 0 auto;
+    padding: clamp(18px, 5vw, 40pt);
+    box-sizing: border-box;
+    background: #fff;
+    color: #20242a;
+    color-scheme: light;
+    border: 1px solid #dde1e8;
+    border-radius: 2px;
+    box-shadow: 0 2px 12px rgb(20 30 45 / 8%);
+}
+.collabdocs-preview-renderer.ql-container {
+    border: 0;
+    height: auto;
+    overflow: visible;
+    font-family: Arial, sans-serif;
+}
+.collabdocs-preview-renderer .ql-editor {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+    color: #20242a;
+    background: #fff;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 16px;
+    line-height: 1.45;
+
+    p {
+        margin: 0 0 9px;
+    }
+    h1 {
+        font-size: 29px;
+        line-height: 1.2;
+        margin: 0 0 16px;
+    }
+    h2 {
+        font-size: 20px;
+        line-height: 1.25;
+        margin: 19px 0 8px;
+    }
+    h3 {
+        font-size: 18px;
+        line-height: 1.3;
+        margin: 16px 0 7px;
+    }
+    img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 7px auto;
+    }
+    .ql-code-block-container {
+        background: #f1f4f8;
+        color: #252b37;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        padding: 8px 10px;
+        margin: 7px 0;
+    }
+    a {
+        cursor: default;
+        pointer-events: none;
+    }
+}
+.collabdocs-preview-invalid {
+    visibility: hidden;
+}
+
+@media print {
+    html:has(.collabdocs-print-preview-overlay),
+    body:has(.collabdocs-print-preview-overlay) {
+        width: auto !important;
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+        color-scheme: light;
+        background: #fff !important;
+    }
+    body:has(.collabdocs-print-preview-overlay) > :not(.cdk-overlay-container),
+    body:has(.collabdocs-print-preview-overlay) .cdk-overlay-backdrop,
+    body:has(.collabdocs-print-preview-overlay)
+        .cdk-global-overlay-wrapper:not(:has(.collabdocs-print-preview-overlay)),
+    .collabdocs-print-preview-overlay .collabdocs-preview-chrome {
+        display: none !important;
+    }
+    body:has(.collabdocs-print-preview-overlay) .cdk-overlay-container,
+    body:has(.collabdocs-print-preview-overlay)
+        .cdk-global-overlay-wrapper:has(.collabdocs-print-preview-overlay),
+    .collabdocs-print-preview-overlay,
+    .collabdocs-print-preview-overlay .mat-mdc-dialog-container,
+    .collabdocs-print-preview-overlay .mat-mdc-dialog-inner-container,
+    .collabdocs-print-preview-overlay .mat-mdc-dialog-surface,
+    .collabdocs-print-preview-overlay .collabdocs-preview-content {
+        display: block !important;
+        position: static !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+        background: #fff !important;
+    }
+    .collabdocs-preview-paper {
+        width: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+    }
+    .collabdocs-preview-renderer .ql-editor {
+        font-size: 12pt;
+        p {
+            widows: 2;
+            orphans: 2;
+        }
+        h1,
+        h2,
+        h3 {
+            break-after: avoid-page;
+        }
+        img {
+            max-height: 245mm;
+            break-inside: avoid-page;
+        }
+        pre,
+        .ql-code-block {
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+    }
+}

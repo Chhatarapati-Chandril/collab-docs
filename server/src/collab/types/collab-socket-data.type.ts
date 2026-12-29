@@ -6,4 +6,5 @@ export interface CollabSocketData {
     userRole: Permission;
     isAnonymousDoc: boolean;
     accessRevoked: boolean;
+    ready: boolean;
 }
