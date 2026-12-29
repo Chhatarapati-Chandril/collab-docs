@@ -488,6 +488,144 @@ test('workspace foundation keeps readable controls, approved cards and editor is
     }
 });
 
+test('deleting a linked document closes an active drafting desk and removes its conversation', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const desk = await dashboard(owner);
+        const title = 'Disposable source draft';
+        const { id } = await createBlank(desk, title);
+        await desk.goto(FRONT + '/editor/' + id + '/ai');
+        await expect(desk.locator('.status-connected')).toContainText('Live');
+        const prompt = desk.getByRole('textbox', { name: 'Message Gemini' });
+        await prompt.fill('desk stop fixture');
+        await prompt.press('Control+Enter');
+        await expect(desk.locator('article.model')).toContainText('Opening paragraph');
+        const home = await dashboard(owner);
+        await home.getByRole('button', { name: 'Actions for ' + title }).click();
+        await home.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+        const deletion = home.waitForResponse(
+            (response) =>
+                response.request().method() === 'DELETE' && response.url().endsWith('/' + id),
+        );
+        await home.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+        expect((await deletion).status()).toBe(200);
+        await expect(desk.getByRole('alert', { name: 'Document deleted' })).toBeVisible();
+        await expect(desk.getByRole('heading', { name: 'Document deleted' })).toBeVisible();
+        await expect(desk.getByRole('link', { name: 'Back to documents' })).toBeVisible();
+        await expect(desk.getByRole('region', { name: 'Conversation' })).toHaveCount(0);
+        await expect(desk.getByText(title, { exact: true })).toHaveCount(0);
+        await expect(prompt).toHaveCount(0);
+    } finally {
+        await owner.close();
+    }
+});
+
+test('drafting desk exposes source context, recovers a failed reply and stops a stream without editing', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser, {
+        viewport: { width: 390, height: 844 },
+        colorScheme: 'dark',
+        reducedMotion: 'reduce',
+    });
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const page = await dashboard(owner);
+        const { editor, id } = await createBlank(page, 'Field guide');
+        await editor.pressSequentially('Read this draft');
+        await expect.poll(() => persistedText(id), { timeout: 20000 }).toContain('Read this draft');
+        await page.goto(FRONT + '/documents/' + id + '/ai');
+        await expect(page.getByRole('heading', { name: 'Work with your draft.' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Append to Document' })).toHaveCount(0);
+        const starter = page.getByRole('button', { name: /Summarize the draft/ });
+        const show = page.getByRole('button', { name: 'Show document context' });
+        const controls = [
+            starter,
+            show,
+            page.getByRole('button', { name: 'Open AI tools and actions menu' }),
+            page.getByRole('button', { name: 'Send message' }),
+        ];
+        for (const control of controls) {
+            const bounds = await control.boundingBox();
+            expect(bounds?.width).toBeGreaterThanOrEqual(44);
+            expect(bounds?.height).toBeGreaterThanOrEqual(44);
+        }
+        const durations = await starter.evaluate((el) => getComputedStyle(el).transitionDuration);
+        expect(durations.split(',').every((duration) => Number.parseFloat(duration) === 0)).toBe(
+            true,
+        );
+        await show.focus();
+        await show.press('Enter');
+        await expect(page.getByRole('complementary', { name: 'Document context' })).toContainText(
+            'Read this draft',
+        );
+        await expect(page.locator('.status-connected')).toBeVisible();
+        await page.getByRole('button', { name: 'Hide document context' }).click();
+        const tools = page.getByRole('button', { name: 'Open AI tools and actions menu' });
+        await tools.focus();
+        await tools.press('Enter');
+        const tone = page.getByRole('menuitem', { name: 'Change tone' });
+        await tone.focus();
+        await tone.press('ArrowRight');
+        await expect(page.getByRole('menuitem', { name: 'Academic' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('menuitem', { name: 'Academic' })).toHaveCount(0);
+        if ((await tools.getAttribute('aria-expanded')) === 'true') {
+            await tone.focus();
+            await tone.press('Escape');
+        }
+        await expect(tools).not.toHaveAttribute('aria-expanded', 'true');
+        const prompt = page.getByRole('textbox', { name: 'Message Gemini' });
+        await prompt.fill('desk retry fixture');
+        await prompt.press('Control+Enter');
+        const first = page.locator('article.model').first();
+        const retry = first.getByRole('button', { name: 'Retry' });
+        await expect(retry).toBeVisible();
+        await retry.click();
+        await expect(first).toContainText('Recovered draft');
+        await expect(retry).toHaveCount(0);
+        await prompt.fill('desk stop fixture');
+        await page.getByRole('button', { name: 'Send message' }).click();
+        const second = page.locator('article.model').nth(1);
+        await expect(second).toContainText('Opening paragraph');
+        await page.getByRole('button', { name: 'Stop generating' }).click();
+        await expect(second).toContainText('Response stopped.');
+        await expect(second).not.toContainText('late tail');
+        await expect(first.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);
+        await expect(prompt).toBeFocused();
+        await prompt.fill('desk resume fixture');
+        await prompt.press('Control+Enter');
+        const next = page.locator('article.model').nth(2);
+        await expect(next).toContainText('A fresh reply');
+        await expect(second).toContainText('Response stopped.');
+        await expect(second).not.toContainText('late tail');
+        for (const viewport of [
+            { width: 320, height: 568 },
+            { width: 568, height: 320 },
+        ]) {
+            await page.setViewportSize(viewport);
+            const geometry = await page.evaluate(() => ({
+                w: document.documentElement.clientWidth,
+                scrollW: document.documentElement.scrollWidth,
+                composer: document.querySelector('.send').getBoundingClientRect().bottom,
+                reading: document.querySelector('.conversation').clientHeight,
+                height: window.innerHeight,
+            }));
+            expect(geometry.scrollW).toBeLessThanOrEqual(geometry.w);
+            expect(geometry.composer).toBeLessThanOrEqual(geometry.height);
+            expect(geometry.reading).toBeGreaterThanOrEqual(80);
+        }
+        expect((await persistedText(id)).trim()).toBe('Read this draft');
+    } finally {
+        await owner.close();
+    }
+});
+
 test('workspace discovery, action menus and inbox reflow with keyboard and mobile themes', async ({
     browser,
 }) => {

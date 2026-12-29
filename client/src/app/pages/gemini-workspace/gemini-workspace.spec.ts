@@ -12,13 +12,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Awareness } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import Quill from 'quill';
-import { Ai } from '../../core/services/ai';
+import { Ai, StreamCallbacks } from '../../core/services/ai';
+import { AiActionType, AiTone } from '../../core/models/ai.model';
 import { Auth } from '../../core/services/auth';
 import { Collab } from '../../core/services/collab';
 import { Docs } from '../../core/services/docs';
 import { Share } from '../../core/services/share';
 import { Notifier } from '../../shared/services/notifier';
-import { GeminiWorkspace } from './gemini-workspace';
+import { DeskMarkdown, GeminiWorkspace } from './gemini-workspace';
 import { Editor } from '../editor/editor';
 
 // A BroadcastChannel delivery model with distinct channels and asynchronous
@@ -55,6 +56,8 @@ describe('Gemini Workspace document application across tabs', () => {
         ready: WritableSignal<boolean>;
         status: WritableSignal<string>;
         pending: WritableSignal<boolean>;
+        revoked: WritableSignal<boolean>;
+        deleted: WritableSignal<boolean>;
         notifier: { showError: ReturnType<typeof vi.fn>; showSuccess: ReturnType<typeof vi.fn> };
     }[] = [];
     let workspace: GeminiWorkspace;
@@ -71,6 +74,8 @@ describe('Gemini Workspace document application across tabs', () => {
         const pending = signal(false);
         const role = signal('EDITOR');
         const ready = signal(true);
+        const revoked = signal(false);
+        const deleted = signal(false);
         const injector = createEnvironmentInjector(
             [
                 {
@@ -92,6 +97,8 @@ describe('Gemini Workspace document application across tabs', () => {
                     useValue: {
                         status,
                         hasPendingChanges: pending,
+                        accessRevoked: revoked,
+                        documentDeleted: deleted,
                         role,
                         ready,
                         canEdit: () => role() === 'EDITOR',
@@ -109,6 +116,8 @@ describe('Gemini Workspace document application across tabs', () => {
             injector,
             status,
             pending,
+            revoked,
+            deleted,
             role,
             ready,
             notifier,
@@ -299,6 +308,150 @@ describe('Gemini Workspace document application across tabs', () => {
         t.quill!.emitter.emit('selection-change', { index: 0, length: 8 }, null, 'user');
         editor.onAiReplace('New');
         expect(text.toString()).toBe('New text');
+    });
+
+    it('isolates stopped streams from a subsequent reply and keeps retries on their original turn', async () => {
+        const requests: { events: StreamCallbacks; signal: AbortSignal }[] = [];
+        const ai = tabs[0].injector.get(Ai);
+        ai.streamChat = vi.fn(async (_body, events, signal) => {
+            requests.push({ events, signal: signal! });
+        });
+        await workspace.sendPrompt('first');
+        requests[0].events.onChunk('Partial');
+        workspace.stopGeneration();
+        expect(requests[0].signal.aborted).toBe(true);
+        expect(workspace.messages()[1]).toMatchObject({
+            content: 'Partial',
+            stopped: true,
+            isStreaming: false,
+        });
+        await workspace.sendPrompt('second');
+        requests[0].events.onChunk('stale');
+        requests[0].events.onError('old error');
+        requests[0].events.onComplete();
+        expect(workspace.isStreaming()).toBe(true);
+        expect(notices.showError).not.toHaveBeenCalled();
+        requests[1].events.onError('try again');
+        expect(workspace.messages()[3].error).toBe('try again');
+        await workspace.regenerateLast();
+        expect(workspace.messages()[3].error).toBeUndefined();
+        requests[2].events.onChunk('Retry succeeded');
+        requests[2].events.onComplete();
+        expect(workspace.messages()).toHaveLength(4);
+        const paragraph = document.createElement('div');
+        paragraph.innerHTML = new DeskMarkdown().transform('**Retry succeeded**');
+        expect(paragraph.querySelector('strong')?.textContent).toBe('Retry succeeded');
+        expect(workspace.messages()[3]).toMatchObject({
+            content: 'Retry succeeded',
+            isStreaming: false,
+        });
+        expect(workspace.messages()[1].content).toBe('Partial');
+        expect(workspaceDoc.getText('content').toString()).toBe('');
+    });
+
+    it('replays the selected action and its document context without substituting a chat prompt', async () => {
+        const ai = tabs[0].injector.get(Ai);
+        ai.streamAction = vi.fn(async (_body, events) => {
+            events.onChunk('Proposed wording');
+            events.onComplete();
+        });
+        workspaceDoc.getText('content').insert(0, 'A briefing.');
+        await workspace.runAction(AiActionType.CHANGE_TONE, { tone: AiTone.ACADEMIC });
+        await workspace.regenerateLast();
+        expect(ai.streamAction).toHaveBeenCalledTimes(2);
+        for (const [body] of vi.mocked(ai.streamAction).mock.calls)
+            expect(body).toMatchObject({
+                docId,
+                action: AiActionType.CHANGE_TONE,
+                tone: AiTone.ACADEMIC,
+                documentContent: 'A briefing.',
+            });
+        expect(workspace.messages()).toHaveLength(2);
+        expect(workspace.excerpt()).toBe('A briefing.');
+        const tab = tabs[0];
+        tab.status.set('disconnected');
+        expect(workspace.connectionLabel()).toBe('Offline');
+        tab.status.set('connecting');
+        tab.ready.set(false);
+        expect(workspace.connectionLabel()).toBe('Connecting');
+        tab.status.set('connected');
+        tab.ready.set(true);
+        expect(workspace.connectionLabel()).toBe('Live');
+    });
+
+    it('keeps a reader in an earlier passage when another chunk arrives', async () => {
+        const el = document.createElement('div');
+        Object.defineProperties(el, { scrollHeight: { value: 900 }, clientHeight: { value: 200 } });
+        Object.assign(workspace, { messagesScrollArea: { nativeElement: el } });
+        const frames: FrameRequestCallback[] = [];
+        vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => {
+            frames.push(f);
+            return 1;
+        });
+        const ai = tabs[0].injector.get(Ai);
+        let events: StreamCallbacks | undefined;
+        ai.streamChat = vi.fn(async (_p, cb) => {
+            events = cb;
+        });
+        await workspace.sendPrompt('Read the response');
+        frames.shift()!(0);
+        expect(el.scrollTop).toBe(900);
+        el.scrollTop = 120;
+        workspace.onConversationScroll(el);
+        events!.onChunk('Next');
+        expect(frames).toHaveLength(0);
+        expect(el.scrollTop).toBe(120);
+        el.scrollTop = 698;
+        workspace.onConversationScroll(el);
+        events!.onChunk(' paragraph');
+        frames.shift()!(1);
+        expect(el.scrollTop).toBe(900);
+        events!.onComplete();
+    });
+
+    it('retains offline context but drops the draft and stops streaming when document access ends', async () => {
+        const t = tabs[0];
+        const ai = t.injector.get(Ai);
+        let stream: { events: StreamCallbacks; signal: AbortSignal } | undefined;
+        ai.streamChat = vi.fn(async (_payload, events, signal) => {
+            stream = { events, signal: signal! };
+        });
+        t.doc.getText('content').insert(0, 'Linked context');
+        await workspace.sendPrompt('A synthetic turn');
+        stream!.events.onChunk('Unfinished reply');
+        workspace.promptControl.setValue('An unsent question');
+        t.status.set('disconnected');
+        t.ready.set(false);
+        TestBed.tick();
+        expect(workspace.closedSource()).toBeNull();
+        expect(workspace.excerpt()).toBe('Linked context');
+        expect(workspace.messages()).toHaveLength(2);
+        t.status.set('connected');
+        t.ready.set(true);
+        t.role.set('VIEWER');
+        TestBed.tick();
+        expect(workspace.canEdit()).toBe(false);
+        expect(workspace.closedSource()).toBeNull();
+        t.revoked.set(true);
+        TestBed.tick();
+        expect(workspace.closedSource()).toBe('revoked');
+        expect(stream!.signal.aborted).toBe(true);
+        expect(workspace.isStreaming()).toBe(false);
+        stream!.events.onChunk('Late chunk');
+        stream!.events.onComplete();
+        await workspace.regenerateLast();
+        await workspace.sendPrompt('No new question');
+        await workspace.runAction(AiActionType.SUMMARIZE);
+        expect(ai.streamChat).toHaveBeenCalledTimes(1);
+        expect(workspace.document()).toBeNull();
+        expect(workspace.messages()).toEqual([]);
+        expect(workspace.promptControl.value).toBe('');
+        t.doc.getText('content').insert(0, 'New input after terminal signal');
+        expect(workspace.excerpt()).toBe('');
+        t.revoked.set(false);
+        t.deleted.set(true);
+        TestBed.tick();
+        expect(workspace.closedSource()).toBe('deleted');
     });
 
     it('marks an uncertain transaction without offering a duplicate retry', () => {

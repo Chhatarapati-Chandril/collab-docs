@@ -1,351 +1,294 @@
-<div class="workspace-page">
-    <!-- Top Header Bar -->
-    <header class="workspace-header">
-        <div class="header-left">
-            <a mat-button [routerLink]="['/editor', docId()]" class="back-link">
-                <mat-icon>arrow_back</mat-icon>
-                <span>Back to Document</span>
-            </a>
-
-            <div class="header-divider"></div>
-
-            <div class="doc-header-info">
-                <h1 class="doc-title">{{ document()?.title || 'Untitled Document' }}</h1>
-                <span class="workspace-badge">
-                    <mat-icon class="sparkle-icon">auto_awesome</mat-icon>
-                    Gemini Workspace
-                </span>
-            </div>
-        </div>
-
-        <div class="header-right">
-            <span class="stat-item" title="Word count">
-                <mat-icon>text_snippet</mat-icon>
-                {{ wordCount() }} words
-            </span>
-
-            <mat-chip [class]="'status-' + connectionStatus()">
-                <mat-icon matChipAvatar>
-                    {{ connectionStatus() === 'connected' ? 'cloud_done' : 'cloud_sync' }}
-                </mat-icon>
-                {{ connectionStatus() === 'connected' ? 'Live' : 'Connecting...' }}
-            </mat-chip>
-
-            @if (role()) {
-                <mat-chip class="role-chip">{{ role() }}</mat-chip>
+@if (isLoading() || accessDenied() || fatalError() || closedSource()) {
+    <section
+        class="state-view"
+        [attr.role]="closedSource() ? 'alert' : 'region'"
+        aria-labelledby="desk-state-heading"
+    >
+        @if (isLoading()) {
+            <mat-progress-spinner
+                mode="indeterminate"
+                diameter="28"
+                aria-label="Loading document"
+            />
+            <h1 id="desk-state-heading">Opening your workspace…</h1>
+        } @else {
+            <svg lucideFileText></svg>
+            @if (closedSource() === 'deleted') {
+                <h1 id="desk-state-heading">Document deleted</h1>
+                <p>The linked document no longer exists. This drafting session has ended.</p>
+            } @else if (accessDenied() || closedSource() === 'revoked') {
+                <h1 id="desk-state-heading">Access denied</h1>
+                <p>You don’t have permission to open this document.</p>
+            } @else {
+                <h1 id="desk-state-heading">Document unavailable</h1>
+                <p>{{ fatalError() }}</p>
             }
-        </div>
-    </header>
+            <a class="primary" routerLink="/home">Back to documents</a>
+        }
+    </section>
+} @else {
+    <div class="desk">
+        <aside class="source" aria-label="Document context">
+            <a class="back" [routerLink]="['/editor', docId()]">
+                <svg lucideArrowLeft></svg> Back to document
+            </a>
+            <div class="source-heading">
+                <p class="eyebrow"><svg lucideFileText></svg> Linked document</p>
+                <h2>{{ document()?.title || 'Untitled document' }}</h2>
+                <button
+                    type="button"
+                    class="context-toggle quiet"
+                    aria-controls="source-details"
+                    [attr.aria-expanded]="contextOpen()"
+                    (click)="contextOpen.set(!contextOpen())"
+                    [attr.aria-label]="
+                        contextOpen() ? 'Hide document context' : 'Show document context'
+                    "
+                >
+                    <svg lucideChevronDown></svg>
+                </button>
+            </div>
+            <div class="source-details" id="source-details" [class.expanded]="contextOpen()">
+                <p class="excerpt">
+                    {{
+                        excerpt() ||
+                            (hasDocumentContext()
+                                ? 'This document is blank.'
+                                : 'Waiting for document text…')
+                    }}
+                </p>
+                <dl>
+                    <div>
+                        <dt>Connection</dt>
+                        <dd [class]="'status-' + connectionStatus()">{{ connectionLabel() }}</dd>
+                    </div>
+                    @if (hasDocumentContext()) {
+                        <div>
+                            <dt>Word count</dt>
+                            <dd>{{ wordCount() | number }}</dd>
+                        </div>
+                    }
+                    @if (role()) {
+                        <div>
+                            <dt>Your access</dt>
+                            <dd>{{ role() | titlecase }}</dd>
+                        </div>
+                    }
+                </dl>
+            </div>
+        </aside>
 
-    @if (isLoading()) {
-        <div class="center-spinner">
-            <mat-progress-spinner mode="indeterminate" diameter="48"></mat-progress-spinner>
-            <p>Loading document context for Gemini...</p>
-        </div>
-    } @else if (accessDenied()) {
-        <div class="fatal-error">
-            <mat-icon>lock_outline</mat-icon>
-            <h2>Access Denied</h2>
-            <p>You do not have permission to view or interact with this document.</p>
-            <button mat-flat-button color="primary" routerLink="/home">Back to Home</button>
-        </div>
-    } @else if (fatalError()) {
-        <div class="fatal-error">
-            <mat-icon>error_outline</mat-icon>
-            <h2>Document Unavailable</h2>
-            <p>{{ fatalError() }}</p>
-            <button mat-flat-button color="primary" routerLink="/home">Back to Documents</button>
-        </div>
-    } @else {
-        <!-- Main Conversation Area -->
-        <main class="workspace-main">
-            <div #messagesScrollArea class="conversation-scroll">
-                <div class="conversation-container">
-                    <!-- Starter Cards (when starting) -->
-                    @if (messages().length <= 1) {
-                        <div class="starters-grid">
+        <section class="workspace" aria-label="Gemini Workspace">
+            <div class="desk-top">
+                <svg lucideSquarePen></svg>
+                <h1>Drafting desk</h1>
+                <span>With Gemini</span>
+            </div>
+            <div
+                #messagesScrollArea
+                class="conversation"
+                tabindex="0"
+                role="region"
+                aria-label="Conversation"
+                (scroll)="onConversationScroll(messagesScrollArea)"
+                [class.empty]="!messages().length"
+            >
+                @if (!messages().length) {
+                    <div class="welcome measure">
+                        <svg lucideBookOpenText class="opening-icon"></svg>
+                        <h2>Work with your draft.</h2>
+                        <p>
+                            Ask a question about the linked document, or start with a writing task.
+                        </p>
+                        <div class="starters">
                             @for (s of CONSTANTS.suggestedStarters; track s.title) {
                                 <button
                                     type="button"
-                                    class="starter-card"
-                                    [disabled]="isStreaming()"
+                                    class="starter"
                                     (click)="sendPrompt(s.prompt)"
                                 >
-                                    <mat-icon class="starter-icon">{{ s.icon }}</mat-icon>
-                                    <span class="starter-title">{{ s.title }}</span>
+                                    <strong>{{ s.title }}</strong
+                                    ><span>{{ s.detail }}</span
+                                    ><svg lucideArrowUpRight></svg>
                                 </button>
                             }
                         </div>
-                    }
-
-                    <!-- Messages Thread -->
-                    @for (msg of messages(); track msg.id) {
-                        <article
-                            class="chat-message-row"
-                            [class.user]="msg.role === 'user'"
-                            [class.model]="msg.role === 'model'"
-                            [class.welcome-message]="msg.id === 'ws-welcome'"
-                        >
-                            <div class="msg-avatar">
-                                @if (msg.role === 'user') {
-                                    <mat-icon>person</mat-icon>
-                                } @else {
-                                    <mat-icon class="gemini-sparkle">auto_awesome</mat-icon>
-                                }
-                            </div>
-
-                            <div class="msg-body">
-                                <div class="msg-header">
-                                    <span class="msg-author">{{
-                                        msg.role === 'user' ? 'You' : 'Gemini'
-                                    }}</span>
-                                    <time class="msg-time">{{
+                    </div>
+                } @else {
+                    <div class="thread measure">
+                        @for (msg of messages(); track msg.id) {
+                            <article
+                                class="turn"
+                                [class.model]="msg.role === 'model'"
+                                [class.user]="msg.role === 'user'"
+                            >
+                                <header>
+                                    <strong>{{ msg.role === 'user' ? 'You' : 'Gemini' }}</strong>
+                                    <time [attr.datetime]="msg.timestamp.toISOString()">{{
                                         msg.timestamp | date: 'shortTime'
                                     }}</time>
-                                </div>
-
+                                </header>
                                 @if (msg.error) {
-                                    <div class="msg-error-banner">
-                                        <div class="error-header">
-                                            <mat-icon>info_outline</mat-icon>
-                                            <span>{{ msg.error }}</span>
-                                        </div>
-                                        <button
-                                            mat-button
-                                            type="button"
-                                            class="retry-action-btn"
-                                            (click)="regenerateLast()"
-                                            [disabled]="isStreaming()"
-                                        >
-                                            <mat-icon>refresh</mat-icon>
-                                            Retry
-                                        </button>
-                                    </div>
+                                    <p class="error">{{ msg.error }}</p>
                                 } @else if (msg.isStreaming && !msg.content) {
-                                    <div class="streaming-indicator">
-                                        <mat-progress-spinner
-                                            mode="indeterminate"
-                                            diameter="20"
-                                        ></mat-progress-spinner>
-                                        <span>Gemini is thinking and drafting...</span>
-                                    </div>
-                                } @else {
+                                    <p class="placeholder">Writing a response…</p>
+                                } @else if (msg.role === 'user') {
+                                    <p class="user-text">{{ msg.content }}</p>
+                                } @else if (msg.content) {
                                     <div
-                                        class="msg-text-content"
-                                        [innerHTML]="formatMarkdown(msg.content)"
+                                        class="prose"
+                                        [innerHTML]="msg.content | deskMarkdown"
                                     ></div>
                                 }
-
-                                <!-- Actions Bar -->
-                                @if (msg.role === 'model' && msg.content && !msg.isStreaming) {
-                                    <div class="msg-actions-bar">
-                                        @if (canEdit()) {
+                                @if (msg.stopped) {
+                                    <p class="placeholder">Response stopped.</p>
+                                }
+                                @if (msg.role === 'model' && !msg.isStreaming) {
+                                    <div class="actions">
+                                        @if (msg.content) {
+                                            @if (canEdit()) {
+                                                <button
+                                                    class="quiet append"
+                                                    type="button"
+                                                    (click)="
+                                                        insertIntoDocument(msg.content, msg.id)
+                                                    "
+                                                    [disabled]="
+                                                        !canAppend() ||
+                                                        appendedResponses().has(msg.id) ||
+                                                        uncertainResponses().has(msg.id)
+                                                    "
+                                                >
+                                                    <svg lucideListPlus></svg> Append to Document
+                                                </button>
+                                            }
                                             <button
-                                                mat-flat-button
-                                                color="primary"
-                                                class="doc-action-btn"
-                                                (click)="insertIntoDocument(msg.content, msg.id)"
-                                                [disabled]="
-                                                    !canAppend() ||
-                                                    appendedResponses().has(msg.id) ||
-                                                    uncertainResponses().has(msg.id)
-                                                "
-                                                title="Append formatted response at the end of this document"
-                                            >
-                                                <mat-icon>input</mat-icon>
-                                                Append to Document
-                                            </button>
-
-                                            <button
-                                                mat-stroked-button
-                                                class="doc-action-btn"
+                                                type="button"
+                                                class="quiet"
                                                 (click)="copyToClipboard(msg.id, msg.content)"
-                                                title="Copy the response, then open the editor and select text explicitly"
+                                                title="Copy the response. To replace a passage, select it in the editor and paste."
                                             >
-                                                <mat-icon>content_copy</mat-icon>
-                                                Copy for Manual Replace
+                                                @if (copiedMessageId() === msg.id) {
+                                                    <svg lucideCheck></svg> Copied
+                                                } @else {
+                                                    <svg lucideCopy></svg> Copy
+                                                }
                                             </button>
                                         }
-
-                                        <button
-                                            mat-icon-button
-                                            class="util-btn"
-                                            (click)="copyToClipboard(msg.id, msg.content)"
-                                            title="Copy to clipboard"
-                                        >
-                                            <mat-icon>
-                                                {{
-                                                    copiedMessageId() === msg.id
-                                                        ? 'check'
-                                                        : 'content_copy'
+                                        @if (
+                                            msg.id === lastReplyId() &&
+                                            !appendedResponses().has(msg.id) &&
+                                            !uncertainResponses().has(msg.id)
+                                        ) {
+                                            <button
+                                                type="button"
+                                                class="quiet"
+                                                (click)="regenerateLast()"
+                                                [disabled]="isStreaming()"
+                                            >
+                                                <svg lucideRotateCcw></svg
+                                                >{{
+                                                    msg.error || msg.stopped
+                                                        ? 'Retry'
+                                                        : 'Regenerate'
                                                 }}
-                                            </mat-icon>
-                                        </button>
-
-                                        <button
-                                            mat-icon-button
-                                            class="util-btn"
-                                            (click)="regenerateLast()"
-                                            title="Regenerate response"
-                                        >
-                                            <mat-icon>refresh</mat-icon>
-                                        </button>
+                                            </button>
+                                        }
                                     </div>
                                     @if (appendedResponses().has(msg.id)) {
-                                        <p role="status">
+                                        <p class="receipt" role="status">
                                             Appended in this workspace. Saving is not confirmed.
                                             Check the editor before repeating.
                                         </p>
                                     } @else if (uncertainResponses().has(msg.id)) {
-                                        <p role="status">
+                                        <p class="receipt" role="status">
                                             Application could not be confirmed. Check the editor
                                             before manually retrying.
                                         </p>
                                     }
                                 }
-                            </div>
-                        </article>
-                    }
-                </div>
+                            </article>
+                        }
+                    </div>
+                }
             </div>
-
-            <!-- Fixed Bottom Prompt Dock -->
-            <footer class="workspace-input-dock">
-                <div class="dock-container">
-                    @if (isStreaming()) {
-                        <div class="streaming-control-row">
-                            <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-                            <button
-                                mat-stroked-button
-                                color="warn"
-                                class="stop-generating-btn"
-                                (click)="stopGeneration()"
-                            >
-                                <mat-icon>stop</mat-icon>
-                                Stop Generating
-                            </button>
-                        </div>
-                    }
-
-                    <div class="dock-input-field">
-                        <!-- Tools Menu Trigger -->
-                        <button
-                            mat-icon-button
-                            type="button"
-                            class="tools-menu-btn"
-                            [matMenuTriggerFor]="wsToolsMenu"
-                            [disabled]="isStreaming()"
-                            title="Tools & actions"
-                            aria-label="Open AI tools & actions menu"
-                        >
-                            <mat-icon>more_vert</mat-icon>
-                        </button>
-
+            <footer class="dock">
+                <div class="measure">
+                    <div class="composer">
+                        <label for="draft-prompt" class="sr-only">Message Gemini</label>
                         <textarea
-                            #promptTextareaRef
+                            id="draft-prompt"
                             class="prompt-textarea"
+                            #promptTextareaRef
                             [formControl]="promptControl"
                             [placeholder]="CONSTANTS.promptPlaceholder"
                             rows="1"
                             (input)="onPromptInput($event)"
                             (keydown)="onPromptKeydown($event)"
                         ></textarea>
-
-                        <button
-                            mat-mini-fab
-                            color="primary"
-                            class="send-btn"
-                            [disabled]="!promptControl.value.trim() || isStreaming()"
-                            (click)="sendPrompt()"
-                            title="Ask Gemini (Ctrl+Enter)"
-                            aria-label="Send message"
-                        >
-                            <mat-icon>send</mat-icon>
-                        </button>
+                        <div class="composer-controls">
+                            <button
+                                type="button"
+                                class="quiet tools"
+                                [matMenuTriggerFor]="tools"
+                                [disabled]="isStreaming()"
+                                aria-label="Open AI tools and actions menu"
+                            >
+                                <svg lucideSlidersHorizontal></svg> Tools
+                            </button>
+                            <span class="shortcut" aria-hidden="true">Ctrl / ⌘ + Enter</span>
+                            <button
+                                type="button"
+                                class="primary send"
+                                [attr.aria-label]="
+                                    isStreaming() ? 'Stop generating' : 'Send message'
+                                "
+                                [title]="isStreaming() ? 'Stop generating' : 'Send message'"
+                                [disabled]="!isStreaming() && !promptControl.value.trim()"
+                                (click)="isStreaming() ? stopGeneration() : sendPrompt()"
+                            >
+                                @if (isStreaming()) {
+                                    <svg lucideSquare></svg>
+                                } @else {
+                                    <svg lucideArrowUp></svg>
+                                }
+                            </button>
+                        </div>
                     </div>
+                    <p class="hint">
+                        {{
+                            canEdit()
+                                ? 'Gemini won’t change your document unless you append a reply.'
+                                : 'Replies don’t change your document.'
+                        }}
+                    </p>
                 </div>
             </footer>
-        </main>
-
-        <!-- Compact Tools Menu -->
-        <mat-menu
-            #wsToolsMenu="matMenu"
-            xPosition="after"
-            yPosition="above"
-            class="gemini-tools-menu"
-        >
-            <button mat-menu-item (click)="runAction(AiActionType.SUMMARIZE)">
-                <mat-icon>summarize</mat-icon>
-                <span>Summarize document</span>
+        </section>
+        <p class="sr-only" role="status">{{ announcement() }}</p>
+    </div>
+    <mat-menu #tools="matMenu" class="cd-ui-menu" yPosition="above">
+        @for (tool of CONSTANTS.tools; track tool.action) {
+            <button mat-menu-item (click)="runAction(tool.action)">{{ tool.label }}</button>
+        }
+        <button mat-menu-item [matMenuTriggerFor]="tones">Change tone</button>
+        <button mat-menu-item [matMenuTriggerFor]="languages">Translate document</button>
+    </mat-menu>
+    <mat-menu #tones="matMenu" class="cd-ui-menu">
+        @for (tone of CONSTANTS.tones; track tone) {
+            <button mat-menu-item (click)="runAction(AiActionType.CHANGE_TONE, { tone })">
+                {{ tone }}
             </button>
-
-            <button mat-menu-item (click)="runAction(AiActionType.CONTINUE)">
-                <mat-icon>fast_forward</mat-icon>
-                <span>Continue writing</span>
+        }
+    </mat-menu>
+    <mat-menu #languages="matMenu" class="cd-ui-menu">
+        @for (lang of CONSTANTS.languages; track lang) {
+            <button
+                mat-menu-item
+                (click)="runAction(AiActionType.TRANSLATE, { targetLanguage: lang })"
+            >
+                {{ lang }}
             </button>
-
-            <button mat-menu-item (click)="runAction(AiActionType.IMPROVE)">
-                <mat-icon>diamond</mat-icon>
-                <span>Improve writing</span>
-            </button>
-
-            <button mat-menu-item (click)="runAction(AiActionType.FIX_GRAMMAR)">
-                <mat-icon>spellcheck</mat-icon>
-                <span>Fix grammar & spelling</span>
-            </button>
-
-            <button mat-menu-item (click)="runAction(AiActionType.REWRITE)">
-                <mat-icon>cached</mat-icon>
-                <span>Rewrite text</span>
-            </button>
-
-            <button mat-menu-item (click)="runAction(AiActionType.EXPAND)">
-                <mat-icon>unfold_more</mat-icon>
-                <span>Expand text</span>
-            </button>
-
-            <button mat-menu-item (click)="runAction(AiActionType.SHORTEN)">
-                <mat-icon>unfold_less</mat-icon>
-                <span>Shorten text</span>
-            </button>
-
-            <button mat-menu-item (click)="runAction(AiActionType.EXPLAIN)">
-                <mat-icon>help_outline</mat-icon>
-                <span>Explain concepts</span>
-            </button>
-
-            <!-- Tone Submenu -->
-            <button mat-menu-item [matMenuTriggerFor]="wsToneSubMenu">
-                <mat-icon>mood</mat-icon>
-                <span>Change tone</span>
-            </button>
-
-            <!-- Translate Submenu -->
-            <button mat-menu-item [matMenuTriggerFor]="wsTranslateSubMenu">
-                <mat-icon>translate</mat-icon>
-                <span>Translate document</span>
-            </button>
-        </mat-menu>
-
-        <!-- Tone Submenu -->
-        <mat-menu #wsToneSubMenu="matMenu">
-            @for (tone of CONSTANTS.tones; track tone) {
-                <button mat-menu-item (click)="runAction(AiActionType.CHANGE_TONE, { tone })">
-                    <span>{{ tone }}</span>
-                </button>
-            }
-        </mat-menu>
-
-        <!-- Translate Submenu -->
-        <mat-menu #wsTranslateSubMenu="matMenu">
-            @for (lang of CONSTANTS.languages; track lang) {
-                <button
-                    mat-menu-item
-                    (click)="runAction(AiActionType.TRANSLATE, { targetLanguage: lang })"
-                >
-                    <span>{{ lang }}</span>
-                </button>
-            }
-        </mat-menu>
-    }
-</div>
+        }
+    </mat-menu>
+}
