@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { io, Socket } from 'socket.io-client';
+import { Socket } from 'socket.io-client';
+import { SOCKET_FACTORY } from './socket-factory';
 import * as Y from 'yjs';
 import { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } from 'y-protocols/awareness';
 import { Auth } from './auth';
@@ -17,6 +18,7 @@ const REMOTE_ORIGIN = 'remote';
 @Injectable({ providedIn: 'root' })
 export class Collab {
     private authService = inject(Auth);
+    private createSocket = inject(SOCKET_FACTORY);
 
     private socket: Socket | null = null;
     private ydoc: Y.Doc | null = null;
@@ -24,6 +26,8 @@ export class Collab {
     private awareness: Awareness | null = null;
 
     private statusSig = signal<ConnectionStatus>('disconnected');
+    private syncedSig = signal(false);
+    private sessionReadySig = signal(false);
     private accessRevokedSig = signal(false);
     private documentDeletedSig = signal(false);
     private errorMessageSig = signal<string | null>(null);
@@ -33,6 +37,14 @@ export class Collab {
 
     readonly status = this.statusSig.asReadonly();
     readonly isConnected = computed(() => this.statusSig() === 'connected');
+    readonly ready = computed(
+        () =>
+            this.isConnected() &&
+            this.syncedSig() &&
+            this.sessionReadySig() &&
+            !this.accessRevokedSig() &&
+            !this.documentDeletedSig(),
+    );
     readonly accessRevoked = this.accessRevokedSig.asReadonly();
     readonly documentDeleted = this.documentDeletedSig.asReadonly();
     readonly errorMessage = this.errorMessageSig.asReadonly();
@@ -67,7 +79,7 @@ export class Collab {
         this.anonymousIdentityIndex = Math.floor(Math.random() * ANONYMOUS_IDENTITIES.length);
 
         let attemptedToken: string | null = null;
-        const socket = io(`${environment.socketUrl}/docs`, {
+        const socket = this.createSocket(`${environment.socketUrl}/docs`, {
             autoConnect: false,
             auth: (callback) => {
                 void firstValueFrom(this.authService.socketToken$()).then(
@@ -102,11 +114,15 @@ export class Collab {
         let retriedAuth = false;
 
         socket.on('connect', () => {
+            this.syncedSig.set(false);
+            this.sessionReadySig.set(false);
             this.statusSig.set('connected');
             appLogger.success(`Socket connected — document ${this.currentDocId}`);
         });
 
         socket.on('disconnect', (reason: string) => {
+            this.syncedSig.set(false);
+            this.sessionReadySig.set(false);
             this.statusSig.set('disconnected');
             appLogger.warn(`Socket disconnected: ${reason}`);
             if (reason !== 'io server disconnect') {
@@ -144,12 +160,15 @@ export class Collab {
         });
 
         socket.on('connect_error', (err: Error) => {
+            this.syncedSig.set(false);
+            this.sessionReadySig.set(false);
             this.statusSig.set('disconnected');
             appLogger.error(`Socket connection failed: ${err.message}`);
         });
 
         socket.on('sync', (data: ArrayBuffer) => {
             Y.applyUpdate(ydoc, new Uint8Array(data), REMOTE_ORIGIN);
+            this.syncedSig.set(true);
             appLogger.success('Initial document state synced');
         });
 
@@ -157,6 +176,7 @@ export class Collab {
             retriedAuth = false;
             authRejected = false;
             this.roleSig.set(payload.role);
+            this.sessionReadySig.set(true);
             this.isAnonymousSig.set(payload.isAnonymous);
             this.updateLocalAwarenessUser(payload.isAnonymous);
             appLogger.info(`Session role: ${payload.role}, isAnonymous: ${payload.isAnonymous}`);
@@ -254,6 +274,8 @@ export class Collab {
         this.ydoc = null;
         this.currentDocId = null;
         this.statusSig.set('disconnected');
+        this.syncedSig.set(false);
+        this.sessionReadySig.set(false);
         this.roleSig.set(null);
         this.isAnonymousSig.set(null);
         this.anonymousIdentityIndex = null;

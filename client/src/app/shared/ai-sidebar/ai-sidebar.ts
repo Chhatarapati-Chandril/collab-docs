@@ -385,13 +385,11 @@ export class AiSidebar {
     onInsert(text: string): void {
         if (!text || !this.canEdit()) return;
         this.insertContent.emit(text);
-        this.notifier.showSuccess('Content inserted into document');
     }
 
     onReplace(text: string): void {
         if (!text || !this.canEdit()) return;
         this.replaceSelection.emit(text);
-        this.notifier.showSuccess('Selected text replaced');
     }
 
     async copyToClipboard(id: string, text: string): Promise<void> {

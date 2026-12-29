@@ -5,7 +5,8 @@ import { ApiResponse } from '../models/api-response.model';
 import { AppNotification } from '../models/notification.model';
 import { environment } from '../../../environments/environment';
 import { Auth } from './auth';
-import { io, Socket } from 'socket.io-client';
+import { Socket } from 'socket.io-client';
+import { SOCKET_FACTORY } from './socket-factory';
 
 @Injectable({ providedIn: 'root' })
 export class Notifications {
@@ -45,6 +46,7 @@ export class Notifications {
 
     private socket: Socket | null = null;
     private auth = inject(Auth);
+    private createSocket = inject(SOCKET_FACTORY);
     private zone = inject(NgZone);
 
     async requestNotificationPermission(): Promise<void> {
@@ -81,7 +83,7 @@ export class Notifications {
         const generation = this.auth.sessionGeneration;
         let attemptedToken: string | null = null;
         let retriedAuth = false;
-        const socket = io(`${environment.socketUrl}/user`, {
+        const socket = this.createSocket(`${environment.socketUrl}/user`, {
             autoConnect: false,
             auth: (callback) => {
                 void firstValueFrom(this.auth.socketToken$()).then(

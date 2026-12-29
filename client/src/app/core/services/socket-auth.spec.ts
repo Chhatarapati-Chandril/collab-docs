@@ -2,13 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { io } from 'socket.io-client';
+import type { io } from 'socket.io-client';
+import { SOCKET_FACTORY } from './socket-factory';
+import * as Y from 'yjs';
 import { Auth } from './auth';
 import { Collab } from './collab';
 import { Notifications } from './notifications';
 import { environment } from '../../../environments/environment';
-
-vi.mock('socket.io-client', () => ({ io: vi.fn() }));
 
 function token(exp: number): string {
     return `header.${btoa(JSON.stringify({ exp }))}.signature`;
@@ -21,6 +21,7 @@ describe('Socket authentication on reconnect', () => {
     let auth: Auth;
     let collab: Collab;
     let notifications: Notifications;
+    const socketFactory = vi.fn<typeof io>();
     const sockets: {
         handshake: Handshake;
         disconnect: ReturnType<typeof vi.fn>;
@@ -33,7 +34,7 @@ describe('Socket authentication on reconnect', () => {
     beforeEach(async () => {
         vi.clearAllMocks();
         sockets.length = 0;
-        vi.mocked(io).mockImplementation((...args: unknown[]) => {
+        socketFactory.mockImplementation((...args: unknown[]) => {
             const options = args[1] as { auth: Handshake };
             const handlers = new Map<string, (...args: unknown[]) => void>();
             const disconnect = vi.fn();
@@ -48,7 +49,11 @@ describe('Socket authentication on reconnect', () => {
             } as unknown as ReturnType<typeof io>;
         });
         TestBed.configureTestingModule({
-            providers: [provideHttpClient(), provideHttpClientTesting()],
+            providers: [
+                provideHttpClient(),
+                provideHttpClientTesting(),
+                { provide: SOCKET_FACTORY, useValue: socketFactory },
+            ],
         });
         auth = TestBed.inject(Auth);
         http = TestBed.inject(HttpTestingController);
@@ -86,7 +91,7 @@ describe('Socket authentication on reconnect', () => {
         expect(docs).toHaveBeenCalledWith({ token: fresh, docId: 'doc' });
         expect(user).toHaveBeenCalledWith({ token: fresh });
         notifications.connectSocket(fresh);
-        expect(io).toHaveBeenCalledTimes(2);
+        expect(socketFactory).toHaveBeenCalledTimes(2);
         sockets[1].handshake(user);
         await turn();
         expect(user).toHaveBeenCalledTimes(2);
@@ -142,5 +147,32 @@ describe('Socket authentication on reconnect', () => {
         sockets[0].handlers.get('access-revoked')!({ message: 'revoked' });
         expect(sockets[0].disconnect).toHaveBeenCalled();
         expect(sockets[0].connect).toHaveBeenCalledTimes(2);
+    });
+    it('requires both synchronized state and authorized session on every connection', () => {
+        collab.connect('doc');
+        const handlers = sockets[0].handlers;
+        handlers.get('connect')!();
+        expect(collab.ready()).toBe(false);
+        handlers.get('session')!({ role: 'EDITOR', isAnonymous: false });
+        expect(collab.ready()).toBe(false);
+        const remote = new Y.Doc();
+        handlers.get('sync')!(Y.encodeStateAsUpdate(remote));
+        remote.destroy();
+        expect(collab.ready()).toBe(true);
+        expect(collab.canEdit()).toBe(true);
+        handlers.get('session')!({ role: 'VIEWER', isAnonymous: false });
+        expect(collab.canEdit()).toBe(false);
+        handlers.get('disconnect')!('transport close');
+        expect(collab.ready()).toBe(false);
+        handlers.get('connect')!();
+        expect(collab.ready()).toBe(false);
+        const next = new Y.Doc();
+        handlers.get('sync')!(Y.encodeStateAsUpdate(next));
+        next.destroy();
+        expect(collab.ready()).toBe(false);
+        handlers.get('session')!({ role: 'EDITOR', isAnonymous: false });
+        expect(collab.ready()).toBe(true);
+        handlers.get('access-revoked')!({ message: 'revoked' });
+        expect(collab.ready()).toBe(false);
     });
 });

@@ -19,7 +19,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatDialog } from '@angular/material/dialog';
 import { QuillEditorComponent, QuillModules } from 'ngx-quill';
-import Quill from 'quill';
+import Quill, { Delta } from 'quill';
 import QuillCursors from 'quill-cursors';
 import { QuillBinding } from 'y-quill';
 import { jsPDF } from 'jspdf';
@@ -43,8 +43,6 @@ import {
     CoverDialogResult,
 } from '../../shared/cover-dialog/cover-dialog';
 import { AiSidebar } from '../../shared/ai-sidebar/ai-sidebar';
-import { AiDocSync } from '../../core/services/ai-doc-sync';
-import { Subscription } from 'rxjs';
 
 Quill.register('modules/cursors', QuillCursors);
 
@@ -75,8 +73,6 @@ export class Editor implements OnInit, OnDestroy {
     private router = inject(Router);
     private docsService = inject(Docs);
     private collabService = inject(Collab);
-    private aiDocSync = inject(AiDocSync);
-    private syncSub?: Subscription;
 
     docId!: string;
     private binding: QuillBinding | null = null;
@@ -396,18 +392,6 @@ export class Editor implements OnInit, OnDestroy {
         }
 
         this.isLoading.set(false);
-
-        this.syncSub = this.aiDocSync.events$.subscribe((event) => {
-            if (event.docId === this.docId) {
-                if (event.type === 'INSERT') {
-                    this.onAiInsert(event.text);
-                    this.notifier.showSuccess('Content inserted from Gemini Workspace');
-                } else if (event.type === 'REPLACE') {
-                    this.onAiReplace(event.text);
-                    this.notifier.showSuccess('Content replaced from Gemini Workspace');
-                }
-            }
-        });
     }
 
     onEditorCreated(quill: Quill): void {
@@ -455,7 +439,12 @@ export class Editor implements OnInit, OnDestroy {
     }
 
     onAiInsert(markdownOrHtml: string): void {
-        if (!this.quillInstance || !this.canEdit()) return;
+        if (!this.quillInstance || !this.canEdit() || !this.collabService.ready()) {
+            this.notifier.showError(
+                'Wait for the editor to reconnect and sync with editing permission.',
+            );
+            return;
+        }
         const cleanHtml = parseMarkdownToSanitizedHtml(markdownOrHtml);
         const range = this.quillInstance.getSelection();
         const index = range ? range.index : this.quillInstance.getLength();
@@ -469,20 +458,29 @@ export class Editor implements OnInit, OnDestroy {
     }
 
     onAiReplace(markdownOrHtml: string): void {
-        if (!this.quillInstance || !this.canEdit()) return;
+        if (!this.quillInstance || !this.canEdit() || !this.collabService.ready()) {
+            this.notifier.showError(
+                'Wait for the editor to reconnect and sync with editing permission.',
+            );
+            return;
+        }
         const cleanHtml = parseMarkdownToSanitizedHtml(markdownOrHtml);
         const range = this.quillInstance.getSelection();
 
-        if (range && range.length > 0) {
-            const index = range.index;
-            this.quillInstance.deleteText(index, range.length, 'user');
-            const lengthBefore = this.quillInstance.getLength();
-            this.quillInstance.clipboard.dangerouslyPasteHTML(index, cleanHtml, 'user');
-            const insertedLength = this.quillInstance.getLength() - lengthBefore;
-            this.quillInstance.setSelection(index + Math.max(0, insertedLength), 0);
-        } else {
-            this.onAiInsert(markdownOrHtml);
+        if (!range || range.length === 0) {
+            this.notifier.showError('Select the text you want to replace in this editor first.');
+            return;
         }
+        const replacement = this.quillInstance.clipboard.convert({ html: cleanHtml });
+        if (!replacement.length()) {
+            this.notifier.showError('No content to replace the selection with.');
+            return;
+        }
+        this.quillInstance.updateContents(
+            new Delta().retain(range.index).delete(range.length).concat(replacement),
+            'user',
+        );
+        this.quillInstance.setSelection(range.index + replacement.length(), 0);
         this.quillInstance.focus();
     }
 
@@ -493,7 +491,6 @@ export class Editor implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
-        this.syncSub?.unsubscribe();
         this.binding?.destroy();
         this.collabService.disconnect();
     }
