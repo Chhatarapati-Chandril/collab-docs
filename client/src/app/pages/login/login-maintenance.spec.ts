@@ -146,4 +146,59 @@ describe('Normal login SDK after maintenance', () => {
         expect(navigate).not.toHaveBeenCalled();
         expect(fixture.componentInstance.signingIn()).toBe(false);
     });
+    it('restores only lost appearance focus after rendering and leaves deliberate navigation alone', async () => {
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const component = fixture.componentInstance;
+        const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+            '.appearance',
+        )!;
+        const trigger = { menuOpen: false } as import('@angular/material/menu').MatMenuTrigger;
+        const focus = vi.spyOn(button, 'focus');
+        const other = document.createElement('button');
+        document.body.append(other);
+        try {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            component.restoreAppearanceFocus('keydown', button, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+            focus.mockClear();
+            other.focus();
+            component.restoreAppearanceFocus('keydown', button, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(focus).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(other);
+            other.blur();
+            component.restoreAppearanceFocus('tab', button, trigger);
+            component.restoreAppearanceFocus('keydown', button, {
+                menuOpen: true,
+            } as import('@angular/material/menu').MatMenuTrigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(focus).not.toHaveBeenCalled();
+            const menu = document.createElement('div');
+            menu.classList.add('login-appearance-menu');
+            menu.append(other);
+            document.body.append(menu);
+            try {
+                other.focus();
+                component.restoreAppearanceFocus('click', button, trigger);
+                component.restoreAppearanceFocus(
+                    'keydown',
+                    document.createElement('button'),
+                    trigger,
+                );
+                fixture.detectChanges();
+                await fixture.whenStable();
+                expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+            } finally {
+                menu.remove();
+            }
+        } finally {
+            other.remove();
+        }
+    });
 });

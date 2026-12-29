@@ -248,13 +248,20 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard searches title and owner within scope, distinguishes no matches and keeps source order immutable when sorting",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo converges two independently edited replicas into the same editable notebook and never duplicates on a repeated click",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo direct teammate action activates a local editor and merges exactly one note",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo does not create an editor until asked, then merges a separate replica and resets",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo ignores late library initialization after destruction",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo renames local document metadata without loading the editor or treating a blank name as saved text",
+      "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate can close and reopen instantly when reduced motion is requested",
+      "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate opens a single binding into distinct pages with finite coordinates and an inked cover",
+      "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate responds to native slider input without recreating the leaves",
+      "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate takes a bounded reversible number of stops through the paper projection",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance reports loading and failed login, and ignores duplicate credentials while pending",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance rerenders only when effective theme changes without reinitializing Google",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance restores only lost appearance focus after rendering and leaves deliberate navigation alone",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a read access request in Needs response and prevents duplicate pending mutations",
@@ -330,6 +337,9 @@
         "src/app/pages/home/home.constants.ts",
         "src/app/pages/home/home.ts",
         "src/app/pages/login/editor-preview/editor-preview.ts",
+        "src/app/pages/login/editor-preview/sample-document.ts",
+        "src/app/pages/login/fold-plate/fold-plate.ts",
+        "src/app/pages/login/fold-plate/paper-geometry.ts",
         "src/app/pages/login/login.ts",
         "src/app/pages/notifications/notifications.constants.ts",
         "src/app/pages/notifications/notifications.ts",
@@ -361,20 +371,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 2258,
-          "total": 3059
+          "covered": 2399,
+          "total": 3232
         },
         "branches": {
-          "covered": 1172,
-          "total": 1711
+          "covered": 1245,
+          "total": 1810
         },
         "functions": {
-          "covered": 414,
-          "total": 614
+          "covered": 443,
+          "total": 647
         },
         "lines": {
-          "covered": 1997,
-          "total": 2656
+          "covered": 2120,
+          "total": 2804
         }
       }
     },
@@ -774,5 +784,10 @@
       "63": "ad8f73a7c2ee188668efc6255ed06f40eefb07da"
     },
     "observation": "All seven exact followup inputs independently passed strict CI. Final stage2 retains all stage1 source/test identities and stronger focus-return requirements in active desktop context plus separate touch context. Actual local frontend reports from before and after isolated cloud reconstruction on Node 24.24.0 matched exact 144-test counters. Backend and PostgreSQL 17.12 reran fully and matched stage1 local coverage; retained all backend floors including the evidence-based durability 421/743 and min_covered 421 (actual 422/744). Frontend ratios increased from genuine merged measurements. Browser manifest is the exact union of 17 names, with existing journeys strengthened, not replaced by omissions. 236 product tests mandatory. Full final real Chromium and PostgreSQL run passed all 17 journeys (7.9 minutes), including the active desktop and touch contexts and the recovered notification keyboard action with genuine PATCH acknowledgement. The first combined browser run exposed the stale article Enter locator inherited from the recovery PR; the semantic Mark as read button is now focused and activated instead, without removing the keyboard assertion."
+  },
+  "modernizationAstraMeasurement": {
+    "base": "9d59889ca12e0b32d64c006e9e869bbae0343b1a",
+    "input": "4fe9927468e9981f71d4312d31bbe6c01b13afe8",
+    "observation": "All stage-two foundation identities retained alongside seven new Angular and seven new browser cases (151 and 24). Actual merged Angular 151/151 with each measured ratio and covered count above inherited floors and initial guest integration. 250 required product tests. Continuous scroll eliminates snap trapping; added wheel-delta and stable lazy notebook geometry regression."
   }
 }

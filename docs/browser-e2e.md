@@ -26,6 +26,7 @@ Required workflow manifest:
 - A real notification authorization outage/reconnect restores missed durable notifications and unread state in the mounted inbox without duplicate refresh or stale-account events.
 - Login reflows across desktop and touch viewports, follows system theme and reduced motion, keeps the Google button within its bounds, and suppresses duplicate authentication callbacks.
 - The interactive login demonstration uses two local Yjs replicas: actual rich text edits converge, reset clears the local demo, and no document persistence or WebSocket request is made.
+- The guest studio uses continuous native wheel/anchor/keyboard navigation in both full/short windows, incremental wheel deltas and stable lazy notebook geometry, actual bounded fold animation and reduced-motion handling, neutral readable surfaces in both themes, and two genuine lazy local manuscript edits converging into the editable notebook. The appearance menu supports keyboard dismissal, exclusive choices and system preference. Writing preserves selection and visible keyboard focus without rectangular pointer outlines.
 
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 

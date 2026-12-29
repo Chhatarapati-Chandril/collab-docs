@@ -1,5 +1,14 @@
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import {
+    computed,
+    Component,
+    DestroyRef,
+    ElementRef,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { SAMPLE_DOCUMENT } from './sample-document';
+import { PROOF, normalWord, mergedSentence } from './merge-copy';
 import type Quill from 'quill';
 import type { Doc } from 'yjs';
 import type { QuillBinding } from 'y-quill';
@@ -7,11 +16,16 @@ import type { QuillBinding } from 'y-quill';
 @Component({
     selector: 'app-login-editor-preview',
     standalone: true,
-    imports: [MatIconModule],
     templateUrl: './editor-preview.html',
     styleUrl: './editor-preview.scss',
 })
 export class LoginEditorPreview {
+    readonly sample = SAMPLE_DOCUMENT;
+    readonly originalLine = PROOF.original;
+    readonly documentName = signal('Working draft');
+    rename(value: string) {
+        this.documentName.set(value.slice(0, 38));
+    }
     private readonly editorHost = viewChild.required<ElementRef<HTMLDivElement>>('editorHost');
     private readonly toolbar = viewChild.required<ElementRef<HTMLDivElement>>('toolbar');
     private readonly destroyRef = inject(DestroyRef);
@@ -21,11 +35,67 @@ export class LoginEditorPreview {
     private local?: Doc;
     private teammate?: Doc;
     readonly teammateEdited = signal(false);
+    readonly proof = signal<string>(PROOF.original);
+    readonly term = signal('old');
+    readonly expected = computed(() => mergedSentence(this.term()));
+    amend(value: string): void {
+        if (!this.proofBusy() && this.proof() === PROOF.original) this.term.set(value.slice(0, 18));
+    }
+    readonly proofBusy = signal(false);
+    private runtime?: typeof import('yjs');
+    private transportPaused = false;
     private destroyed = false;
+
+    // The authors work from the same state vector, on genuinely disconnected
+    // replicas. Only the two incremental updates are exchanged. Quill is bound
+    // to the first of these very same documents in the notebook below.
+    async mergeScene(): Promise<void> {
+        if (this.proofBusy() || this.proof() !== PROOF.original || !normalWord(this.term())) return;
+        this.proofBusy.set(true);
+        try {
+            if (this.state() !== 'ready') await this.activate(false);
+            const a = this.local,
+                b = this.teammate,
+                Y = this.runtime;
+            if (this.destroyed || !a || !b || !Y) return;
+            const left = a.getText('demo'),
+                right = b.getText('demo');
+            const start = left.toString().indexOf(PROOF.original);
+            if (start < 0 || right.toString() !== left.toString()) {
+                this.proof.set(PROOF.changed);
+                return;
+            }
+            const sa = Y.encodeStateVector(a),
+                sb = Y.encodeStateVector(b);
+            this.transportPaused = true;
+            try {
+                left.insert(
+                    start + PROOF.original.indexOf('station'),
+                    normalWord(this.term()) + ' ',
+                );
+                right.insert(start + PROOF.original.length - 1, PROOF.second);
+                const firstEdit = Y.encodeStateAsUpdate(a, sb);
+                const secondEdit = Y.encodeStateAsUpdate(b, sa);
+                Y.applyUpdate(a, secondEdit);
+                Y.applyUpdate(b, firstEdit);
+            } finally {
+                this.transportPaused = false;
+            }
+            const merged = left.toString().slice(start, start + this.expected().length);
+            if (merged === this.expected() && right.toString() === left.toString()) {
+                this.proof.set(merged);
+            }
+        } finally {
+            this.proofBusy.set(false);
+        }
+    }
+    private clearMarkTimer?: ReturnType<typeof setTimeout>;
+    private readonly markName = 'collabdocs-local-peer-edit';
 
     constructor() {
         this.destroyRef.onDestroy(() => {
             this.destroyed = true;
+            this.clearPeerMark();
             this.editor?.root.removeEventListener('paste', this.pasteText, true);
             this.editor?.root.removeEventListener('drop', this.blockDrop, true);
             this.binding?.destroy();
@@ -35,8 +105,16 @@ export class LoginEditorPreview {
         });
     }
 
-    async activate(focusEditor = true): Promise<void> {
-        if (this.state() === 'loading' || this.state() === 'ready') return;
+    private activation?: Promise<void>;
+    activate(focusEditor = true): Promise<void> {
+        if (this.activation) return this.activation;
+        if (this.state() === 'ready') return Promise.resolve();
+        this.activation = this.initializeEditor(focusEditor).finally(() => {
+            this.activation = undefined;
+        });
+        return this.activation;
+    }
+    private async initializeEditor(focusEditor: boolean): Promise<void> {
         this.state.set('loading');
         try {
             const [{ default: Editor }, Y, { QuillBinding }] = await Promise.all([
@@ -71,18 +149,21 @@ export class LoginEditorPreview {
             editor.root.addEventListener('drop', this.blockDrop, true);
             const local = new Y.Doc();
             const teammate = new Y.Doc();
+            this.runtime = Y;
             this.local = local;
             this.teammate = teammate;
             // Two isolated CRDT replicas, same protocol as the application but
             // intentionally no transport, credentials, persistence or backend.
             local.on('update', (update: Uint8Array, origin: unknown) => {
-                if (origin !== teammate) Y.applyUpdate(teammate, update, local);
+                if (!this.transportPaused && origin !== teammate)
+                    Y.applyUpdate(teammate, update, local);
             });
             teammate.on('update', (update: Uint8Array, origin: unknown) => {
-                if (origin !== local) Y.applyUpdate(local, update, teammate);
+                if (!this.transportPaused && origin !== local)
+                    Y.applyUpdate(local, update, teammate);
             });
             this.binding = new QuillBinding(local.getText('demo'), editor);
-            this.reset();
+            this.reset(false);
             this.state.set('ready');
             requestAnimationFrame(() => {
                 if (focusEditor && !this.destroyed && this.editor?.root.getClientRects().length) {
@@ -94,24 +175,27 @@ export class LoginEditorPreview {
         }
     }
 
-    reset(): void {
+    reset(resetProposal = true): void {
         const editor = this.editor;
         if (!editor) return;
+        this.clearPeerMark();
         editor.setContents([
-            { insert: 'Make good ideas happen.' },
+            { insert: this.sample.title },
             { insert: '\n', attributes: { header: 2 } },
-            { insert: 'A little progress, together.', attributes: { italic: true } },
+            { insert: this.sample.subtitle, attributes: { italic: true } },
             {
-                insert: '\n\nEvery great idea starts with a first draft. Make this one your own.\n\n',
+                insert: '\n\n' + PROOF.original + '\n' + this.sample.copy + '\n\n',
             },
-            { insert: 'Next steps', attributes: { bold: true } },
-            { insert: '\nGather ideas' },
+            { insert: this.sample.section, attributes: { bold: true } },
+            { insert: '\n' + this.sample.items[0] },
             { insert: '\n', attributes: { list: 'bullet' } },
-            { insert: 'Write the first draft' },
+            { insert: this.sample.items[1] },
             { insert: '\n', attributes: { list: 'bullet' } },
         ]);
         editor.history.clear();
         this.teammateEdited.set(false);
+        this.proof.set(PROOF.original);
+        if (resetProposal) this.term.set('old');
     }
 
     addTeammateNote(): void {
@@ -119,9 +203,29 @@ export class LoginEditorPreview {
         const text = this.teammate.getText('demo');
         const firstBreak = text.toString().indexOf('\n');
         const index = firstBreak < 0 ? text.length : firstBreak + 1;
-        const note = 'New idea from the local teammate: add a project outline.';
+        const note = 'Meet at the old bookshop at nine.';
         text.insert(index, firstBreak < 0 ? '\n' + note : note + '\n', { italic: true });
         this.teammateEdited.set(true);
+        this.markPeerNote(index + (firstBreak < 0 ? 1 : 0), note.length);
+    }
+
+    // Highlight the real inserted characters in this tab only. Do not write a temporary
+    // format into the CRDT or move the visitor's caret. The live footer is the fallback.
+    private markPeerNote(index: number, length: number): void {
+        if (!this.editor || typeof Highlight === 'undefined' || !globalThis.CSS?.highlights) return;
+        const [leaf, offset] = this.editor.getLeaf(index + 1);
+        const node = leaf?.domNode;
+        if (!(node instanceof Text) || offset < 1 || offset - 1 + length > node.length) return;
+        const range = node.ownerDocument.createRange();
+        range.setStart(node, offset - 1);
+        range.setEnd(node, offset - 1 + length);
+        CSS.highlights.set(this.markName, new Highlight(range));
+        this.clearMarkTimer = setTimeout(() => this.clearPeerMark(), 3200);
+    }
+
+    private clearPeerMark(): void {
+        clearTimeout(this.clearMarkTimer);
+        globalThis.CSS?.highlights?.delete(this.markName);
     }
 
     async tryTeammateEdit(): Promise<void> {

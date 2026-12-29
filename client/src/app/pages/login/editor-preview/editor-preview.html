@@ -1,8 +1,24 @@
 <section class="demo-frame" aria-labelledby="demo-heading">
     <header class="demo-header">
         <div class="demo-brand">
-            <mat-icon aria-hidden="true">description</mat-icon>
-            <h2 id="demo-heading">Team notes</h2>
+            <span aria-hidden="true" class="file-mark">≡</span>
+            <h2 id="demo-heading" [attr.aria-label]="documentName().trim() || 'Untitled document'">
+                <span class="name-accessible">{{
+                    documentName().trim() || 'Untitled document'
+                }}</span>
+                <input
+                    #name
+                    class="notebook-name"
+                    type="text"
+                    maxlength="38"
+                    aria-label="Name your draft"
+                    autocomplete="off"
+                    spellcheck="false"
+                    [value]="documentName()"
+                    (input)="rename(name.value)"
+                    (keydown.enter)="name.blur()"
+                />
+            </h2>
             <span class="demo-badge">Local demo</span>
         </div>
         @if (state() !== 'ready') {
@@ -19,83 +35,113 @@
                           ? 'Try again'
                           : 'Try editing'
                 }}
-                <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16">
+                    <path
+                        d="m3 13 10-10M4 3h9v9"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                    />
+                </svg>
             </button>
         } @else {
             <button type="button" class="demo-reset" (click)="reset()">
-                <mat-icon aria-hidden="true">restart_alt</mat-icon> Reset
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+                    <path
+                        d="M3 6a5 5 0 1 1 .4 5M2 2v4h4"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                    />
+                </svg>
+                Reset
             </button>
         }
     </header>
-    <div
-        #toolbar
-        class="demo-toolbar"
-        role="group"
-        aria-label="Demo text formatting"
-        [hidden]="state() !== 'ready'"
-    >
-        <button class="ql-bold" type="button" title="Bold" aria-label="Bold" aria-pressed="false">
-            <strong>B</strong>
-        </button>
-        <button
-            class="ql-italic"
-            type="button"
-            title="Italic"
-            aria-label="Italic"
-            aria-pressed="false"
+    <div class="demo-bar" [class.editing]="state() === 'ready'">
+        <div
+            #toolbar
+            class="demo-toolbar"
+            role="group"
+            aria-label="Demo text formatting"
+            [hidden]="state() !== 'ready'"
         >
-            <em>I</em>
-        </button>
-        <button
-            class="ql-underline"
-            type="button"
-            title="Underline"
-            aria-label="Underline"
-            aria-pressed="false"
-        >
-            <u>U</u>
-        </button>
-    </div>
-    <div class="demo-collab">
-        <span class="demo-replica"><i></i> You</span>
-        <span class="demo-replica teammate"><i></i> Local teammate</span>
-        <button
-            type="button"
-            class="demo-teammate"
-            [disabled]="teammateEdited() || state() === 'loading'"
-            (click)="tryTeammateEdit()"
-        >
-            <mat-icon aria-hidden="true">{{ teammateEdited() ? 'check' : 'edit' }}</mat-icon>
-            {{ teammateEdited() ? 'Edit merged' : 'Try teammate edit' }}
-        </button>
+            <button
+                class="ql-bold"
+                type="button"
+                title="Bold"
+                aria-label="Bold"
+                aria-pressed="false"
+            >
+                <strong>B</strong>
+            </button>
+            <button
+                class="ql-italic"
+                type="button"
+                title="Italic"
+                aria-label="Italic"
+                aria-pressed="false"
+            >
+                <em>I</em>
+            </button>
+            <button
+                class="ql-underline"
+                type="button"
+                title="Underline"
+                aria-label="Underline"
+                aria-pressed="false"
+            >
+                <u>U</u>
+            </button>
+        </div>
+        <div class="demo-collab">
+            <span class="demo-replica"><i></i> You</span>
+            <span class="demo-replica teammate"><i></i> Local teammate</span>
+            <button
+                type="button"
+                class="demo-teammate"
+                [disabled]="teammateEdited() || state() === 'loading'"
+                (click)="tryTeammateEdit()"
+            >
+                <span aria-hidden="true">{{ teammateEdited() ? '✓' : '+' }}</span>
+                {{ teammateEdited() ? 'Edit merged' : 'Try teammate edit' }}
+            </button>
+        </div>
     </div>
     <div class="demo-paper">
-        <p class="preview-kicker">Workspace / Documents</p>
+        <p class="preview-kicker"><span>Field notes</span><i></i> No. 001</p>
         @if (state() !== 'ready') {
-            <div class="demo-sample">
-                <p class="preview-title">Make good ideas happen.</p>
-                <p class="preview-subtitle">A little progress, together.</p>
+            <div
+                class="demo-sample"
+                tabindex="0"
+                role="region"
+                aria-label="Sample document preview"
+            >
+                <p class="preview-title">{{ sample.title }}</p>
+                <p class="preview-subtitle">{{ sample.subtitle }}</p>
+                <p class="preview-copy">{{ originalLine }}</p>
                 <p class="preview-copy">
-                    Every great idea starts with a first draft. Make this one your own.
+                    {{ sample.copy }}
                 </p>
-                <p class="preview-section">Next steps</p>
+                <p class="preview-section">{{ sample.section }}</p>
                 <ul>
-                    <li>Gather ideas</li>
-                    <li>Write the first draft</li>
+                    @for (item of sample.items; track item) {
+                        <li>{{ item }}</li>
+                    }
                 </ul>
             </div>
         }
         <div #editorHost class="demo-editor" [hidden]="state() !== 'ready'"></div>
     </div>
     <footer class="demo-footer" aria-live="polite">
-        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        <i aria-hidden="true" class="status-dot"></i>
         @if (state() === 'error') {
             <p role="status">The demo couldn't load. Sign-in still works.</p>
         } @else {
             <p>
                 {{
                     teammateEdited()
-                        ? 'A separate local replica updated your document.'
+                        ? 'Your local teammate added a line to the draft.'
                         : 'Try the editor. Your changes stay here and are never saved.'
                 }}
             </p>

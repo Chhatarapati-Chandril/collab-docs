@@ -23,14 +23,14 @@ flowchart LR
   report-validator checks, 37 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (144 required) and coverage.
+  Angular/Vitest tests (151 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
   PostgreSQL 17.12 service, and runs 30 real HTTP/WebSocket/migration-fence tests
   and 8 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All seventeen browser journeys must run and pass;
+  and actual Playwright Chromium. All twenty-four browser journeys must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,8 +53,8 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 219 unit/component/integration tests and seventeen required real browser
-journeys give 236 product tests. The Python report validators have 19 additional
+The 226 unit/component/integration tests and twenty-four required real browser
+journeys give 250 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -69,10 +69,10 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
-| Angular Vitest TS | 144 | 73.81% | 68.50% | 67.43% | 75.19% |
+| Angular Vitest TS | 151 | 74.23% | 68.78% | 68.47% | 75.61% |
 | PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
 | PostgreSQL durability compiled JS | 8 | n/a | 56.66%* | 61.52% | 60.68% |
-| Playwright real Chromium journeys | 17 | n/a | n/a | n/a | n/a |
+| Playwright real Chromium journeys | 24 | n/a | n/a | n/a | n/a |
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
 coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140
@@ -118,7 +118,7 @@ was inactive. The final workspace journey preserves the original focus-return
 requirement in an explicit active desktop context and uses separately
 authenticated touch contexts for stronger touch and mobile assertions; this
 supersedes the obsolete intermediate case without skipping a regression.
-The final gate requires all seventeen distinct Chromium scenarios.
+The stage-two foundation gate required seventeen distinct Chromium scenarios; the guest studio raises this to twenty-four.
 
 These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
@@ -304,3 +304,5 @@ allow administrator bypass if the desired policy is strict for everyone. These
 are repository settings, not enforced by this workflow itself. The hardening
 PR does not modify branch protection. Test the rule on a PR before relying on it;
 require workflow-file review to prevent changing the gate itself.
+
+The final guest studio integration adds seven mandatory Angular identities and seven Chromium journeys to the verified stage-two foundation. Its actual merged coverage raises every frontend floor; all prior tests and source identities remain mandatory. See [guest writing studio](login-playground.md).

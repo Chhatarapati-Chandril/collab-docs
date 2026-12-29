@@ -41,7 +41,7 @@ Instead of sending entire documents on every keystroke or relying on last-write-
 | **AI writing assistance** | Generate, summarize, rewrite, translate, or discuss document text with Gemini, including streamed responses. |
 | **Document covers** | Choose built-in templates or upload custom covers through Cloudinary. |
 | **Identity and notifications** | Sign in with Google, maintain sessions with JWTs, and recover missed in-app access notifications after reconnect. |
-| **Interactive login demo** | Try a small local rich-text collaboration demo without signing in. Its two synthetic Yjs replicas remain in browser memory; it does not create documents or use the live collaboration service. |
+| **Guest writing studio** | Try the [guest studio](docs/login-playground.md) without signing in: edit two manuscript drafts, merge their independent Yjs updates, and continue writing in the same editable notebook. Local replicas remain in browser memory; guest text is never persisted or sent to the live collaboration service. |
 
 ## Architecture
 
