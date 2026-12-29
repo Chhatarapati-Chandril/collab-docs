@@ -143,6 +143,23 @@ export class SharePanel implements OnInit, OnDestroy {
         });
     }
 
+    private waitForSelectPanelDetach(panel?: HTMLElement): Promise<void> {
+        if (!panel?.isConnected) return Promise.resolve();
+        // MatSelect closes logically before its exit animation removes the overlay.
+        // The exiting backdrop still catches input, so a fast HTTP acknowledgement
+        // must not make the same control actionable until the panel is detached.
+        return new Promise<void>((resolve) => {
+            const finishIfDetached = () => {
+                if (panel.isConnected) return;
+                observer.disconnect();
+                resolve();
+            };
+            const observer = new MutationObserver(finishIfDetached);
+            observer.observe(panel.ownerDocument, { childList: true, subtree: true });
+            finishIfDetached();
+        });
+    }
+
     async changeUserPermission(
         docUser: DocPermissionUser,
         newPermission: Permission,
@@ -158,6 +175,8 @@ export class SharePanel implements OnInit, OnDestroy {
             if (previous) source?.writeValue(previous.permission);
             return;
         }
+        // Capture the public panel reference before Material handles selection closure.
+        const closingPanel = source?.panelOpen ? source.panel?.nativeElement : undefined;
         // Keep the select aligned with acknowledged permissions while a request is pending.
         source?.writeValue(previous.permission);
         if (previous.permission === newPermission) return;
@@ -177,6 +196,7 @@ export class SharePanel implements OnInit, OnDestroy {
             this.notifier.showError(extractErrorMessage(err, 'Failed to update permission'));
             source?.writeValue(previous.permission);
         } finally {
+            await this.waitForSelectPanelDetach(closingPanel);
             this.setUserPending(docUser.id, false);
         }
     }
@@ -264,6 +284,7 @@ export class SharePanel implements OnInit, OnDestroy {
         newAccess: Permission | 'RESTRICTED',
         source?: MatSelect,
     ): Promise<void> {
+        const closingPanel = source?.panelOpen ? source.panel?.nativeElement : undefined;
         source?.writeValue(this.publicAccess() || 'RESTRICTED');
         if (!this.data.isOwner || this.isUpdatingAccess()) return;
         const payloadAccess = newAccess === 'RESTRICTED' ? null : newAccess;
@@ -286,6 +307,7 @@ export class SharePanel implements OnInit, OnDestroy {
             this.publicAccess.set(this.data.document.publicAccess);
             source?.writeValue(this.data.document.publicAccess || 'RESTRICTED');
         } finally {
+            await this.waitForSelectPanelDetach(closingPanel);
             this.isUpdatingAccess.set(false);
         }
     }

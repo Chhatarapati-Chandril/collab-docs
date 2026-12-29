@@ -1088,6 +1088,10 @@ test('mobile sharing reflows with named controls and readable collaborator avata
             { times: 1 },
         );
         await role.click();
+        const exitingPanel = a.getByRole('listbox');
+        await expect(exitingPanel).toBeVisible();
+        const exitingPanelId = await exitingPanel.getAttribute('id');
+        expect(exitingPanelId).toBeTruthy();
         const rejected = a.waitForResponse(
             (r) => r.url().endsWith('/api/v1/share/email') && r.status() === 503,
         );
@@ -1095,6 +1099,9 @@ test('mobile sharing reflows with named controls and readable collaborator avata
         await rejected;
         await expect(role).toContainText('Viewer');
         await expect(role).toBeEnabled();
+        // Enabled must mean the actual old overlay has detached, not merely that
+        // the mutation resolved. Check immediately; don't wait away the race.
+        expect(await a.locator(`[id="${exitingPanelId}"]`).count()).toBe(0);
         await expect(b.locator('.ql-editor')).toHaveAttribute('contenteditable', 'false');
 
         await role.click();

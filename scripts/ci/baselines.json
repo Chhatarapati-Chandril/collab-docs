@@ -299,6 +299,7 @@
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls hides mutation controls from non-owners and disables all role selections",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps existing permission after failed update and renders new permission only upon successful change",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps link access unchanged on failed mutation and sends null for explicit restriction",
+      "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls keeps rejected mutations locked until their select panel has detached",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls revokes only after confirmation and server success",
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success",
       "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds handles opaque hex colors including reproduced light-green contrast failure",
@@ -388,20 +389,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 2645,
-          "total": 3383
+          "covered": 2660,
+          "total": 3398
         },
         "branches": {
-          "covered": 1396,
-          "total": 1945
+          "covered": 1406,
+          "total": 1953
         },
         "functions": {
-          "covered": 504,
-          "total": 673
+          "covered": 507,
+          "total": 676
         },
         "lines": {
-          "covered": 2326,
-          "total": 2918
+          "covered": 2339,
+          "total": 2931
         }
       }
     },
@@ -863,5 +864,35 @@
       }
     },
     "observation": "The scoped action-menu directive uses the public MatMenuTrigger open/close lifecycle to toggle inertness only on that overlay panel, preventing stale initial focus while preserving the existing guarded close-reason recovery. Full local Node 24.24.0 report retained the exact prior branch floor and raised statements/functions/lines. One required lifecycle unit plus a strengthened existing real Chromium journey were added."
+  },
+  "shareSelectSettlementMeasurement": {
+    "base": "0b582b0095e50d99a500f92d4a3884b455cd2772",
+    "localFix": "94b9fd3a022f2df7c351f296d31249c5766b3db8",
+    "negativeControl": {
+      "hostedRun": 52591356129,
+      "failedBrowserIdentity": "mobile sharing reflows with named controls and readable collaborator avatars",
+      "observation": "Actual optimized Chromium trace showed the enabled collaborator role control while the exact Material select panel was still exiting. After a fast intentional 503 rollback, the real retry click hit the lingering transparent overlay backdrop rather than the role control; the option wait stalled. Independent positive control clicked after actual detach and succeeded."
+    },
+    "frontendTests": 166,
+    "browserWorkflows": 28,
+    "frontendCoverage": {
+      "statements": {
+        "covered": 2660,
+        "total": 3398
+      },
+      "branches": {
+        "covered": 1406,
+        "total": 1953
+      },
+      "functions": {
+        "covered": 507,
+        "total": 676
+      },
+      "lines": {
+        "covered": 2339,
+        "total": 2931
+      }
+    },
+    "observation": "The source fix captures the real Material panel before closure, retains pending state until it disconnects, and disconnects its observer on that condition. It preserves actual server acknowledgement, Material animations, all previous test identities and stricter measured coverage floors. One lifecycle unit and a strengthened existing real Chromium journey require panel detachment before the control becomes enabled."
   }
 }

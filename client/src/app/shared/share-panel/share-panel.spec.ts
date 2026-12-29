@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ElementRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatSelect } from '@angular/material/select';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SharePanel, SharePanelData } from './share-panel';
@@ -222,6 +224,68 @@ describe('Rendered document sharing and role controls', () => {
         expect(host.querySelector('.access-description')?.textContent).toContain(
             'Only people with access',
         );
+    });
+    it('keeps rejected mutations locked until their select panel has detached', async () => {
+        await start();
+        const panel = document.createElement('div');
+        document.body.appendChild(panel);
+        const source = {
+            panelOpen: true,
+            panel: new ElementRef(panel),
+            writeValue: vi.fn(),
+        } as unknown as MatSelect;
+        try {
+            const roleChange = fixture.componentInstance.changeUserPermission(
+                permissionUser,
+                'VIEWER',
+                source,
+            );
+            http.expectOne(base + '/email').flush({}, { status: 503, statusText: 'Unavailable' });
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            fixture.detectChanges();
+            expect(notify.showError).toHaveBeenCalledTimes(1);
+            expect(fixture.componentInstance.documentUsers()[0].permission).toBe('EDITOR');
+            expect(
+                host.querySelector('.user-role-field mat-select')?.getAttribute('aria-disabled'),
+            ).toBe('true');
+            // An acknowledged rollback is not yet safe to interact with: the old
+            // overlay still occupies the document and may intercept the next click.
+            await fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER', source);
+            http.expectNone(base + '/email');
+            panel.remove();
+            await roleChange;
+            fixture.detectChanges();
+            expect(
+                host.querySelector('.user-role-field mat-select')?.getAttribute('aria-disabled'),
+            ).toBe('false');
+
+            document.body.appendChild(panel);
+            const accessChange = fixture.componentInstance.onPublicAccessChange('VIEWER', source);
+            http.expectOne(base + '/doc/public-access').flush(
+                {},
+                { status: 503, statusText: 'Unavailable' },
+            );
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            fixture.detectChanges();
+            expect(
+                host
+                    .querySelector('.public-access-field mat-select')
+                    ?.getAttribute('aria-disabled'),
+            ).toBe('true');
+            expect(data.document.publicAccess).toBeNull();
+            await fixture.componentInstance.onPublicAccessChange('EDITOR', source);
+            http.expectNone(base + '/doc/public-access');
+            panel.remove();
+            await accessChange;
+            fixture.detectChanges();
+            expect(
+                host
+                    .querySelector('.public-access-field mat-select')
+                    ?.getAttribute('aria-disabled'),
+            ).toBe('false');
+        } finally {
+            panel.remove();
+        }
     });
     it('revokes only after confirmation and server success', async () => {
         await start();
