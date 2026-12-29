@@ -126,12 +126,14 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
             const room = this.server.adapter.rooms.get(docId);
 
             if (!room || room.size === 0) {
-                this.collabService.cleanupDoc(docId).catch((err: unknown) => {
-                    const message = err instanceof Error ? err.stack : String(err);
-                    this.logger.error(`Failed to cleanup document ${docId}: ${message}`);
-                });
+                this.collabService
+                    .cleanupDoc(docId, () => !this.server.adapter.rooms.get(docId)?.size)
+                    .catch((err: unknown) => {
+                        const message = err instanceof Error ? err.stack : String(err);
+                        this.logger.error(`Failed to cleanup document ${docId}: ${message}`);
+                    });
             }
-        }, COLLAB_CONSTANTS.DISCONNECT_GRACE_PERIOD_MS);
+        }, COLLAB_CONSTANTS.DISCONNECT_GRACE_PERIOD_MS).unref();
     }
 
     // Recompute effective permissions for active sessions after any committed sharing change.

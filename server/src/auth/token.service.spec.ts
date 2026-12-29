@@ -30,6 +30,19 @@ describe('TokenService', () => {
         expect(() => service.verifyRefreshToken(service.generateAccessToken(payload))).toThrow();
     });
 
+    it('issues distinct refresh JWTs within the same second', () => {
+        jest.useFakeTimers({ now: new Date('2026-12-29T00:00:00Z') });
+        try {
+            const first = service.generateRefreshToken(payload);
+            const second = service.generateRefreshToken(payload);
+            expect(first).not.toEqual(second);
+            expect(service.verifyRefreshToken(first)).toHaveProperty('jti');
+            expect(service.verifyRefreshToken(second)).toHaveProperty('jti');
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it('rejects invalid or expired JWTs', () => {
         expect(() => service.verifyRefreshToken('not-a-jwt')).toThrow();
         const expired = new JwtService().sign(payload, {

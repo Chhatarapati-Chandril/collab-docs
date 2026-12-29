@@ -78,7 +78,7 @@ flowchart LR
 2. The gateway authenticates the token, resolves document access, joins the document room, and sends the current Yjs state and session role.
 3. Quill binds to a local Yjs document. Local binary updates flow through the gateway, which rejects updates from viewer sessions and broadcasts accepted updates to room peers.
 4. Yjs awareness messages carry cursor and presence information independently of persisted document data.
-5. While a document is active, the backend attempts to persist a binary snapshot every 15 seconds. A final save is attempted when the room becomes empty, before the in-memory document is released.
+5. While a document is active, the backend checks every 15 seconds for unsaved edits. Checkpoints serialize per document; a final flush completes before eviction or graceful shutdown. An unchanged document does not write a snapshot.
 
 ### Permission model
 
@@ -202,7 +202,8 @@ npm start
 | Web application | `http://localhost:4200` |
 | REST API base | `http://localhost:3000/api/v1` |
 | Swagger (non-production only) | `http://localhost:3000/api/docs` |
-| Database-aware health check | `http://localhost:3000/api/v1/health` |
+| Process liveness (no database query) | `http://localhost:3000/api/v1/health/live` |
+| Database-aware readiness | `http://localhost:3000/api/v1/health` |
 
 ## API and WebSocket interfaces
 
@@ -216,7 +217,7 @@ REST routes are prefixed with `/api/v1`. For request and response schemas, use l
 | Sharing | `POST /share/email`, `POST /share/request-access`, `PATCH /share/resolve-request/:notificationId` |
 | Notifications | `GET /notifications`, `PATCH /notifications/:id/read` |
 | AI | `POST /ai/action`, `POST /ai/chat`, `POST /ai/action/stream`, `POST /ai/chat/stream` |
-| Health | `GET /health` |
+| Health | `GET /health/live` (process), `GET /health` (database readiness) |
 
 | Socket.IO namespace | Purpose | Event examples |
 | :--- | :--- | :--- |
@@ -268,7 +269,7 @@ npm run build --prefix client       # Production Angular build
 
 The [Build and test workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. It installs dependencies, lints, builds both apps, runs the unit and component suites, and applies all reviewed Prisma migrations to a disposable PostgreSQL 17 service before running the HTTP/WebSocket integration suite. No production credentials are required. Coverage is a regression baseline, not a claim of complete test coverage.
 
-The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled API/database availability probe. Husky runs formatting and linting on commits.
+The separate [Production Health Monitor](.github/workflows/backend-health.yml) is a scheduled process-liveness probe; it does not query PostgreSQL. Use the database-aware readiness endpoint for on-demand verification, not frequent host probes. Husky runs formatting and linting on commits.
 
 ### Manual smoke test
 

@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { io, Socket } from 'socket.io-client';
 import * as Y from 'yjs';
 import { Awareness, encodeAwarenessUpdate, applyAwarenessUpdate } from 'y-protocols/awareness';
@@ -41,6 +42,12 @@ export class Collab {
 
     readonly getAwareness = () => this.awareness;
 
+    constructor() {
+        effect(() => {
+            if (!this.authService.accessToken && this.socket) this.disconnect();
+        });
+    }
+
     connect(docId: string): Y.Doc {
         if (this.socket && this.currentDocId === docId) {
             return this.ydoc!;
@@ -59,21 +66,40 @@ export class Collab {
         this.isAnonymousSig.set(null);
         this.anonymousIdentityIndex = Math.floor(Math.random() * ANONYMOUS_IDENTITIES.length);
 
-        this.socket = io(`${environment.socketUrl}/docs`, {
-            auth: {
-                token: this.authService.accessToken,
-                docId,
+        let attemptedToken: string | null = null;
+        const socket = io(`${environment.socketUrl}/docs`, {
+            autoConnect: false,
+            auth: (callback) => {
+                void firstValueFrom(this.authService.socketToken$()).then(
+                    (token) => {
+                        if (
+                            this.socket === socket &&
+                            !this.accessRevokedSig() &&
+                            !this.documentDeletedSig()
+                        ) {
+                            attemptedToken = token;
+                            callback({ token, docId });
+                        }
+                    },
+                    () => {
+                        if (this.socket === socket) socket.disconnect();
+                    },
+                );
             },
         });
-
-        this.registerListeners();
+        this.socket = socket;
+        this.registerListeners(() => attemptedToken);
+        socket.connect();
         return this.ydoc;
     }
 
-    private registerListeners(): void {
+    private registerListeners(attemptedToken: () => string | null): void {
         const socket = this.socket!;
         const ydoc = this.ydoc!;
         const awareness = this.awareness!;
+        const generation = this.authService.sessionGeneration;
+        let authRejected = false;
+        let retriedAuth = false;
 
         socket.on('connect', () => {
             this.statusSig.set('connected');
@@ -83,6 +109,38 @@ export class Collab {
         socket.on('disconnect', (reason: string) => {
             this.statusSig.set('disconnected');
             appLogger.warn(`Socket disconnected: ${reason}`);
+            if (reason !== 'io server disconnect') {
+                retriedAuth = false;
+                authRejected = false;
+                return;
+            }
+            if (
+                !authRejected ||
+                retriedAuth ||
+                this.socket !== socket ||
+                this.accessRevokedSig() ||
+                this.documentDeletedSig() ||
+                !this.authService.accessToken
+            )
+                return;
+            authRejected = false;
+            retriedAuth = true;
+            void firstValueFrom(
+                this.authService.refreshRejectedToken$(attemptedToken(), generation),
+            ).then(
+                () => {
+                    if (
+                        this.socket === socket &&
+                        this.authService.accessToken &&
+                        !this.accessRevokedSig() &&
+                        !this.documentDeletedSig()
+                    )
+                        socket.connect();
+                },
+                () => {
+                    if (this.socket === socket) socket.disconnect();
+                },
+            );
         });
 
         socket.on('connect_error', (err: Error) => {
@@ -96,6 +154,8 @@ export class Collab {
         });
 
         socket.on('session', (payload: { role: Permission; isAnonymous: boolean }) => {
+            retriedAuth = false;
+            authRejected = false;
             this.roleSig.set(payload.role);
             this.isAnonymousSig.set(payload.isAnonymous);
             this.updateLocalAwarenessUser(payload.isAnonymous);
@@ -116,6 +176,7 @@ export class Collab {
         socket.on('access-revoked', (payload: { message: string }) => {
             this.accessRevokedSig.set(true);
             this.roleSig.set(null);
+            socket.disconnect();
             this.errorMessageSig.set(payload.message);
             appLogger.error(`Access revoked: ${payload.message}`);
         });
@@ -123,12 +184,14 @@ export class Collab {
         socket.on('document-deleted', (payload: { message: string }) => {
             this.documentDeletedSig.set(true);
             this.roleSig.set(null);
+            socket.disconnect();
             this.errorMessageSig.set(payload.message);
             appLogger.error(`Document deleted: ${payload.message}`);
         });
 
         socket.on('error', (payload: { message: string }) => {
             this.errorMessageSig.set(payload.message);
+            authRejected = payload.message === 'Invalid or expired token';
             appLogger.error(`Collab error: ${payload.message}`);
         });
 

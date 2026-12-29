@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -49,6 +50,7 @@ export class TokenService {
     generateRefreshToken(payload: JwtPayload): string {
         return this.jwtService.sign(payload, {
             secret: this.refreshSecret,
+            jwtid: randomUUID(),
             expiresIn: this.refreshTokenExpiresInSeconds,
         });
     }
