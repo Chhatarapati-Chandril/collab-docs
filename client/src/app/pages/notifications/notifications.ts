@@ -54,8 +54,18 @@ export class Notifications implements OnInit {
 
     constructor() {
         this.notificationsService.newNotification$.pipe(takeUntilDestroyed()).subscribe((notif) => {
-            this.notifications.update((list) => [notif, ...list]);
+            this.notifications.update((list) =>
+                list.some((entry) => entry.id === notif.id)
+                    ? list
+                    : [this.normalizeNotification(notif), ...list],
+            );
         });
+        this.notificationsService.recoveredNotifications$
+            .pipe(takeUntilDestroyed())
+            .subscribe((snapshot) => {
+                this.applySnapshot(snapshot);
+                this.error.set(null);
+            });
     }
 
     async requestPermission() {
@@ -74,28 +84,47 @@ export class Notifications implements OnInit {
         try {
             const data = await this.notificationsService.getNotifications();
 
-            // Map backend resolved state to UI properties
-            const mappedData = data.map((n) => {
-                if (n.type === 'ACCESS_REQUEST' && n.meta?.resolvedAction) {
-                    const actionText =
-                        n.meta.resolvedAction === 'APPROVE'
-                            ? `Approved as ${n.meta.resolvedPermission || 'VIEWER'}`
-                            : 'Denied';
-                    return {
-                        ...n,
-                        _resolved: true,
-                        _resolvedText: actionText,
-                    };
-                }
-                return n;
-            });
-
-            this.notifications.set(mappedData);
+            this.applySnapshot(data);
         } catch (err) {
             this.error.set(extractErrorMessage(err, this.CONSTANTS.errorFetching));
         } finally {
             this.isLoading.set(false);
         }
+    }
+
+    private applySnapshot(data: AppNotification[]): void {
+        const previous = new Map(
+            this.notifications().map((notification) => [notification.id, notification]),
+        );
+        this.notifications.set(
+            data.map((notification) =>
+                this.normalizeNotification(notification, previous.get(notification.id)),
+            ),
+        );
+    }
+
+    private normalizeNotification(
+        notification: AppNotification,
+        previous?: AppNotification,
+    ): AppNotification {
+        // Read and access-request resolution are one-way acknowledgements.
+        // A list captured just before the user resolves or reads an item must
+        // never re-enable that action in the mounted page.
+        const normalized = previous?.isRead ? { ...notification, isRead: true } : notification;
+        if (normalized.type !== 'ACCESS_REQUEST') return normalized;
+        if (normalized.meta?.resolvedAction) {
+            return {
+                ...normalized,
+                _resolved: true,
+                _resolvedText:
+                    normalized.meta.resolvedAction === 'APPROVE'
+                        ? `Approved as ${normalized.meta.resolvedPermission || 'VIEWER'}`
+                        : 'Denied',
+            };
+        }
+        return previous?._resolved
+            ? { ...normalized, _resolved: true, _resolvedText: previous._resolvedText }
+            : normalized;
     }
 
     async markAsRead(notification: AppNotification) {

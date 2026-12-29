@@ -405,3 +405,105 @@ test('a real transport interruption retains local edits and resumes authorized c
         await Promise.all([owner.close(), collaborator.close()]);
     }
 });
+
+test('notification token refresh outage recovers missed durable items in a mounted page', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    const collaborator = await isolated(browser);
+    let interruption = false;
+    let refreshAttempts = 0;
+    let retryReached = false;
+    let upgradedConnection;
+    let releaseRetry;
+    const retryBarrier = new Promise((resolve) => {
+        releaseRetry = resolve;
+    });
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        await signIn(collaborator, 'browser-editor-fixture');
+        const a = await dashboard(owner);
+        const title = 'Browser notification recovery fixture';
+        await createBlank(a, title);
+
+        const b = await collaborator.newPage();
+        const socketEndpoint = (url) =>
+            url.host === new URL(API).host && url.pathname === '/socket.io/';
+        await b.routeWebSocket(socketEndpoint, (ws) => {
+            const server = ws.connectToServer();
+            ws.onMessage((message) => {
+                server.send(message);
+                if (message === '5') upgradedConnection = ws;
+            });
+        });
+        // The normal login/bootstrap and profile restore are genuine. Only
+        // the first refresh after the induced transport loss is a synthetic
+        // transient response; hold the next request as a causal barrier.
+        await b.route(API + '/auth/refresh', async (route) => {
+            if (!interruption || route.request().method() !== 'POST') {
+                await route.continue();
+                return;
+            }
+            refreshAttempts++;
+            if (refreshAttempts === 1) {
+                await route.fulfill({
+                    status: 503,
+                    contentType: 'application/json',
+                    headers: {
+                        'access-control-allow-origin': FRONT,
+                        'access-control-allow-credentials': 'true',
+                    },
+                    body: JSON.stringify({ message: 'Synthetic temporary refresh outage' }),
+                });
+                return;
+            }
+            retryReached = true;
+            await retryBarrier;
+            await route.continue();
+        });
+        await b.goto(FRONT + '/notifications');
+        await expect(b.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+        await expect(b.locator('.center-spinner')).toHaveCount(0);
+        await expect.poll(() => !!upgradedConnection).toBe(true);
+        // Advance the browser's access-token expiry check without waiting 15
+        // minutes; the actual backend clock and refresh cookie remain valid.
+        await b.evaluate(() => {
+            const actualNow = Date.now.bind(Date);
+            Date.now = () => actualNow() + 20 * 60 * 1000;
+        });
+        interruption = true;
+        await upgradedConnection.close({ code: 1001, reason: 'Synthetic network interruption' });
+        await expect.poll(() => retryReached, { timeout: 20000 }).toBe(true);
+        expect(refreshAttempts).toBeGreaterThanOrEqual(2);
+        await expect(b).toHaveURL(/\/notifications$/);
+
+        // Share while the notification namespace is awaiting refreshed
+        // credentials. The record exists in PostgreSQL but no live event can
+        // reach this client. Restore credentials without remounting the page.
+        await a.getByRole('button', { name: /Share/ }).click();
+        const panel = a.getByRole('dialog');
+        await panel.getByPlaceholder('Email address').fill('browser-editor@example.invalid');
+        const shared = a.waitForResponse(
+            (response) =>
+                response.url().endsWith('/api/v1/share/email') &&
+                response.request().method() === 'POST',
+        );
+        await panel
+            .locator('form.share-form')
+            .getByRole('button', { name: 'Share', exact: true })
+            .click();
+        expect((await shared).status()).toBe(200);
+        const recovered = b.locator('.notification-item').filter({ hasText: title });
+        await expect(recovered).toHaveCount(0);
+        releaseRetry();
+        await expect(recovered).toHaveCount(1, { timeout: 20000 });
+        await expect(recovered).toHaveClass(/unread/);
+        await expect(b).toHaveURL(/\/notifications$/);
+        await recovered.press('Enter');
+        await expect(recovered).not.toHaveClass(/unread/);
+    } finally {
+        releaseRetry();
+        await Promise.all([owner.close(), collaborator.close()]);
+    }
+});

@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "notification token refresh outage recovers missed durable items in a mounted page",
     "a real transport interruption retains local edits and resumes authorized convergence",
     "workspace AI append converges once with zero and two open editor tabs and persists",
     "unauthenticated browser is redirected from protected editor",
