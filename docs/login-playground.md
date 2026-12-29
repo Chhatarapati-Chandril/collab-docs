@@ -4,7 +4,7 @@ The public login has two distinct entry points. **Sign in with Google** uses the
 
 ## What runs where
 
-- The hero's paper fold is an original SVG rendered from 37 projected leaves. A native range input changes the projection. There is no animation loop, third-party artwork, graphics library or graphics-network request.
+- The hero's paper fold is an original SVG rendered from 37 projected leaves. The hinged pages open once on entry. Click the sculpture, press Enter or Space while it is focused, or scrub with the native range. Each gesture ends in 920 ms and draws at most 29 poses, then stops. Direct scrubbing cancels motion. Reduced motion goes straight to the requested pose, including when the system preference changes mid-turn. No third-party artwork, graphics library or animation assets are loaded.
 - The anonymous notebook loads Quill, Yjs and the binding only when explicitly activated. Both replicas live in the tab; “Try teammate edit” inserts into the second replica. It is not a simulation of a remote authenticated session. Reloading discards the draft.
 - The readable preview and editable seed share the same sample content. The theme controls, Google identity button/retry and maintenance fence remain independent of the playground.
 
@@ -16,6 +16,8 @@ For visual review, open `/login` at 1440×900, 390×844, 320×720 and 667×375. 
 
 ## Art direction
 
-The composition uses warm paper, neutral graphite surfaces and a copper accent. A single original sculpture gives the page an identity; the notebook proves what the app does. [Craft](https://www.craft.do/) and [Pentagram](https://www.pentagram.com/) informed the relationship between type, one featured object and its caption. [Linear](https://linear.app/) and [Framer](https://www.framer.com/) informed the transition from the first promise into a readable, working product rather than a logo wall. The workspace index uses native disclosures, and the hero control works with touch, a mouse or the arrow keys. There is no scroll hijacking or autoplay.
+The composition uses warm paper, neutral graphite surfaces and a copper accent. A single original sculpture gives the page an identity; the notebook proves what the app does. [Craft](https://www.craft.do/) and [Pentagram](https://www.pentagram.com/) informed the relationship between type, one featured object and its caption. [Linear](https://linear.app/) and [Framer](https://www.framer.com/) informed the transition from the first promise into a readable, working product rather than a logo wall. The workspace index uses native disclosures, and the hero control works with touch, a mouse or the arrow keys. There is no scroll hijacking or looping motion.
 
 The browser gate measures nine rendered text/background pairs and the two collaborator markers under both color schemes, and verifies the two graphite surfaces do not shift towards green.
+
+At desktop sizes (at least 960 × 620 CSS pixels), the intro, notebook and workspace index each take at least a viewport. Native proximity snapping and smooth fragment links are enabled only when motion is allowed. Smaller or short windows use ordinary content-height flow; no scroll or wheel event is intercepted.

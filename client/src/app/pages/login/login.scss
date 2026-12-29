@@ -7,7 +7,6 @@
     --muted: #605c5c;
     --rule: #cdc7c1;
     --accent: #a43323;
-    --warm: #f1c8aa;
     --stage: #252525;
     --stage-ink: #faf7f3;
     --stage-muted: #ccc7c5;
@@ -26,7 +25,6 @@
     --muted: #c8c3c1;
     --rule: #4d4948;
     --accent: #ffac80;
-    --warm: #704a37;
     --stage: #111111;
     --stage-muted: #c7c4c3;
 }
@@ -78,8 +76,8 @@ a:hover {
 }
 .theme-toggle {
     border-color: var(--rule);
-    border-radius: 20px;
-    --mat-button-toggle-height: 38px;
+    border-radius: 0;
+    --mat-button-toggle-height: 44px;
     --mat-button-toggle-text-color: var(--muted);
     --mat-button-toggle-background-color: transparent;
     --mat-button-toggle-selected-state-background-color: var(--ink);
@@ -124,10 +122,9 @@ a:hover {
     color: var(--muted);
 }
 .eyebrow i {
-    width: 7px;
-    height: 7px;
+    width: 16px;
+    height: 2px;
     background: var(--accent);
-    border-radius: 50%;
 }
 h1,
 h2,
@@ -199,7 +196,7 @@ h1 em {
     min-height: 44px;
     padding: 6px 12px;
     border: 1px solid var(--rule);
-    border-radius: 5px;
+    border-radius: 0;
     background: var(--page);
 }
 .demo-link {
@@ -452,5 +449,70 @@ h2 {
     }
     .demo-link:hover svg {
         transform: translate(2px, 2px);
+    }
+}
+
+.chapter-edge {
+    display: none;
+}
+// Only roomy windows are paged. Intrinsic content can make a section taller:
+// nothing clips at large font sizes or when the notebook receives extra text.
+@media (min-width: 960px) and (min-height: 620px) {
+    .folio,
+    .playground,
+    .workspace {
+        min-block-size: 100svh;
+        box-sizing: border-box;
+        scroll-snap-align: start;
+    }
+    .folio {
+        display: flex;
+        flex-direction: column;
+    }
+    .folio .hero {
+        flex: 1 0 auto;
+    }
+    .chapter-edge {
+        margin-block: 0 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid var(--rule);
+        color: var(--muted);
+        font: 500 0.65rem/1.4 var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+    .chapter-edge a {
+        display: inline-flex;
+        gap: 12px;
+        align-items: center;
+        color: var(--ink);
+        text-decoration: none;
+        min-height: 44px;
+    }
+    .chapter-edge a:hover {
+        text-decoration: underline;
+    }
+    .chapter-edge a span {
+        color: var(--accent);
+        font-size: 1rem;
+    }
+    .playground {
+        display: grid;
+        align-items: center;
+    }
+    .spread {
+        width: 100%;
+    }
+    .workspace {
+        display: flex;
+        flex-direction: column;
+    }
+    .workspace .guide {
+        margin-block: auto;
+    }
+    .workspace footer {
+        margin-top: 32px;
     }
 }

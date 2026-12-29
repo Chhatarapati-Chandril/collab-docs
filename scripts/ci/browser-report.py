@@ -4,6 +4,8 @@ import sys
 from pathlib import Path
 
 EXPECTED = {
+    "desktop chapters follow native wheel and anchor navigation without trapping short windows",
+    "paper fold moves on request, stops at rest and respects reduced motion",
     "guest studio preserves neutral surfaces and readable controls in both themes",
     "login demo edits rich text and merges a separate local teammate replica without persistence",
     "login adapts to viewport and system theme without clipping or duplicate authentication",

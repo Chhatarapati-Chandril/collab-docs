@@ -1,5 +1,25 @@
-import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
+import {
+    afterNextRender,
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    DestroyRef,
+    inject,
+    signal,
+} from '@angular/core';
 import { paperLeaves } from './paper-geometry';
+
+const REST = 92;
+const FOLDED = 20;
+const TRAVEL_MS = 920;
+
+// A finite gesture, not a render loop. Smoothstep gives the binding a quiet start
+// and stop; at most 29 distinct geometry samples are drawn on any one gesture.
+export function foldSample(from: number, to: number, elapsedMs: number) {
+    const t = Math.min(1, Math.max(0, Math.floor((elapsedMs / TRAVEL_MS) * 28) / 28));
+    return Math.round(from + (to - from) * t * t * (3 - 2 * t));
+}
+
 @Component({
     selector: 'app-fold-plate',
     standalone: true,
@@ -8,6 +28,59 @@ import { paperLeaves } from './paper-geometry';
     styleUrl: './fold-plate.scss',
 })
 export class FoldPlate {
-    readonly open = signal(92);
+    readonly open = signal(REST);
+    readonly destination = signal(REST);
     readonly leaves = computed(() => paperLeaves(this.open()));
+    private media?: MediaQueryList;
+    private frame?: number;
+    private interacted = false;
+
+    constructor() {
+        const destroy = inject(DestroyRef);
+        afterNextRender(() => {
+            this.media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+            const settle = () => {
+                if (this.media?.matches) this.setPose(this.destination());
+            };
+            this.media?.addEventListener('change', settle);
+            destroy.onDestroy(() => this.media?.removeEventListener('change', settle));
+            if (!this.interacted && this.media && !this.media.matches && !document.hidden) {
+                this.animate(58, REST);
+            }
+        });
+        destroy.onDestroy(() => this.stop());
+    }
+
+    setPose(value: number) {
+        this.stop();
+        this.interacted = true;
+        this.destination.set(value);
+        this.open.set(value);
+    }
+
+    turn() {
+        this.interacted = true;
+        const next = this.destination() >= (REST + FOLDED) / 2 ? FOLDED : REST;
+        if (!this.media || this.media.matches) this.setPose(next);
+        else this.animate(this.open(), next);
+    }
+
+    private animate(from: number, to: number) {
+        this.stop();
+        this.destination.set(to);
+        this.open.set(from);
+        const start = performance.now();
+        const draw = (now: number) => {
+            const elapsed = now - start;
+            this.open.set(foldSample(from, to, elapsed));
+            if (elapsed < TRAVEL_MS) this.frame = requestAnimationFrame(draw);
+            else this.frame = undefined;
+        };
+        this.frame = requestAnimationFrame(draw);
+    }
+
+    private stop() {
+        if (this.frame !== undefined) cancelAnimationFrame(this.frame);
+        this.frame = undefined;
+    }
 }

@@ -209,3 +209,12 @@ app-login-editor-preview ::highlight(collabdocs-local-peer-edit) {
     background: #f3cfb9;
     color: #35221c;
 }
+
+// Apply native document scrolling only to the standalone guest landing, never
+// to the editor route or nested editable surfaces. Proximity is not mandatory.
+@media (min-width: 960px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) {
+    html:has(app-login .landing) {
+        scroll-snap-type: y proximity;
+        scroll-behavior: smooth;
+    }
+}

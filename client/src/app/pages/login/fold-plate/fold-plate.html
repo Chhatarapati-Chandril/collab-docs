@@ -1,6 +1,11 @@
 <figure>
-    <div class="field">
-        <i aria-hidden="true"></i><i aria-hidden="true"></i>
+    <button
+        type="button"
+        id="paper-turn"
+        class="field"
+        (click)="turn()"
+        [attr.aria-label]="destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'"
+    >
         <svg class="sculpture" viewBox="0 0 720 440" aria-hidden="true" focusable="false">
             <defs>
                 @for (leaf of leaves(); track leaf.id) {
@@ -37,9 +42,11 @@
                 }
             }
         </svg>
-    </div>
+    </button>
     <figcaption>
-        <span class="caption"><b>Fig. 01</b> / The shared fold</span>
+        <label class="caption" for="paper-turn"
+            ><b>Fig. 01</b> / {{ destination() >= 56 ? 'Fold the paper' : 'Open the paper' }}</label
+        >
         <label
             ><span>Fan the pages</span
             ><input
@@ -50,7 +57,7 @@
                 step="1"
                 [value]="open()"
                 [style.--fan]="open() + '%'"
-                (input)="open.set(range.valueAsNumber)"
+                (input)="setPose(range.valueAsNumber)"
                 [attr.aria-valuetext]="open() + '% open'"
             /><output aria-hidden="true">{{ open() }}%</output></label
         >

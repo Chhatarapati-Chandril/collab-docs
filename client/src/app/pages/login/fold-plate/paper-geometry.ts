@@ -1,5 +1,5 @@
 // An orthographic projection of curved leaves sharing one binding. This is our own
-// illustration: no WebGL, bitmap, frame assets, animation loop, or remote renderer.
+// illustration: no WebGL, bitmap, frame assets or remote renderer.
 const LEAVES = 37;
 type Point = readonly [number, number];
 const coordinates = ([x, y]: Point) => x.toFixed(1) + ' ' + y.toFixed(1);

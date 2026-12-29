@@ -211,6 +211,8 @@
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo ignores late library initialization after destruction",
       "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate opens a single binding into distinct pages with finite coordinates and an inked cover",
       "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate responds to native slider input without recreating the leaves",
+      "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate takes a bounded reversible number of stops through the paper projection",
+      "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate can close and reopen instantly when reduced motion is requested",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance reports loading and failed login, and ignores duplicate credentials while pending",

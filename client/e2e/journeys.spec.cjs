@@ -504,6 +504,138 @@ test('login adapts to viewport and system theme without clipping or duplicate au
     }
 });
 
+test('desktop chapters follow native wheel and anchor navigation without trapping short windows', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, { reducedMotion: 'no-preference' });
+    try {
+        const page = await context.newPage();
+        for (const size of [
+            { width: 1440, height: 900 },
+            { width: 1280, height: 720 },
+        ]) {
+            await page.setViewportSize(size);
+            await page.goto(FRONT + '/login');
+            await expect(page.getByRole('link', { name: 'Explore the notebook' })).toBeVisible();
+            await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+            const rects = await page.locator('.folio, .playground, .workspace').evaluateAll((els) =>
+                els.map((e) => ({
+                    top: e.getBoundingClientRect().top,
+                    height: e.getBoundingClientRect().height,
+                })),
+            );
+            expect(rects).toHaveLength(3);
+            for (const [i, rect] of rects.entries()) {
+                expect(Math.abs(rect.height - size.height)).toBeLessThanOrEqual(2);
+                expect(Math.abs(rect.top - i * size.height)).toBeLessThanOrEqual(2);
+            }
+            const policy = await page.evaluate(() => ({
+                snap: getComputedStyle(document.documentElement).scrollSnapType,
+                behavior: getComputedStyle(document.documentElement).scrollBehavior,
+            }));
+            expect(policy).toEqual({ snap: 'y proximity', behavior: 'smooth' });
+            // One actual wheel gesture near the next boundary; snap is proximity, not mandatory.
+            await page.mouse.move(85, size.height / 2);
+            await page.mouse.wheel(0, size.height - 18);
+            await expect
+                .poll(() =>
+                    page
+                        .locator('#playground')
+                        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+                )
+                .toBeLessThan(3);
+            await page.keyboard.press('Home');
+            await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            await page.getByRole('link', { name: 'Explore the notebook' }).press('Enter');
+            await expect(page).toHaveURL(/#playground$/);
+            await expect
+                .poll(() =>
+                    page
+                        .locator('#playground')
+                        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+                )
+                .toBeLessThan(3);
+            await page.goBack();
+            await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+            await expect(page).toHaveURL(/#workspace$/);
+            await expect
+                .poll(() =>
+                    page
+                        .locator('#workspace')
+                        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+                )
+                .toBeLessThan(3);
+            await page.getByRole('link', { name: 'Back to top' }).press('Enter');
+            await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+        }
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        expect(
+            await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
+        ).toBe('auto');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        for (const size of [
+            { width: 667, height: 375 },
+            { width: 390, height: 844 },
+        ]) {
+            await page.setViewportSize(size);
+            expect(
+                await page.evaluate(
+                    () => getComputedStyle(document.documentElement).scrollSnapType,
+                ),
+            ).toBe('none');
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+                size.width,
+            );
+            await expect(page.getByRole('link', { name: 'Explore the notebook' })).toBeHidden();
+        }
+    } finally {
+        await context.close();
+    }
+});
+
+test('paper fold moves on request, stops at rest and respects reduced motion', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, { reducedMotion: 'no-preference' });
+    try {
+        const page = await context.newPage();
+        await page.goto(FRONT + '/login');
+        const fan = page.getByRole('slider', { name: 'Fan the pages' });
+        await expect(fan).toHaveAttribute('aria-valuetext', '92% open');
+        await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+        // Observe the actual rendered page paths, not just a class or our timing function.
+        const observed = () =>
+            fan.evaluate((el) => {
+                const leaf = el.closest('figure').querySelector('.sculpture path');
+                const samples = new Set([leaf.getAttribute('d')]);
+                const watch = new MutationObserver(() => samples.add(leaf.getAttribute('d')));
+                watch.observe(leaf, { attributes: true, attributeFilter: ['d'] });
+                window.__readFoldFrames = () => {
+                    watch.disconnect();
+                    return samples.size;
+                };
+            });
+        await observed();
+        await page.getByRole('button', { name: 'Close the paper fold' }).press('Enter');
+        await expect(fan).toHaveAttribute('aria-valuetext', '20% open');
+        expect(await page.evaluate(() => window.__readFoldFrames())).toBeGreaterThan(2);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await observed();
+        await page.getByRole('button', { name: 'Open the paper fold' }).press('Space');
+        await expect(fan).toHaveAttribute('aria-valuetext', '92% open');
+        expect(await page.evaluate(() => window.__readFoldFrames())).toBe(2);
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.getByRole('button', { name: 'Close the paper fold' }).click();
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await expect(fan).toHaveAttribute('aria-valuetext', '20% open');
+        await fan.press('End');
+        await expect(fan).toHaveAttribute('aria-valuetext', '100% open');
+    } finally {
+        await context.close();
+    }
+});
+
 test('login demo edits rich text and merges a separate local teammate replica without persistence', async ({
     browser,
 }) => {
