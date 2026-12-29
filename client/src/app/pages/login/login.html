@@ -1,52 +1,123 @@
-<main class="login-wrapper">
-    <header class="login-header">
-        <div class="logo">CollabDocs</div>
-        <mat-button-toggle-group
-            [value]="themeService.themeSig()"
-            (change)="themeService.setTheme($event.value)"
-            aria-label="Theme"
-            hideSingleSelectionIndicator="true"
-            class="theme-toggle"
-        >
-            <mat-button-toggle value="light" aria-label="Light theme"
-                ><mat-icon>light_mode</mat-icon></mat-button-toggle
+<main class="landing" [class.night]="themeService.effectiveTheme() === 'dark'">
+    <div class="folio" id="top">
+        <header class="masthead">
+            <div class="wordmark">
+                <svg viewBox="0 0 32 30" aria-hidden="true">
+                    <path
+                        d="m2 6 12 4 14-8-1 5-13 8L1 11Zm-1 9 13 4 13-8-1 5-12 7-14-4Zm0 7 13 4 12-7-1 5-11 6-14-4Z"
+                        fill="currentColor"
+                    /></svg
+                >CollabDocs
+            </div>
+            <nav aria-label="On this page">
+                <a href="/login#playground">Playground</a><a href="/login#workspace">Workspace</a>
+            </nav>
+            <mat-button-toggle-group
+                [value]="themeService.themeSig()"
+                (change)="themeService.setTheme($event.value)"
+                aria-label="Theme"
+                hideSingleSelectionIndicator="true"
+                class="theme-toggle"
             >
-            <mat-button-toggle value="dark" aria-label="Dark theme"
-                ><mat-icon>dark_mode</mat-icon></mat-button-toggle
-            >
-            <mat-button-toggle value="system" aria-label="System theme"
-                ><mat-icon>brightness_auto</mat-icon></mat-button-toggle
-            >
-        </mat-button-toggle-group>
-    </header>
-    <div class="login-left">
-        <div class="hero-content">
-            <h1 class="hero-headline">Write together, in real time.</h1>
-            <p class="hero-tagline">Real-time collaborative documents, built for teams.</p>
-        </div>
-        <div class="login-card">
-            <h2>Sign in to your workspace</h2>
-            <div
-                #googleButton
-                id="googleButtonContainer"
-                [inert]="signingIn()"
-                [class.pending]="!googleReady() || googleLoadFailed()"
-            ></div>
-            @if (googleLoadFailed()) {
-                <p class="login-status" role="status">
-                    Google sign-in couldn't load. Please try again.
+                <mat-button-toggle value="light" aria-label="Light theme"
+                    ><svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3.5" />
+                        <path
+                            d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"
+                        /></svg
+                ></mat-button-toggle>
+                <mat-button-toggle value="dark" aria-label="Dark theme"
+                    ><svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20 14A8.4 8.4 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z" /></svg
+                ></mat-button-toggle>
+                <mat-button-toggle value="system" aria-label="System theme"
+                    ><svg viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="13" rx="2" />
+                        <path d="M8 21h8m-4-4v4" /></svg
+                ></mat-button-toggle>
+            </mat-button-toggle-group>
+        </header>
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="intro">
+                <span class="eyebrow"><i aria-hidden="true"></i> Collaborative writing studio</span>
+                <h1 id="hero-title">Many hands.<br /><em>One draft.</em></h1>
+                <p class="dek">
+                    A shared space to write, revise, and see your team’s edits take shape on the
+                    same page.
                 </p>
-                <button type="button" class="google-retry" (click)="initializeGoogle()">
-                    Retry Google sign-in
-                </button>
-            } @else if (signingIn()) {
-                <p class="login-status" role="status">Signing you in…</p>
-            } @else if (!googleReady()) {
-                <p class="login-status" role="status">Preparing Google sign-in…</p>
-            }
+                <div class="actions">
+                    <div class="login-card" aria-label="Sign in to your workspace">
+                        <div
+                            #googleButton
+                            id="googleButtonContainer"
+                            [inert]="signingIn()"
+                            [class.pending]="!googleReady() || googleLoadFailed()"
+                        ></div>
+                        @if (googleLoadFailed()) {
+                            <p class="login-status" role="status">
+                                Google sign-in couldn't load. Please try again.
+                            </p>
+                            <button type="button" class="google-retry" (click)="initializeGoogle()">
+                                Retry Google sign-in
+                            </button>
+                        } @else if (signingIn()) {
+                            <p class="login-status" role="status">Signing you in…</p>
+                        } @else if (!googleReady()) {
+                            <p class="login-status" role="status">Preparing Google sign-in…</p>
+                        }
+                    </div>
+                    <a class="demo-link" href="/login#playground" (click)="demo.activate(false)"
+                        >Try the editor
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+                            <path
+                                d="m3 3 9 9M5 12h7V5"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.6"
+                            /></svg
+                    ></a>
+                </div>
+            </div>
+            <app-fold-plate />
+        </section>
+        <div class="colophon" aria-hidden="true">
+            <span><i class="cross">+</i> CollabDocs / Studio</span
+            ><span>01 <i class="line"></i> 02</span>
         </div>
     </div>
-    <aside class="login-right" aria-label="Interactive editor preview">
-        <app-login-editor-preview />
-    </aside>
+    <section class="playground" aria-labelledby="playground-title" id="playground" tabindex="-1">
+        <div class="spread">
+            <div class="margin-note">
+                <span class="eyebrow"><i></i> 01 / The playground</span>
+                <h2 id="playground-title">Put a thought<br /><em>on the page.</em></h2>
+                <p>
+                    Type a line. Add a teammate’s edit. Watch the two come together in one working
+                    document.
+                </p>
+                <small><span aria-hidden="true">●</span> Local demo · No account needed</small>
+            </div>
+            <aside aria-label="Interactive editor preview">
+                <app-login-editor-preview #demo />
+            </aside>
+        </div>
+    </section>
+    <section id="workspace" class="workspace" aria-labelledby="workspace-title" tabindex="-1">
+        <span class="eyebrow"><i></i> 02 / The workspace</span>
+        <h2 id="workspace-title">From first line to <em>shared draft.</em></h2>
+        <dl>
+            <div>
+                <dt><b>01</b> Write together</dt>
+                <dd>Work on the same document and see changes as your teammates type.</dd>
+            </div>
+            <div>
+                <dt><b>02</b> Choose who edits</dt>
+                <dd>Invite someone to read or edit. Change their access as the work moves on.</dd>
+            </div>
+            <div>
+                <dt><b>03</b> Pick up the thread</dt>
+                <dd>Return to your workspace to find your documents and sharing requests.</dd>
+            </div>
+        </dl>
+        <footer><span>CollabDocs</span><a href="/login#top">Back to top</a></footer>
+    </section>
 </main>

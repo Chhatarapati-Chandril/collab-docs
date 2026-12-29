@@ -1,0 +1,15 @@
+# Login and guest playground
+
+The public login has two distinct entry points. **Sign in with Google** uses the existing identity service and normal authenticated workspace. **Try the editor** opens an ephemeral notebook in the page. It neither creates an account nor sends document content to a server. The normal application health and authentication checks are independent of this demo.
+
+## What runs where
+
+- The hero's paper fold is an original SVG rendered from 37 projected leaves. A native range input changes the projection. There is no animation loop, third-party artwork, graphics library or graphics-network request.
+- The anonymous notebook loads Quill, Yjs and the binding only when explicitly activated. Both replicas live in the tab; “Try teammate edit” inserts into the second replica. It is not a simulation of a remote authenticated session. Reloading discards the draft.
+- The readable preview and editable seed share the same sample content. The theme controls, Google identity button/retry and maintenance fence remain independent of the playground.
+
+## Check the change
+
+Run `npm run lint --prefix client` and `bash scripts/ci/frontend-tests.sh` with the locked dependencies installed. The standard browser CI uses a synthetic Google identity and local PostgreSQL. It tests anonymous-to-protected navigation, narrow/landscape sign-in geometry, keyboard access, rich-text formatting, replica merge, reset, plain-text paste and non-persistence. It does not certify a real Google account sign-in on a deployed domain.
+
+For visual review, open `/login` at 1440×900, 390×844, 320×720 and 667×375. Check both themes. Use the range with arrow keys; enter the playground without signing in; type a line, add a teammate edit, then reload. No site account or live document is required.

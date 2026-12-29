@@ -1,8 +1,8 @@
 <section class="demo-frame" aria-labelledby="demo-heading">
     <header class="demo-header">
         <div class="demo-brand">
-            <mat-icon aria-hidden="true">description</mat-icon>
-            <h2 id="demo-heading">Team notes</h2>
+            <span aria-hidden="true" class="file-mark">≡</span>
+            <h2 id="demo-heading">Studio notebook</h2>
             <span class="demo-badge">Local demo</span>
         </div>
         @if (state() !== 'ready') {
@@ -19,11 +19,26 @@
                           ? 'Try again'
                           : 'Try editing'
                 }}
-                <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16">
+                    <path
+                        d="m3 13 10-10M4 3h9v9"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                    />
+                </svg>
             </button>
         } @else {
             <button type="button" class="demo-reset" (click)="reset()">
-                <mat-icon aria-hidden="true">restart_alt</mat-icon> Reset
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
+                    <path
+                        d="M3 6a5 5 0 1 1 .4 5M2 2v4h4"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                    />
+                </svg>
+                Reset
             </button>
         }
     </header>
@@ -65,37 +80,38 @@
             [disabled]="teammateEdited() || state() === 'loading'"
             (click)="tryTeammateEdit()"
         >
-            <mat-icon aria-hidden="true">{{ teammateEdited() ? 'check' : 'edit' }}</mat-icon>
+            <span aria-hidden="true">{{ teammateEdited() ? '✓' : '+' }}</span>
             {{ teammateEdited() ? 'Edit merged' : 'Try teammate edit' }}
         </button>
     </div>
     <div class="demo-paper">
-        <p class="preview-kicker">Workspace / Documents</p>
+        <p class="preview-kicker"><span>Field notes</span><i></i> No. 001</p>
         @if (state() !== 'ready') {
             <div class="demo-sample">
-                <p class="preview-title">Make good ideas happen.</p>
-                <p class="preview-subtitle">A little progress, together.</p>
+                <p class="preview-title">{{ sample.title }}</p>
+                <p class="preview-subtitle">{{ sample.subtitle }}</p>
                 <p class="preview-copy">
-                    Every great idea starts with a first draft. Make this one your own.
+                    {{ sample.copy }}
                 </p>
-                <p class="preview-section">Next steps</p>
+                <p class="preview-section">{{ sample.section }}</p>
                 <ul>
-                    <li>Gather ideas</li>
-                    <li>Write the first draft</li>
+                    @for (item of sample.items; track item) {
+                        <li>{{ item }}</li>
+                    }
                 </ul>
             </div>
         }
         <div #editorHost class="demo-editor" [hidden]="state() !== 'ready'"></div>
     </div>
     <footer class="demo-footer" aria-live="polite">
-        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        <i aria-hidden="true" class="status-dot"></i>
         @if (state() === 'error') {
             <p role="status">The demo couldn't load. Sign-in still works.</p>
         } @else {
             <p>
                 {{
                     teammateEdited()
-                        ? 'A separate local replica updated your document.'
+                        ? 'Your local teammate’s edit is now in this draft.'
                         : 'Try the editor. Your changes stay here and are never saved.'
                 }}
             </p>

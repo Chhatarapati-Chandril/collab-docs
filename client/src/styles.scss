@@ -128,6 +128,15 @@ body {
     }
 }
 
+/* The landing's paper plate only moves on input. Respect the same preference
+   for the pre-existing app-wide view-transition when changing its theme. */
+@media (prefers-reduced-motion: reduce) {
+    html:has(app-login)::view-transition-new(root),
+    html:has(app-login)::view-transition-old(root) {
+        animation: none;
+    }
+}
+
 /* Custom Text Selection */
 ::selection {
     background-color: #ff9e80;
@@ -180,5 +189,16 @@ body {
         border-radius: 16px !important;
         overflow: hidden !important;
         padding: 0 !important;
+    }
+}
+
+app-login-editor-preview .demo-editor .ql-editor {
+    padding: 3px 2px 8px;
+    h2 {
+        margin: 0 0 6px;
+        font:
+            400 clamp(1.6rem, 2.6vw, 2.7rem) / 1.1 Georgia,
+            serif;
+        letter-spacing: -0.05em;
     }
 }

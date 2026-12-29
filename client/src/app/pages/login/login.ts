@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatIconModule } from '@angular/material/icon';
 import { Auth } from '../../core/services/auth';
 import { Notifier } from '../../shared/services/notifier';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
@@ -19,12 +18,13 @@ import { NOTIFIER_CONSTANTS } from '../../shared/services/notifier.constants';
 import { ThemeService } from '../../core/services/theme';
 import { Maintenance } from '../../core/services/maintenance';
 import { GoogleIdentity } from '../../core/services/google-identity';
+import { FoldPlate } from './fold-plate/fold-plate';
 import { LoginEditorPreview } from './editor-preview/editor-preview';
 
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [MatButtonToggleModule, MatIconModule, LoginEditorPreview],
+    imports: [MatButtonToggleModule, LoginEditorPreview, FoldPlate],
     templateUrl: './login.html',
     styleUrl: './login.scss',
 })

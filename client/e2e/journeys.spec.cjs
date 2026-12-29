@@ -86,9 +86,7 @@ test('unauthenticated browser is redirected from protected editor', async ({ bro
         const page = await context.newPage();
         await page.goto(FRONT + '/editor/synthetic-protected');
         await expect(page).toHaveURL(/\/login$/);
-        await expect(
-            page.getByRole('heading', { name: 'Write together, in real time.' }),
-        ).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Many hands. One draft.' })).toBeVisible();
         await expect(page.locator('.ql-editor')).toHaveCount(0);
     } finally {
         await context.close();
@@ -514,6 +512,14 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         const page = await context.newPage();
         await page.setViewportSize({ width: 1365, height: 768 });
         await page.goto(FRONT + '/login');
+        const fan = page.getByRole('slider', { name: 'Fan the pages' });
+        await fan.focus();
+        await fan.press('Home');
+        await expect(fan).toHaveAttribute('aria-valuetext', '0% open');
+        await fan.press('ArrowRight');
+        await expect(fan).toHaveAttribute('aria-valuetext', '1% open');
+        await fan.press('End');
+        await expect(fan).toHaveAttribute('aria-valuetext', '100% open');
         const preview = page.getByRole('complementary', { name: 'Interactive editor preview' });
         await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();
         await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
@@ -526,7 +532,7 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         await preview.getByRole('button', { name: 'Try editing' }).click();
         const editor = preview.getByRole('textbox', { name: 'Sample document' });
         await expect(editor).toBeVisible();
-        await expect(editor).toContainText('Make good ideas happen.');
+        await expect(editor).toContainText('A walk without a map');
         await editor.click();
         await editor.press('Control+a');
         await page.keyboard.insertText('Fixture draft');
@@ -560,14 +566,25 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         await editor.press('Tab');
         await expect(editor).not.toBeFocused();
         await preview.getByRole('button', { name: 'Reset' }).click();
-        await expect(editor).toContainText('Make good ideas happen.');
+        await expect(editor).toContainText('A walk without a map');
         await expect(editor).not.toContainText('Fixture draft');
         await expect(editor).not.toContainText('New idea from the local teammate:');
         await expect(preview.getByRole('button', { name: 'Try teammate edit' })).toBeEnabled();
         expect(traffic).toEqual([]);
         await page.setViewportSize({ width: 390, height: 844 });
-        await expect(preview).not.toBeVisible();
+        await expect(preview).toBeVisible();
+        const mobileTextbox = preview.getByRole('textbox', { name: 'Sample document' });
+        await mobileTextbox.scrollIntoViewIfNeeded();
+        await expect(mobileTextbox).toBeInViewport();
+        await mobileTextbox.fill('A mobile draft');
+        await expect(mobileTextbox).toContainText('A mobile draft');
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+        await page.reload();
+        await page.getByRole('link', { name: 'Try the editor' }).click();
+        await expect(page).toHaveURL(/\/login#playground$/);
+        await expect(preview.getByRole('textbox', { name: 'Sample document' })).not.toContainText(
+            'A mobile draft',
+        );
         await page.reload();
         await page.setViewportSize({ width: 1365, height: 768 });
         await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();

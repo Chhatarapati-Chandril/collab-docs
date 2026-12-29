@@ -1,5 +1,5 @@
 import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { SAMPLE_DOCUMENT } from './sample-document';
 import type Quill from 'quill';
 import type { Doc } from 'yjs';
 import type { QuillBinding } from 'y-quill';
@@ -7,11 +7,11 @@ import type { QuillBinding } from 'y-quill';
 @Component({
     selector: 'app-login-editor-preview',
     standalone: true,
-    imports: [MatIconModule],
     templateUrl: './editor-preview.html',
     styleUrl: './editor-preview.scss',
 })
 export class LoginEditorPreview {
+    readonly sample = SAMPLE_DOCUMENT;
     private readonly editorHost = viewChild.required<ElementRef<HTMLDivElement>>('editorHost');
     private readonly toolbar = viewChild.required<ElementRef<HTMLDivElement>>('toolbar');
     private readonly destroyRef = inject(DestroyRef);
@@ -98,16 +98,16 @@ export class LoginEditorPreview {
         const editor = this.editor;
         if (!editor) return;
         editor.setContents([
-            { insert: 'Make good ideas happen.' },
+            { insert: this.sample.title },
             { insert: '\n', attributes: { header: 2 } },
-            { insert: 'A little progress, together.', attributes: { italic: true } },
+            { insert: this.sample.subtitle, attributes: { italic: true } },
             {
-                insert: '\n\nEvery great idea starts with a first draft. Make this one your own.\n\n',
+                insert: '\n\n' + this.sample.copy + '\n\n',
             },
-            { insert: 'Next steps', attributes: { bold: true } },
-            { insert: '\nGather ideas' },
+            { insert: this.sample.section, attributes: { bold: true } },
+            { insert: '\n' + this.sample.items[0] },
             { insert: '\n', attributes: { list: 'bullet' } },
-            { insert: 'Write the first draft' },
+            { insert: this.sample.items[1] },
             { insert: '\n', attributes: { list: 'bullet' } },
         ]);
         editor.history.clear();
@@ -119,7 +119,7 @@ export class LoginEditorPreview {
         const text = this.teammate.getText('demo');
         const firstBreak = text.toString().indexOf('\n');
         const index = firstBreak < 0 ? text.length : firstBreak + 1;
-        const note = 'New idea from the local teammate: add a project outline.';
+        const note = 'New idea from the local teammate: take the riverside path.';
         text.insert(index, firstBreak < 0 ? '\n' + note : note + '\n', { italic: true });
         this.teammateEdited.set(true);
     }

@@ -26,14 +26,14 @@ describe('Ephemeral login editor demo', () => {
         expect(component.state()).toBe('ready');
         const editor = host.querySelector<HTMLElement>('.ql-editor')!;
         expect(editor.getAttribute('aria-label')).toBe('Sample document');
-        expect(editor.textContent).toContain('Make good ideas happen.');
+        expect(editor.textContent).toContain('A walk without a map');
         component.addTeammateNote();
         component.addTeammateNote();
         expect(editor.textContent?.match(/New idea from the local teammate:/g)).toHaveLength(1);
         expect(component.teammateEdited()).toBe(true);
         component.reset();
         expect(editor.textContent).not.toContain('New idea from the local teammate:');
-        expect(editor.textContent).toContain('Make good ideas happen.');
+        expect(editor.textContent).toContain('A walk without a map');
         expect(component.teammateEdited()).toBe(false);
         await component.activate();
         expect(host.querySelectorAll('.ql-editor')).toHaveLength(1);

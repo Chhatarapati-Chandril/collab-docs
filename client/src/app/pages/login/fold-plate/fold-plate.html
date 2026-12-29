@@ -1,0 +1,56 @@
+<figure>
+    <div class="field">
+        <i aria-hidden="true"></i><i aria-hidden="true"></i>
+        <svg class="sculpture" viewBox="0 0 720 440" aria-hidden="true" focusable="false">
+            <defs>
+                @for (leaf of leaves(); track leaf.id) {
+                    <linearGradient [attr.id]="'sheet-' + leaf.id" x1="0" y1="1" x2=".92" y2=".03">
+                        <stop stop-color="#502332" />
+                        <stop offset=".21" [attr.stop-color]="leaf.shadow" />
+                        <stop offset=".68" [attr.stop-color]="leaf.mid" />
+                        <stop offset="1" [attr.stop-color]="leaf.edge" />
+                    </linearGradient>
+                }
+            </defs>
+            @for (leaf of leaves(); track leaf.id) {
+                <path
+                    [attr.d]="leaf.face"
+                    [attr.fill]="'url(#sheet-' + leaf.id + ')'"
+                    stroke="#6d2930"
+                    stroke-width=".65"
+                    stroke-linejoin="round"
+                />
+                <path
+                    [attr.d]="leaf.rim"
+                    [attr.stroke]="leaf.edge"
+                    stroke-width="1.2"
+                    fill="none"
+                />
+                @if (leaf.rules) {
+                    <path
+                        [attr.d]="leaf.rules"
+                        stroke="#7d3428"
+                        stroke-width=".85"
+                        opacity=".65"
+                        fill="none"
+                    />
+                }
+            }
+        </svg>
+    </div>
+    <figcaption>
+        <span class="caption"><b>Fig. 01</b> / The shared fold</span>
+        <label
+            ><span>Fan the pages</span
+            ><input
+                #range
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                [value]="open()"
+                (input)="open.set(range.valueAsNumber)"
+                [attr.aria-valuetext]="open() + '% open'"
+        /></label>
+    </figcaption>
+</figure>
