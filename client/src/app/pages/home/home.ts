@@ -20,6 +20,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Docs } from '../../core/services/docs';
 import { Document } from '../../core/models/doc.model';
 import { DocCard } from '../../shared/doc-card/doc-card';
+import { StableMenuFocus } from '../../shared/directives/stable-menu-focus';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { appLogger } from '../../core/utils/app-logger.util';
 import { RenameDialog, RenameDialogData } from '../../shared/rename-dialog/rename-dialog';
@@ -55,6 +56,7 @@ export type DocumentWithOwnership = Document & { isOwner: boolean };
         MatProgressSpinnerModule,
         MatButtonToggleModule,
         MatMenuModule,
+        StableMenuFocus,
         MatSnackBarModule,
         DocCard,
     ],

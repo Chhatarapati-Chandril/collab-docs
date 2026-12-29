@@ -24,6 +24,7 @@ import { Notifications } from '../../core/services/notifications';
 import { ThemeService, ThemeType } from '../../core/services/theme';
 import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dialog';
 import { getAvatarColors, getColorForUser, getInitial } from '../utils/avatar.util';
+import { StableMenuFocus } from '../directives/stable-menu-focus';
 
 @Component({
     selector: 'app-navbar',
@@ -44,6 +45,7 @@ import { getAvatarColors, getColorForUser, getInitial } from '../utils/avatar.ut
         LucideChevronDown,
         MatButtonModule,
         MatMenuModule,
+        StableMenuFocus,
         MatBadgeModule,
         MatTooltipModule,
         MatDividerModule,

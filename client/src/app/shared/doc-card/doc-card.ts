@@ -14,6 +14,7 @@ import { Document } from '../../core/models/doc.model';
 import { RelativeTimePipe } from '../pipes/relative-time.pipe';
 import { DatePipe } from '@angular/common';
 import { getColorForId } from '../utils/avatar.util';
+import { StableMenuFocus } from '../directives/stable-menu-focus';
 
 @Component({
     selector: 'app-doc-card',
@@ -21,6 +22,7 @@ import { getColorForId } from '../utils/avatar.util';
     imports: [
         MatButtonModule,
         MatMenuModule,
+        StableMenuFocus,
         RelativeTimePipe,
         DatePipe,
         LucideFileText,

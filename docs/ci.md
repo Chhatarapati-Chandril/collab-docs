@@ -68,7 +68,7 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
-| Angular Vitest TS | 158 | 74.23% | 68.78% | 68.47% | 75.61% |
+| Angular Vitest TS | 163 | 74.23% | 68.78% | 68.47% | 75.61% |
 | PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
 | PostgreSQL durability compiled JS | 8 | n/a | 56.66%* | 61.52% | 60.68% |
 | Playwright real Chromium journeys | 27 | n/a | n/a | n/a | n/a |
