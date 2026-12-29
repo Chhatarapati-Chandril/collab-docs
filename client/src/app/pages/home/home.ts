@@ -1,7 +1,18 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import {
+    LucideLayoutGrid,
+    LucideList,
+    LucidePlus,
+    LucideChevronDown,
+    LucideFilePlus,
+    LucideImage,
+    LucideSearch,
+    LucideX,
+    LucideSearchX,
+    LucideFileText,
+} from '@lucide/angular';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatMenuModule } from '@angular/material/menu';
@@ -31,7 +42,16 @@ export type DocumentWithOwnership = Document & { isOwner: boolean };
     standalone: true,
     imports: [
         MatButtonModule,
-        MatIconModule,
+        LucideLayoutGrid,
+        LucideList,
+        LucidePlus,
+        LucideChevronDown,
+        LucideFilePlus,
+        LucideImage,
+        LucideSearch,
+        LucideX,
+        LucideSearchX,
+        LucideFileText,
         MatProgressSpinnerModule,
         MatButtonToggleModule,
         MatMenuModule,

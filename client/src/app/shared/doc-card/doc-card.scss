@@ -1,3 +1,4 @@
+@use '../styles/workspace-ui' as ui;
 @use './doc-card.mobile' as mobile;
 
 :host {
@@ -12,14 +13,13 @@ article {
     min-width: 0;
     border: none;
     background: transparent;
-    color: var(--mat-sys-on-surface);
+    color: var(--cd-ui-ink);
     text-align: left;
     font: inherit;
     padding: 0;
     cursor: pointer;
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: -3px;
+        @include ui.focus-ring(-3px);
     }
 }
 .document-actions {
@@ -28,26 +28,23 @@ article {
     display: grid;
     place-items: center;
     padding: 0;
-    color: var(--mat-sys-on-surface);
-    background: var(--mat-sys-surface-container-lowest);
+    color: var(--cd-ui-ink);
+    background: var(--cd-ui-surface);
+    border-radius: var(--cd-ui-radius-sm);
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 1px;
+        @include ui.focus-ring(1px);
     }
 }
 .doc-card-grid {
+    @include ui.panel;
     height: 100%;
-    border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 15%, transparent);
-    border-radius: 16px;
-    box-shadow: 0 4px 12px #00000005;
-    background: var(--mat-sys-surface-container-lowest);
     transition:
-        border-color 120ms ease,
-        box-shadow 120ms ease;
+        border-color var(--cd-ui-motion),
+        box-shadow var(--cd-ui-motion);
     &:hover,
     &:focus-within {
-        border-color: var(--mat-sys-primary);
-        box-shadow: 0 3px 12px color-mix(in srgb, var(--mat-sys-shadow) 10%, transparent);
+        border-color: var(--cd-ui-accent);
+        box-shadow: var(--cd-ui-shadow);
     }
     .document-open {
         display: flex;
@@ -61,7 +58,7 @@ article {
         position: absolute;
         top: 8px;
         right: 8px;
-        border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 20%, transparent);
+        border: 1px solid var(--cd-ui-rule);
     }
 }
 
@@ -72,15 +69,14 @@ article {
     width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    // ThemeService uses either the explicit data-theme or the browser's
-    // system preference. The existing global tokens cover both dark paths.
-    background-image:
-        var(--doc-card-glass-grad, linear-gradient(135deg, #ffffff66, transparent)),
-        var(--doc-card-glass-dots, radial-gradient(#0000000d 1px, transparent 1px));
-    background-size:
-        auto,
-        12px 12px;
-    border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline) 10%, transparent);
+    // A muted tint remains stable per document; no artificial content preview.
+    background-color: color-mix(in srgb, var(--cd-doc-tint) 42%, var(--cd-ui-subtle));
+    background-image: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--cd-ui-surface) 45%, transparent),
+        transparent
+    );
+    border-bottom: 1px solid var(--cd-ui-rule);
 }
 .doc-cover-image {
     width: 100%;
@@ -90,22 +86,18 @@ article {
     object-fit: cover;
 }
 .doc-watermark {
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: 80px;
-    line-height: 1;
-    font-weight: 700;
-    color: var(--mat-sys-on-surface);
-    opacity: 0.15;
-}
-.doc-default-icon {
-    position: absolute;
-    bottom: 16px;
-    left: 16px;
-    width: 32px;
-    height: 32px;
-    font-size: 32px;
-    color: var(--mat-sys-on-surface);
-    opacity: 0.2;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 58px;
+    height: 74px;
+    border: 1px solid var(--cd-ui-control-border);
+    border-radius: 2px;
+    background: var(--cd-ui-surface);
+    box-shadow: 4px 5px 0 color-mix(in srgb, var(--cd-ui-control-border) 20%, transparent);
+    font: 600 31px/1 var(--cd-ui-font);
+    letter-spacing: -0.035em;
+    color: var(--cd-ui-muted);
 }
 .card-strip {
     display: flex;
@@ -130,22 +122,17 @@ article {
 }
 .doc-meta,
 .list-dates {
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--cd-ui-muted);
     font-size: 13px;
     line-height: 1.45;
     overflow-wrap: anywhere;
 }
-
 .doc-meta {
     display: flex;
     align-items: center;
     gap: 8px;
-    mat-icon {
-        color: var(--mat-sys-primary);
-        font-size: 16px;
-        width: 16px;
-        height: 16px;
-        flex: 0 0 16px;
+    svg {
+        flex: 0 0 15px;
     }
 }
 .doc-card-list {
@@ -154,9 +141,9 @@ article {
     grid-template-columns: minmax(0, 1fr) 44px;
     gap: 12px;
     padding: 0 16px;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    border-bottom: 1px solid var(--cd-ui-rule);
     &:hover {
-        background: var(--mat-sys-surface-container-low);
+        background: var(--cd-ui-hover);
     }
     .document-open {
         display: grid;
@@ -177,9 +164,10 @@ article {
     height: 44px;
     display: grid;
     place-items: center;
-    border-radius: 8px;
+    border-radius: var(--cd-ui-radius-sm);
     overflow: hidden;
-    color: var(--mat-sys-on-surface);
+    background: color-mix(in srgb, var(--cd-doc-tint) 42%, var(--cd-ui-subtle));
+    color: var(--cd-ui-muted);
     img {
         width: 100%;
         height: 100%;
@@ -192,41 +180,15 @@ article {
     gap: 3px;
     min-width: 0;
 }
-// Desktop card polish keeps the original aspect ratio, title and timestamp.
-@media (min-width: 761px) {
-    .doc-card-grid {
-        border-color: color-mix(in srgb, var(--mat-sys-outline) 28%, transparent);
-        box-shadow: 0 1px 3px color-mix(in srgb, var(--mat-sys-shadow) 6%, transparent);
-        .document-actions {
-            background: color-mix(
-                in srgb,
-                var(--mat-sys-surface-container-lowest) 90%,
-                transparent
-            );
-            border-color: color-mix(in srgb, var(--mat-sys-outline) 24%, transparent);
-        }
-    }
-    .doc-card-grid:hover,
-    .doc-card-grid:focus-within {
-        border-color: var(--mat-sys-primary);
-        box-shadow: 0 4px 14px color-mix(in srgb, var(--mat-sys-shadow) 12%, transparent);
-    }
-}
 @media (min-width: 761px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .doc-card-grid {
         transition:
-            transform 160ms ease,
-            border-color 120ms ease,
-            box-shadow 160ms ease;
+            transform var(--cd-ui-motion),
+            border-color var(--cd-ui-motion),
+            box-shadow var(--cd-ui-motion);
         &:hover {
-            transform: translateY(-2px);
+            transform: translateY(-1px);
         }
     }
 }
 @include mobile.rules;
-
-@media (prefers-reduced-motion: reduce) {
-    .doc-card-grid {
-        transition: none;
-    }
-}

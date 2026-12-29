@@ -1,3 +1,22 @@
+@use '../../shared/styles/workspace-ui' as ui;
+
+// The authenticated workspace adopts the guest palette; the document canvas
+// keeps its existing Material surface and exact 52px viewport geometry.
+:host:not(:has(app-editor)) {
+    display: block;
+    min-height: 100svh;
+    background: var(--cd-ui-canvas);
+    color: var(--cd-ui-ink);
+    .skip-link {
+        background: var(--cd-ui-accent);
+        color: var(--cd-ui-accent-ink);
+        border-radius: var(--cd-ui-radius-sm);
+        &:focus-visible {
+            @include ui.focus-ring;
+        }
+    }
+}
+
 .shell-content {
     padding: 24px;
     max-width: 1200px;

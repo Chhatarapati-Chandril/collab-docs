@@ -1,99 +1,84 @@
+@use '../../shared/styles/workspace-ui' as ui;
 @use './home.mobile' as mobile;
 @use './home.desktop' as desktop;
 
 .content-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: clamp(24px, 4vw, 60px) clamp(16px, 4vw, 40px) 60px;
-    box-sizing: border-box;
+    @include ui.page-shell;
 }
 
-/* Familiar desktop title/filter/view/create toolbar, with natural wrapping. */
+/* Keep the familiar title/filter/view/create toolbar and desktop card grid. */
 .home-toolbar,
 .toolbar-actions {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 24px;
+    gap: var(--cd-ui-space-6);
     min-width: 0;
 }
 .home-toolbar {
-    margin-bottom: 12px;
+    margin-bottom: var(--cd-ui-space-4);
     padding-bottom: 20px;
-    border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline) 15%, transparent);
+    border-bottom: 1px solid var(--cd-ui-rule);
 }
 .page-title {
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: 2.25rem;
-    font-weight: 500;
-    color: var(--mat-sys-on-surface);
-    margin: 0;
-    letter-spacing: -0.5px;
+    @include ui.page-heading;
+    letter-spacing: -0.04em;
 }
 .filter-group,
 .view-mode-group {
+    @include ui.toggle-group;
     max-width: 100%;
-    background: color-mix(in srgb, var(--mat-sys-surface) 60%, transparent);
-    border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 20%, transparent);
-    border-radius: 20px !important;
+    background: var(--cd-ui-surface);
+    border: 1px solid var(--cd-ui-control-border);
+    // Material v22 token API handles state colors and density.
+    // Button label padding alone preserves the existing desktop geometry.
     ::ng-deep .mat-button-toggle-label-content {
-        line-height: 38px;
         padding: 0 20px;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--mat-sys-on-surface-variant);
-    }
-    ::ng-deep .mat-button-toggle-checked {
-        background: var(--mat-sys-primary);
-        color: var(--mat-sys-on-primary);
-        --mat-standard-button-toggle-selected-state-text-color: var(--mat-sys-on-primary);
-        .mat-button-toggle-label-content {
-            color: var(--mat-sys-on-primary);
-        }
-        .mat-pseudo-checkbox-checked::after {
-            border-color: var(--mat-sys-on-primary) !important;
-        }
+        min-height: var(--cd-ui-control-height);
+        display: flex;
+        align-items: center;
+        justify-content: center;
     }
 }
 .view-mode-group ::ng-deep .mat-button-toggle-label-content {
-    padding: 0 14px;
+    min-width: var(--cd-ui-control-height);
+    box-sizing: border-box;
+    padding: 0 12px;
 }
 .new-doc-btn {
-    min-height: 44px;
-    border-radius: 20px !important;
-    padding: 0 24px;
-    font-weight: 600;
-    box-shadow: 0 6px 14px color-mix(in srgb, var(--mat-sys-primary) 22%, transparent) !important;
+    @include ui.primary-button;
+    padding: 0 18px;
+}
+.new-doc-content {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cd-ui-space-2);
     .dropdown-chevron {
-        margin: 0 0 0 4px;
+        margin-left: 2px;
     }
 }
 
-/* Compact secondary discovery row rather than a new desktop panel. */
 .discovery {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 16px;
-    margin-bottom: 10px;
+    gap: var(--cd-ui-space-2) var(--cd-ui-space-4);
+    margin-bottom: var(--cd-ui-space-6);
 }
 .search-field {
+    @include ui.control;
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
-    min-height: 40px;
     flex: 1 1 240px;
     max-width: 370px;
-    border: 1px solid var(--mat-sys-outline);
-    border-radius: 10px;
-    padding: 0 12px;
-    color: var(--mat-sys-on-surface-variant);
+    padding: 0 var(--cd-ui-space-3);
+    color: var(--cd-ui-muted);
     &:focus-within {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 2px;
+        @include ui.focus-ring;
     }
     input {
         flex: 1;
@@ -101,41 +86,40 @@
         min-width: 0;
         border: 0;
         background: transparent;
-        color: var(--mat-sys-on-surface);
-        font: inherit;
-        height: 40px;
+        color: var(--cd-ui-ink);
+        font: var(--cd-ui-body);
+        height: 42px;
         outline: none;
         &::placeholder {
-            color: var(--mat-sys-on-surface-variant);
+            color: var(--cd-ui-muted);
         }
         &::-webkit-search-cancel-button {
             display: none;
         }
     }
+    button {
+        color: var(--cd-ui-muted);
+    }
 }
 .sort-control {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--cd-ui-space-2);
     flex-wrap: wrap;
-    color: var(--mat-sys-on-surface-variant);
-    font-size: 13px;
+    color: var(--cd-ui-muted);
+    font: var(--cd-ui-label);
     select {
-        min-height: 40px;
+        @include ui.control;
         max-width: 100%;
         padding: 0 8px;
-        border: 1px solid var(--mat-sys-outline);
-        border-radius: 8px;
-        background: var(--mat-sys-surface);
-        color: var(--mat-sys-on-surface);
-        font: inherit;
+        font: var(--cd-ui-body);
     }
 }
 .result-count {
-    color: var(--mat-sys-on-surface-variant);
+    color: var(--cd-ui-muted);
     font-size: 12px;
     line-height: 1.5;
-    margin: 8px 0 10px;
+    margin: -12px 0 var(--cd-ui-space-3);
     &.quiet {
         position: absolute;
         width: 1px;
@@ -151,72 +135,68 @@
     gap: 32px;
 }
 .doc-list {
+    @include ui.panel;
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 14px;
-    background: var(--mat-sys-surface-container-lowest);
 }
 .list-header {
     display: grid;
     grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.2fr) 44px;
     gap: 12px;
     padding: 14px 16px;
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
-    color: var(--mat-sys-on-surface-variant);
-    font-size: 12px;
-    font-weight: 600;
+    border-bottom: 1px solid var(--cd-ui-rule);
+    color: var(--cd-ui-muted);
+    font: var(--cd-ui-label);
 }
 .center-spinner {
     display: flex;
     justify-content: center;
     padding: 80px 0;
+    --mat-progress-spinner-active-indicator-color: var(--cd-ui-accent);
 }
 .load-error {
+    @include ui.panel;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    margin: 24px 0;
-    padding: 16px;
-    border-radius: 12px;
-    background: var(--mat-sys-error-container);
-    color: var(--mat-sys-on-error-container);
+    gap: var(--cd-ui-space-3);
+    margin: var(--cd-ui-space-6) 0;
+    padding: var(--cd-ui-space-4);
+    color: var(--cd-ui-danger);
+    border-left: 3px solid var(--cd-ui-danger);
     p {
         margin: 0;
         overflow-wrap: anywhere;
     }
+    button {
+        @include ui.quiet-button;
+    }
 }
 .empty-state {
-    display: grid;
-    justify-items: center;
-    text-align: center;
-    gap: 12px;
-    padding: 48px 16px;
-    border: 1px dashed var(--mat-sys-outline);
-    border-radius: 14px;
-    color: var(--mat-sys-on-surface);
-    mat-icon {
-        color: var(--mat-sys-primary);
-        font-size: 36px;
-        width: 36px;
-        height: 36px;
+    @include ui.state-panel;
+    .state-icon {
+        color: var(--cd-ui-accent);
     }
     h2 {
         font-size: 20px;
         margin: 0;
     }
     p {
-        color: var(--mat-sys-on-surface-variant);
+        color: var(--cd-ui-muted);
         margin: 0;
         max-width: 42ch;
+    }
+    button[mat-stroked-button] {
+        @include ui.quiet-button;
+    }
+    button[mat-flat-button] {
+        @include ui.primary-button;
     }
 }
 button:focus-visible,
 select:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
+    @include ui.focus-ring;
 }
 
 @media (min-width: 1000px) {

@@ -1,5 +1,13 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import {
+    LucideFileText,
+    LucideEllipsisVertical,
+    LucideImage,
+    LucidePencil,
+    LucideShare2,
+    LucideCopy,
+    LucideTrash2,
+} from '@lucide/angular';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { Document } from '../../core/models/doc.model';
@@ -10,7 +18,19 @@ import { getColorForId } from '../utils/avatar.util';
 @Component({
     selector: 'app-doc-card',
     standalone: true,
-    imports: [MatIconModule, MatButtonModule, MatMenuModule, RelativeTimePipe, DatePipe],
+    imports: [
+        MatButtonModule,
+        MatMenuModule,
+        RelativeTimePipe,
+        DatePipe,
+        LucideFileText,
+        LucideEllipsisVertical,
+        LucideImage,
+        LucidePencil,
+        LucideShare2,
+        LucideCopy,
+        LucideTrash2,
+    ],
     templateUrl: './doc-card.html',
     styleUrl: './doc-card.scss',
 })

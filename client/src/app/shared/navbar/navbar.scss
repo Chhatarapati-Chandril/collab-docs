@@ -1,3 +1,6 @@
+@use '../styles/workspace-ui' as ui;
+
+/* Existing editor navigation geometry is intentionally retained. */
 .app-toolbar {
     background-color: var(--mat-sys-surface);
     position: sticky;
@@ -11,8 +14,10 @@
     max-height: var(--app-navbar-height, 52px);
     box-shadow: 0 1px 3px color-mix(in srgb, var(--mat-sys-shadow, #000) 9%, transparent);
 }
-
 .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cd-ui-space-2);
     font-family: 'Fraunces', Georgia, serif;
     font-style: italic;
     font-weight: 500;
@@ -21,24 +26,27 @@
     color: var(--mat-sys-on-surface);
     cursor: pointer;
     text-decoration: none;
-    transition: opacity 0.2s;
-
+    transition: opacity var(--cd-ui-motion);
     &:hover {
-        opacity: 0.7;
+        opacity: 0.75;
+    }
+    &:focus-visible {
+        outline: 2px solid var(--mat-sys-primary);
+        outline-offset: 2px;
     }
 }
-
+.workspace-only {
+    display: none;
+}
 .spacer {
     flex: 1 1 auto;
 }
-
 .toolbar-actions {
     display: flex;
     align-items: center;
-    gap: 16px; // Fixed comfortable spacing between icons
+    gap: 16px;
     position: relative;
 }
-
 .toolbar-actions > a,
 .toolbar-actions > button {
     width: 44px;
@@ -55,9 +63,120 @@
         background: var(--mat-sys-secondary-container);
     }
 }
-.brand:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
-    outline-offset: 2px;
+:host-context(app-shell:not(:has(app-editor))) {
+    .app-toolbar {
+        background: var(--cd-ui-surface);
+        color: var(--cd-ui-ink);
+        border-bottom-color: var(--cd-ui-rule);
+        box-shadow: none;
+    }
+    .brand {
+        font: 700 20px/1 var(--cd-ui-font);
+        letter-spacing: -0.05em;
+        color: var(--cd-ui-ink);
+        &:focus-visible {
+            @include ui.focus-ring;
+        }
+        app-brand-mark {
+            width: 24px;
+            height: 24px;
+            color: var(--cd-ui-ink);
+        }
+    }
+    .workspace-only {
+        display: block;
+    }
+    .editor-account {
+        display: none;
+    }
+    .toolbar-actions {
+        gap: var(--cd-ui-space-2);
+    }
+    .toolbar-actions > a,
+    .toolbar-actions > button {
+        color: var(--cd-ui-muted);
+        border-radius: var(--cd-ui-radius-sm);
+        &:hover {
+            background: var(--cd-ui-hover);
+        }
+        &:focus-visible {
+            @include ui.focus-ring(-2px);
+        }
+        &.active-route {
+            color: var(--cd-ui-selected-ink);
+            background: var(--cd-ui-selected);
+        }
+    }
+    .theme-toggle-btn {
+        width: auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 9px;
+        font: var(--cd-ui-label);
+    }
+    .trigger-avatar {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        background: var(--cd-ui-selected);
+        color: var(--cd-ui-selected-ink);
+        border: 1px solid var(--cd-ui-rule);
+        border-radius: 50%;
+        font: 650 12px/1 var(--cd-ui-font);
+    }
+}
+.menu-item-text {
+    flex: 1;
+}
+.menu-icon,
+.check-icon {
+    vertical-align: middle;
+    flex: none;
+}
+.check-icon {
+    color: var(--cd-ui-selected-ink);
+    margin-left: var(--cd-ui-space-3);
+}
+.menu-user-header {
+    display: flex;
+    align-items: center;
+    gap: var(--cd-ui-space-3);
+    padding: var(--cd-ui-space-4);
+    cursor: default;
+}
+.user-avatar-large {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font: 650 16px/1 var(--cd-ui-font);
+}
+.user-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.user-name,
+.user-email {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.user-name {
+    font: var(--cd-ui-label);
+    color: var(--cd-ui-ink);
+}
+.user-email {
+    font: var(--cd-ui-body);
+    color: var(--cd-ui-muted);
+}
+.danger-icon {
+    color: var(--cd-ui-danger);
 }
 @media (max-width: 480px) {
     .app-toolbar {
@@ -69,115 +188,20 @@
     .toolbar-actions {
         gap: 2px;
     }
-}
-
-::ng-deep .theme-dropdown-menu {
-    min-width: 200px !important;
-    border-radius: 12px !important;
-    border: 1px solid var(--mat-sys-outline-variant) !important;
-    background: var(--mat-sys-surface) !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16) !important;
-    padding: 4px !important;
-
-    .mat-mdc-menu-item {
-        border-radius: 8px !important;
-        height: 40px !important;
-        margin: 2px 0 !important;
-        display: flex !important;
-        align-items: center !important;
-        gap: 12px !important;
-        font-size: 13.5px !important;
-        color: var(--mat-sys-on-surface) !important;
-        padding: 0 12px !important;
-
-        .menu-item-icon {
-            font-size: 18px !important;
-            width: 18px !important;
-            height: 18px !important;
-            color: var(--mat-sys-on-surface-variant);
-            margin-right: 0 !important;
+    :host-context(app-shell:not(:has(app-editor))) {
+        .brand {
+            font-size: 18px;
         }
-
-        .menu-item-text {
-            flex: 1;
+        .toolbar-actions {
+            gap: 2px;
         }
-
-        .check-icon {
-            font-size: 18px !important;
-            width: 18px !important;
-            height: 18px !important;
-            color: var(--mat-sys-primary) !important;
-            margin-left: auto !important;
-            margin-right: 0 !important;
+        .theme-toggle-btn {
+            width: 44px;
+            padding: 0;
         }
-
-        &.selected {
-            background-color: var(--mat-sys-surface-container-high) !important;
-            color: var(--mat-sys-primary) !important;
-            font-weight: 500 !important;
-
-            .menu-item-icon {
-                color: var(--mat-sys-primary) !important;
-            }
-        }
-
-        &:hover:not(.selected) {
-            background-color: var(--mat-sys-surface-container) !important;
+        .appearance-label,
+        .appearance-chevron {
+            display: none;
         }
     }
-}
-
-::ng-deep .user-profile-menu {
-    min-width: 280px !important;
-}
-
-.menu-user-header {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 20px;
-    outline: none;
-    cursor: default;
-}
-
-.user-avatar-large {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #ffffff;
-    font-size: 20px;
-    font-weight: 500;
-}
-
-.user-info {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-
-.user-name {
-    font-size: 16px;
-    font-weight: 500;
-    color: var(--mat-sys-on-surface);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.user-email {
-    font-size: 14px;
-    color: var(--mat-sys-on-surface-variant);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.trigger-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    object-fit: cover;
 }

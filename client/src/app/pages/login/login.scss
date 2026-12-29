@@ -62,7 +62,7 @@
     font-weight: 700;
     letter-spacing: -0.08em;
 }
-.wordmark svg {
+.wordmark app-brand-mark {
     width: 28px;
     height: 28px;
     color: var(--accent);
@@ -355,7 +355,7 @@ h2 {
     .wordmark {
         font-size: 1.25rem;
     }
-    .wordmark svg {
+    .wordmark app-brand-mark {
         width: 24px;
     }
     .hero {
@@ -523,7 +523,7 @@ h2 {
     letter-spacing: -0.073em;
     font-size: 1.44rem;
 }
-.wordmark svg {
+.wordmark app-brand-mark {
     color: var(--hero-ink);
 }
 .masthead nav {

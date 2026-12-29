@@ -8,7 +8,7 @@
         @if (viewMode === 'grid') {
             <span
                 class="card-preview"
-                [style.background-color]="getColorForId(document.id)"
+                [style.--cd-doc-tint]="getColorForId(document.id)"
                 aria-hidden="true"
             >
                 @if (document.coverImageUrl) {
@@ -21,7 +21,7 @@
                 } @else if (hasValidTitle) {
                     <span class="doc-watermark">{{ watermarkChar }}</span>
                 } @else {
-                    <mat-icon class="doc-default-icon">description</mat-icon>
+                    <span class="doc-watermark"><svg lucideFileText [size]="27" /></span>
                 }
             </span>
             <span class="card-strip">
@@ -29,20 +29,20 @@
                     document.title || 'Untitled document'
                 }}</span>
                 <span class="doc-meta"
-                    ><mat-icon aria-hidden="true">article</mat-icon>
+                    ><svg lucideFileText [size]="15" />
                     <span>Edited {{ document.updatedAt | relativeTime }}</span>
                 </span>
             </span>
         } @else {
             <span
                 class="list-avatar"
-                [style.background-color]="getColorForId(document.id)"
+                [style.--cd-doc-tint]="getColorForId(document.id)"
                 aria-hidden="true"
             >
                 @if (document.coverImageUrl) {
                     <img [src]="document.coverImageUrl" alt="" loading="lazy" />
                 } @else {
-                    <mat-icon>description</mat-icon>
+                    <svg lucideFileText [size]="19" />
                 }
             </span>
             <span class="list-name">
@@ -63,31 +63,31 @@
         [matMenuTriggerFor]="docMenu"
         [attr.aria-label]="'Actions for ' + (document.title || 'Untitled document')"
     >
-        <mat-icon>more_vert</mat-icon>
+        <svg lucideEllipsisVertical [size]="19" />
     </button>
 </article>
 
-<mat-menu #docMenu="matMenu">
+<mat-menu #docMenu="matMenu" class="cd-ui-menu">
     @if (canEditCover) {
         <button mat-menu-item (click)="changeCover.emit(document)">
-            <mat-icon>image</mat-icon>
+            <svg lucideImage class="menu-icon" [size]="18" />
             <span>{{ document.coverImageUrl ? 'Change cover' : 'Add cover' }}</span>
         </button>
     }
     @if (isOwner) {
         <button mat-menu-item (click)="rename.emit(document)">
-            <mat-icon>edit</mat-icon><span>Rename</span>
+            <svg lucidePencil class="menu-icon" [size]="18" /><span>Rename</span>
         </button>
         <button mat-menu-item (click)="share.emit(document)">
-            <mat-icon>share</mat-icon><span>Share</span>
+            <svg lucideShare2 class="menu-icon" [size]="18" /><span>Share</span>
         </button>
     }
     <button mat-menu-item (click)="copyDoc.emit(document.id)">
-        <mat-icon>content_copy</mat-icon><span>Make a copy</span>
+        <svg lucideCopy class="menu-icon" [size]="18" /><span>Make a copy</span>
     </button>
     @if (isOwner) {
         <button mat-menu-item (click)="delete.emit(document.id)">
-            <mat-icon>delete</mat-icon><span>Delete</span>
+            <svg lucideTrash2 class="menu-icon" [size]="18" /><span>Delete</span>
         </button>
     }
 </mat-menu>

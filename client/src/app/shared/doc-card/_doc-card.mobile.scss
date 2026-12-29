@@ -11,7 +11,9 @@
             height: clamp(96px, 32vw, 136px);
         }
         .doc-watermark {
-            font-size: 56px;
+            font-size: 24px;
+            width: 44px;
+            height: 56px;
         }
         .doc-card-grid .document-actions {
             top: 6px;
@@ -48,7 +50,7 @@
             aspect-ratio: 1.7;
         }
         .doc-watermark {
-            font-size: clamp(40px, 12vw, 56px);
+            font-size: 24px;
         }
     }
 }

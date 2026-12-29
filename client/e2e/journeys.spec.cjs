@@ -341,6 +341,153 @@ test('workspace AI append converges once with zero and two open editor tabs and 
     }
 });
 
+test('workspace foundation keeps readable controls, approved cards and editor isolation', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, {
+        colorScheme: 'light',
+        reducedMotion: 'reduce',
+        viewport: { width: 1365, height: 768 },
+    });
+    try {
+        const token = await signIn(context, 'browser-owner-fixture');
+        const response = await context.request.post(API + '/docs', {
+            headers: { Authorization: 'Bearer ' + token },
+            data: { title: 'Workspace visual foundation fixture' },
+        });
+        expect(response.ok()).toBe(true);
+        const id = (await response.json()).data.id;
+        const page = await dashboard(context);
+        await page.getByRole('searchbox').fill('Workspace visual foundation fixture');
+        const card = page.locator('app-doc-card');
+        await expect(card).toHaveCount(1);
+        const open = page.getByRole('button', { name: 'Open Workspace visual foundation fixture' });
+        const action = page.getByRole('button', {
+            name: 'Actions for Workspace visual foundation fixture',
+        });
+        await expect(card.locator('.card-strip')).toHaveText(
+            /Workspace visual foundation fixture\s*Edited/,
+        );
+        await expect(card.locator('.card-strip')).not.toContainText(
+            /Owner|Viewer|Shared by|Owned by/,
+        );
+        expect((await card.boundingBox()).width).toBe(256);
+        expect((await page.locator('app-navbar').boundingBox()).height).toBe(52);
+        await expect(page.locator('app-navbar app-brand-mark svg path')).toBeVisible();
+        // Local SVG controls render with the external font/CDN blocked by isolated().
+        await expect(action.locator('svg circle').first()).toBeVisible();
+        const palette = async () =>
+            page.evaluate(() => {
+                const pixel = document.createElement('canvas');
+                pixel.width = pixel.height = 1;
+                const ctx = pixel.getContext('2d', { willReadFrequently: true });
+                const luminance = (selector, property) => {
+                    ctx.clearRect(0, 0, 1, 1);
+                    ctx.fillStyle = getComputedStyle(document.querySelector(selector))[property];
+                    ctx.fillRect(0, 0, 1, 1);
+                    const [r, g, b, alpha] = ctx.getImageData(0, 0, 1, 1).data;
+                    if (alpha !== 255) throw new Error('Non-opaque comparison at ' + selector);
+                    return [r, g, b]
+                        .map((v) => v / 255)
+                        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+                        .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+                };
+                const pairs = [
+                    ['.brand', '.app-toolbar'],
+                    ['.page-title', 'app-shell'],
+                    ['.new-doc-btn', '.new-doc-btn'],
+                    ['.doc-title', '.doc-card-grid'],
+                    ['.doc-meta', '.doc-card-grid'],
+                    ['.search-field input', '.search-field'],
+                    ['.doc-watermark', '.doc-watermark'],
+                ];
+                return pairs.map(([ink, paper]) => {
+                    const a = luminance(ink, 'color');
+                    const b = luminance(paper, 'backgroundColor');
+                    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+                });
+            });
+        const appearance = page.getByRole('button', { name: /Theme:.*Choose theme/ });
+        for (const theme of ['Light', 'Dark']) {
+            await appearance.click();
+            await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
+            await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+            for (const ratio of await palette()) expect(ratio).toBeGreaterThanOrEqual(4.5);
+        }
+        await appearance.click();
+        await page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }).click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+        const light = await palette();
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await expect.poll(palette).not.toEqual(light);
+        for (const ratio of await palette()) expect(ratio).toBeGreaterThanOrEqual(4.5);
+        await appearance.focus();
+        await page.keyboard.press('Enter');
+        await expect(
+            page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }),
+        ).toHaveAttribute('aria-checked', 'true');
+        await page.keyboard.press('Escape');
+        await expect(appearance).toBeFocused();
+        const grid = page.getByRole('radio', { name: 'Grid view' });
+        const list = page.getByRole('radio', { name: 'List view' });
+        await grid.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(list).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.doc-list')).toBeVisible();
+        await page.keyboard.press('ArrowLeft');
+        await expect(grid).toHaveAttribute('aria-checked', 'true');
+        await expect(page.locator('.doc-grid')).toBeVisible();
+        await page.keyboard.press('Tab');
+        await open.focus();
+        await expect(open).toBeFocused();
+        const ring = await open.evaluate((el) => {
+            const css = getComputedStyle(el);
+            return [css.outlineStyle, css.outlineWidth];
+        });
+        expect(ring).toEqual(['solid', '2px']);
+        await page.keyboard.press('Tab');
+        await expect(action).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Share', exact: true })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(action).toBeFocused();
+        for (const width of [1024, 390, 320]) {
+            await page.setViewportSize({ width, height: 768 });
+            await expect
+                .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+                .toBe(width);
+            await expect(appearance).toBeVisible();
+            expect((await action.boundingBox()).width).toBeGreaterThanOrEqual(44);
+            for (const name of ['Grid view', 'List view']) {
+                const bounds = await page.getByRole('radio', { name }).boundingBox();
+                expect(bounds.width).toBeGreaterThanOrEqual(44);
+                expect(bounds.height).toBeGreaterThanOrEqual(44);
+            }
+        }
+        await page.setViewportSize({ width: 1365, height: 768 });
+        await open.click();
+        await expect(page).toHaveURL(new RegExp('/editor/' + id + '$'));
+        await editorReady(page);
+        await expect(page.locator('app-navbar app-brand-mark')).toBeHidden();
+        expect((await page.locator('app-navbar').boundingBox()).height).toBe(52);
+        // The shared design tokens must not recolor the protected editor canvas.
+        const editorSurface = await page.locator('.shell-content').evaluate((el) => {
+            const styles = getComputedStyle(el);
+            const root = getComputedStyle(document.documentElement);
+            const probe = document.createElement('div');
+            probe.style.backgroundColor = root.getPropertyValue('--mat-sys-surface').trim();
+            document.body.appendChild(probe);
+            const material = getComputedStyle(probe).backgroundColor;
+            probe.remove();
+            return { applied: styles.backgroundColor, material, overflow: styles.overflow };
+        });
+        expect(editorSurface.applied).toBe(editorSurface.material);
+        expect(editorSurface.overflow).toBe('hidden');
+    } finally {
+        await context.close();
+    }
+});
+
 test('workspace discovery, action menus and inbox reflow with keyboard and mobile themes', async ({
     browser,
 }) => {

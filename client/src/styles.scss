@@ -1,4 +1,8 @@
 @use '@angular/material' as mat;
+@use './app/shared/styles/workspace-ui' as ui;
+
+@include ui.root-tokens;
+@include ui.scoped-overlays;
 
 html {
     height: 100%;

@@ -17,13 +17,14 @@
                 [value]="viewModeSig()"
                 (change)="setViewMode($event.value)"
                 class="view-mode-group"
+                [hideSingleSelectionIndicator]="true"
             >
                 <mat-button-toggle value="grid" aria-label="Grid view"
-                    ><mat-icon>grid_view</mat-icon></mat-button-toggle
-                >
+                    ><svg lucideLayoutGrid [size]="18"
+                /></mat-button-toggle>
                 <mat-button-toggle value="list" aria-label="List view"
-                    ><mat-icon>view_list</mat-icon></mat-button-toggle
-                >
+                    ><svg lucideList [size]="18"
+                /></mat-button-toggle>
             </mat-button-toggle-group>
             <div class="create-action">
                 <button
@@ -33,19 +34,21 @@
                     class="new-doc-btn"
                     aria-label="New document"
                 >
-                    <mat-icon>add</mat-icon>
-                    <span class="new-doc-label-full">New document</span>
-                    <span class="new-doc-label-short" aria-hidden="true">New</span>
-                    <mat-icon class="dropdown-chevron">arrow_drop_down</mat-icon>
+                    <span class="new-doc-content">
+                        <svg lucidePlus [size]="18" />
+                        <span class="new-doc-label-full">New document</span>
+                        <span class="new-doc-label-short" aria-hidden="true">New</span>
+                        <svg lucideChevronDown class="dropdown-chevron" [size]="16" />
+                    </span>
                 </button>
 
-                <mat-menu #newDocMenu="matMenu" class="new-doc-menu">
+                <mat-menu #newDocMenu="matMenu" class="cd-ui-menu">
                     <button mat-menu-item (click)="onCreateBlank()">
-                        <mat-icon>note_add</mat-icon>
+                        <svg lucideFilePlus class="menu-icon" [size]="18" />
                         <span>Blank document</span>
                     </button>
                     <button mat-menu-item (click)="onCreateWithCover()">
-                        <mat-icon>image</mat-icon>
+                        <svg lucideImage class="menu-icon" [size]="18" />
                         <span>Document with cover</span>
                     </button>
                 </mat-menu>
@@ -54,7 +57,7 @@
     </header>
     <section class="discovery" aria-label="Find documents">
         <div class="search-field">
-            <mat-icon aria-hidden="true">search</mat-icon>
+            <svg lucideSearch [size]="19" />
             <input
                 type="search"
                 aria-label="Search documents by title or owner"
@@ -64,7 +67,7 @@
             />
             @if (search()) {
                 <button mat-icon-button aria-label="Clear search" (click)="search.set('')">
-                    <mat-icon>close</mat-icon>
+                    <svg lucideX [size]="18" />
                 </button>
             }
         </div>
@@ -103,9 +106,11 @@
         }
         @if (filteredDocuments().length === 0 && !loadError()) {
             <div class="empty-state">
-                <mat-icon aria-hidden="true">{{
-                    search().trim() ? 'search_off' : 'description'
-                }}</mat-icon>
+                @if (search().trim()) {
+                    <svg lucideSearchX class="state-icon" [size]="36" />
+                } @else {
+                    <svg lucideFileText class="state-icon" [size]="36" />
+                }
                 @if (search().trim()) {
                     <h2>No matching documents</h2>
                     <p>Try a different title or owner, or change the ownership filter.</p>

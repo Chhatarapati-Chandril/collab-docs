@@ -8,7 +8,7 @@
 
 A collaborative document workspace with real-time rich-text editing, granular access control, live presence, and an integrated AI writing assistant.
 
-[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md) · [Workspace UX research](docs/workspace-ux-research.md) · [Editor workspace](docs/editor-workspace-ux.md) · [Realtime lifecycle](docs/realtime-admission.md)
+[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md) · [Workspace UX research](docs/workspace-ux-research.md) · [Workspace design system](docs/workspace-design.md) · [Editor workspace](docs/editor-workspace-ux.md) · [Realtime lifecycle](docs/realtime-admission.md)
 
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-CRDT-4A90D9) ![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)
 

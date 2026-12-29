@@ -1,0 +1,31 @@
+# Workspace design system
+
+The authenticated workspace uses the graphite and cobalt identity established by the public landing. Its design is intentionally quieter than the landing: documents and work are the focal point.
+
+## Foundation
+
+`client/src/app/shared/styles/_workspace-ui.scss` defines the opt-in `--cd-ui-*` CSS custom properties and Sass mixins.
+
+| Concern | Primitive |
+| --- | --- |
+| Page width and responsive padding | `ui.page-shell` |
+| Page title and type hierarchy | `ui.page-heading` |
+| Cards, lists and contained surfaces | `ui.panel` |
+| Empty/error/retry state layouts | `ui.state-panel` |
+| Native controls and keyboard focus | `ui.control`, `ui.focus-ring` |
+| Primary and secondary actions | `ui.primary-button`, `ui.quiet-button` |
+| Material segmented controls and outlined fields | `ui.toggle-group`, `ui.form-field` |
+
+Import from the shared stylesheet using the appropriate relative path and the `ui` namespace; use these primitives instead of redefining component-specific colors. Material menus, selects, autocompletes and dialogs opt into the shared overlay treatment with `cd-ui-menu`, `cd-ui-select`, `cd-ui-autocomplete`, and `cd-ui-dialog` respectively. Do not modify globally applied Angular Material styles to restyle a single page.
+
+The root tokens follow the existing `ThemeService` and use the browser color scheme for System mode. Focus rings are visible on keyboard controls and motion respects reduced-motion settings. The existing `@lucide/angular` standalone SVG components provide lightweight, locally rendered icons in the workspace; decorative icons remain hidden from screen readers, while icon-only actions keep explicit accessible names. The original stacked-page `BrandMark` serves both the guest and authenticated workspace.
+
+## Layout boundaries
+
+- The desktop dashboard keeps its existing grid columns, card aspect ratio, and concise title / edited date footer. Custom cover artwork remains intact. Blank previews use a title initial or document icon, not fictitious document content.
+- The navigation header remains 52px. The editor has its own canvas and toolbar styles; do not apply workspace palette or typography across the editor.
+- Mobile controls remain at least 44px where practical and the workspace may naturally reflow. Use native focus, menu, selection and scrolling semantics instead of intercepting the user's keyboard or wheel events.
+
+## Verification
+
+The required Chromium journey checks the actual rendered contrast of workspace text and controls, fixed desktop card/header geometry, local SVG visibility, narrow viewport reflow, keyboard action menu dismissal, explicit and System colors, and separation from the protected editor canvas. Existing real sharing and dashboard journeys remain part of the same fail-closed pipeline.

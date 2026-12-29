@@ -1,5 +1,7 @@
 <mat-toolbar class="app-toolbar" role="banner">
-    <a class="brand" routerLink="/home" aria-label="CollabDocs home">CollabDocs</a>
+    <a class="brand" routerLink="/home" aria-label="CollabDocs home"
+        ><app-brand-mark class="workspace-only" />CollabDocs</a
+    >
 
     <span class="spacer"></span>
 
@@ -11,10 +13,22 @@
             [matTooltip]="themeLabel()"
             [attr.aria-label]="themeLabel()"
         >
-            <mat-icon>{{ themeIcon() }}</mat-icon>
+            @switch (themeIcon()) {
+                @case ('light_mode') {
+                    <svg lucideSun [size]="19" />
+                }
+                @case ('dark_mode') {
+                    <svg lucideMoon [size]="19" />
+                }
+                @default {
+                    <svg lucideMonitor [size]="19" />
+                }
+            }
+            <span class="appearance-label workspace-only">Appearance</span>
+            <svg lucideChevronDown class="appearance-chevron workspace-only" [size]="14" />
         </button>
 
-        <mat-menu #themeMenu="matMenu" class="theme-dropdown-menu" xPosition="before">
+        <mat-menu #themeMenu="matMenu" class="theme-dropdown-menu cd-ui-menu" xPosition="before">
             <button
                 mat-menu-item
                 (click)="selectTheme('light')"
@@ -22,10 +36,10 @@
                 role="menuitemradio"
                 [attr.aria-checked]="themeService.themeSig() === 'light'"
             >
-                <mat-icon class="menu-item-icon">light_mode</mat-icon>
+                <svg lucideSun class="menu-icon" [size]="18" />
                 <span class="menu-item-text">Light</span>
                 @if (themeService.themeSig() === 'light') {
-                    <mat-icon class="check-icon">check</mat-icon>
+                    <svg lucideCheck class="check-icon" [size]="17" />
                 }
             </button>
 
@@ -36,10 +50,10 @@
                 role="menuitemradio"
                 [attr.aria-checked]="themeService.themeSig() === 'dark'"
             >
-                <mat-icon class="menu-item-icon">dark_mode</mat-icon>
+                <svg lucideMoon class="menu-icon" [size]="18" />
                 <span class="menu-item-text">Dark</span>
                 @if (themeService.themeSig() === 'dark') {
-                    <mat-icon class="check-icon">check</mat-icon>
+                    <svg lucideCheck class="check-icon" [size]="17" />
                 }
             </button>
 
@@ -50,10 +64,10 @@
                 role="menuitemradio"
                 [attr.aria-checked]="themeService.themeSig() === 'system'"
             >
-                <mat-icon class="menu-item-icon">desktop_windows</mat-icon>
+                <svg lucideMonitor class="menu-icon" [size]="18" />
                 <span class="menu-item-text">System / Automatic</span>
                 @if (themeService.themeSig() === 'system') {
-                    <mat-icon class="check-icon">check</mat-icon>
+                    <svg lucideCheck class="check-icon" [size]="17" />
                 }
             </button>
         </mat-menu>
@@ -71,19 +85,23 @@
             [matBadgeHidden]="unreadCount() === 0"
             matBadgeColor="warn"
         >
-            <mat-icon>notifications</mat-icon>
+            <svg lucideBell [size]="19" />
         </a>
 
         <button mat-icon-button aria-label="Account menu" [matMenuTriggerFor]="userMenu">
-            <mat-icon>account_circle</mat-icon>
+            <svg lucideCircleUserRound class="editor-account" [size]="21" />
+            <span class="trigger-avatar workspace-only" aria-hidden="true">{{
+                getInitial(userDisplayName())
+            }}</span>
         </button>
     </div>
 
-    <mat-menu #userMenu="matMenu" class="user-profile-menu" xPosition="before">
+    <mat-menu #userMenu="matMenu" class="user-profile-menu cd-ui-menu" xPosition="before">
         <div class="menu-user-header">
             <div
                 class="user-avatar-large"
-                [style.background-color]="getColorForUser(user()?.id || '')"
+                [style.background-color]="accountColors().background"
+                [style.color]="accountColors().foreground"
             >
                 {{ getInitial(userDisplayName()) }}
             </div>
@@ -94,12 +112,12 @@
         </div>
         <mat-divider></mat-divider>
         <button mat-menu-item routerLink="/profile">
-            <mat-icon>person</mat-icon>
+            <svg lucideUserRound class="menu-icon" [size]="18" />
             <span>Manage profile</span>
         </button>
         <button mat-menu-item (click)="onLogout()">
-            <mat-icon color="warn">logout</mat-icon>
-            <span style="color: var(--mat-sys-error)">Sign out</span>
+            <svg lucideLogOut class="menu-icon danger-icon" [size]="18" />
+            <span class="danger-icon">Sign out</span>
         </button>
     </mat-menu>
 </mat-toolbar>

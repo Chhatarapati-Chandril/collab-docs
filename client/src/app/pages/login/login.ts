@@ -22,12 +22,13 @@ import { ThemeService } from '../../core/services/theme';
 import { Maintenance } from '../../core/services/maintenance';
 import { GoogleIdentity } from '../../core/services/google-identity';
 import { FoldPlate } from './fold-plate/fold-plate';
+import { BrandMark } from '../../shared/brand-mark/brand-mark';
 import { LoginEditorPreview } from './editor-preview/editor-preview';
 
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [MatMenuModule, NgTemplateOutlet, LoginEditorPreview, FoldPlate],
+    imports: [MatMenuModule, NgTemplateOutlet, LoginEditorPreview, FoldPlate, BrandMark],
     templateUrl: './login.html',
     styleUrl: './login.scss',
 })
