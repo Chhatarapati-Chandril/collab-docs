@@ -499,3 +499,127 @@ test('role downgrade immediately rejects Yjs writes; removal falls back to publi
         disconnect(o.socket);
     }
 });
+
+test('access requests resolve exactly once even when read and when decisions race', async () => {
+    const [owner, editor, , outsider] = users;
+    const docId = await createDocument(owner, 'One decision only');
+    const makeRequest = (user) =>
+        request(server)
+            .post('/api/v1/share/request-access')
+            .set('Authorization', bearer(user))
+            .send({ docId, permission: 'EDITOR' });
+    const first = await makeRequest(editor).expect(201);
+    const id = first.body.data.id;
+    await request(server)
+        .patch(`/api/v1/notifications/${id}/read`)
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    await makeRequest(editor).expect(409);
+    const decide = (id, action, permission) =>
+        request(server)
+            .patch(`/api/v1/share/resolve-request/${id}`)
+            .set('Authorization', bearer(owner))
+            .send({ action, grantedPermission: permission });
+    const approve = await decide(id, 'APPROVE', 'VIEWER').expect(200);
+    assert.equal(approve.body.data.meta.resolvedAction, 'APPROVE');
+    await decide(id, 'APPROVE', 'EDITOR').expect(409);
+    await decide(id, 'DENY', 'EDITOR').expect(409);
+    const explicit = await prisma.docPermission.findUnique({
+        where: { docId_userId: { docId, userId: editor.id } },
+    });
+    assert.equal(explicit.permission, 'VIEWER');
+    assert.equal(
+        await prisma.notification.count({
+            where: { docId, toUserId: editor.id, type: 'PERMISSION_CHANGED' },
+        }),
+        1,
+    );
+
+    const second = await makeRequest(outsider).expect(201);
+    const sid = second.body.data.id;
+    const outcomes = await Promise.all([
+        decide(sid, 'APPROVE', 'EDITOR'),
+        decide(sid, 'DENY', 'VIEWER'),
+    ]);
+    assert.deepEqual(outcomes.map((x) => x.status).sort(), [200, 409]);
+    const stored = await prisma.notification.findUniqueOrThrow({ where: { id: sid } });
+    const winner = outcomes.find((x) => x.status === 200).body.data.meta.resolvedAction;
+    assert.equal(stored.meta.resolvedAction, winner);
+    const grant = await prisma.docPermission.findUnique({
+        where: { docId_userId: { docId, userId: outsider.id } },
+    });
+    const notes = await prisma.notification.count({
+        where: { docId, toUserId: outsider.id, type: 'PERMISSION_CHANGED' },
+    });
+    if (winner === 'APPROVE') {
+        assert.equal(grant.permission, 'EDITOR');
+        assert.equal(notes, 1);
+    } else {
+        assert.equal(grant, null);
+        assert.equal(notes, 0);
+    }
+});
+
+test('pending requests survive read retention, duplicate creation is serialized, and failed approval rolls back', async () => {
+    const [owner, , viewer] = users;
+    const docId = await createDocument(owner, 'Pending retention');
+    const makeRequest = () =>
+        request(server)
+            .post('/api/v1/share/request-access')
+            .set('Authorization', bearer(viewer))
+            .send({ docId, permission: 'VIEWER' });
+    const created = await Promise.all([makeRequest(), makeRequest()]);
+    assert.deepEqual(created.map((x) => x.status).sort(), [201, 409]);
+    const id = created.find((x) => x.status === 201).body.data.id;
+    await request(server)
+        .patch(`/api/v1/notifications/${id}/read`)
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    await prisma.notification.update({
+        where: { id },
+        data: { createdAt: new Date(Date.now() - 10 * 86400000) },
+    });
+    const list = await request(server)
+        .get('/api/v1/notifications')
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    assert.ok(list.body.data.some((x) => x.id === id));
+    const { DatabaseSweeperService } = require('../dist/common/services/database-sweeper.service');
+    await new DatabaseSweeperService(prisma).performNightlyCleanup();
+    assert.ok(await prisma.notification.findUnique({ where: { id } }));
+
+    // Disposable test database only: force notification INSERT failure after the
+    // transaction attempts to transition the request and upsert the grant.
+    await prisma.$executeRaw`ALTER TABLE notifications ADD CONSTRAINT test_reject_permission_change CHECK (type <> 'PERMISSION_CHANGED') NOT VALID`;
+    const approve = () =>
+        request(server)
+            .patch(`/api/v1/share/resolve-request/${id}`)
+            .set('Authorization', bearer(owner))
+            .send({ action: 'APPROVE', grantedPermission: 'VIEWER' });
+    try {
+        await approve().expect(500);
+        const pending = await prisma.notification.findUniqueOrThrow({ where: { id } });
+        assert.equal(pending.meta.resolvedAction, undefined);
+        assert.equal(
+            await prisma.docPermission.findUnique({
+                where: { docId_userId: { docId, userId: viewer.id } },
+            }),
+            null,
+        );
+        assert.equal(
+            await prisma.notification.count({
+                where: { docId, toUserId: viewer.id, type: 'PERMISSION_CHANGED' },
+            }),
+            0,
+        );
+    } finally {
+        await prisma.$executeRaw`ALTER TABLE notifications DROP CONSTRAINT test_reject_permission_change`;
+    }
+    await approve().expect(200);
+    assert.equal(
+        await prisma.notification.count({
+            where: { docId, toUserId: viewer.id, type: 'PERMISSION_CHANGED' },
+        }),
+        1,
+    );
+});

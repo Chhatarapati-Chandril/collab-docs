@@ -12,6 +12,7 @@ import { RequestAccessDto } from './dto/request-access.dto';
 import { MyLoggerService } from '../my-logger/my-logger.service';
 import { ResolveAccessRequestDto } from './dto/resolve-access-request.dto';
 import { SHARE_CONSTANTS } from '../common/constants/share.constants';
+import { PENDING_ACCESS_REQUEST } from '../common/constants/notifications.constants';
 import { CollabGateway } from '../collab/collab.gateway';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 
@@ -96,52 +97,48 @@ export class ShareService {
     async requestAccess(requesterId: string, dto: RequestAccessDto) {
         const { docId, permission } = dto;
 
-        const document = await this.prisma.document.findUnique({
-            where: { id: docId },
-            select: { ownerId: true },
+        // Serialize pending-request creation for this document so concurrent
+        // callers cannot both pass the duplicate check.
+        const notification = await this.prisma.$transaction(async (tx) => {
+            const locked = await tx.$queryRaw<{ id: string }[]>`
+                SELECT id FROM documents WHERE id = ${docId} FOR NO KEY UPDATE
+            `;
+            if (!locked.length) throw new NotFoundException('Document not found');
+
+            const document = await tx.document.findUniqueOrThrow({
+                where: { id: docId },
+                select: { ownerId: true },
+            });
+            if (document.ownerId === requesterId) {
+                throw new BadRequestException('You are already the owner of this document');
+            }
+
+            const existingRequest = await tx.notification.findFirst({
+                where: { ...PENDING_ACCESS_REQUEST, docId, fromUserId: requesterId },
+                select: { id: true },
+            });
+            if (existingRequest) {
+                throw new ConflictException(
+                    'You already have a pending access request for this document',
+                );
+            }
+
+            return tx.notification.create({
+                data: {
+                    type: NotificationType.ACCESS_REQUEST,
+                    docId,
+                    fromUserId: requesterId,
+                    toUserId: document.ownerId,
+                    meta: { requestedPermission: permission },
+                },
+                include: {
+                    document: { select: { id: true, title: true } },
+                    fromUser: { select: { id: true, displayName: true, email: true } },
+                },
+            });
         });
 
-        if (!document) {
-            throw new NotFoundException('Document not found');
-        }
-
-        if (document.ownerId === requesterId) {
-            throw new BadRequestException('You are already the owner of this document');
-        }
-
-        // Prevent spam: Check if a pending unread request already exists from this user
-        const existingRequest = await this.prisma.notification.findFirst({
-            where: {
-                type: NotificationType.ACCESS_REQUEST,
-                docId,
-                fromUserId: requesterId,
-                isRead: false,
-            },
-        });
-
-        if (existingRequest) {
-            throw new ConflictException(
-                'You already have a pending access request for this document',
-            );
-        }
-
-        // Create the notification for the document owner
-        const notification = await this.prisma.notification.create({
-            data: {
-                type: NotificationType.ACCESS_REQUEST,
-                docId,
-                fromUserId: requesterId,
-                toUserId: document.ownerId,
-                meta: { requestedPermission: permission },
-            },
-            include: {
-                document: { select: { id: true, title: true } },
-                fromUser: { select: { id: true, displayName: true, email: true } },
-            },
-        });
-
-        this.notificationsGateway.sendNotification(document.ownerId, notification);
-
+        this.notificationsGateway.sendNotification(notification.toUserId, notification);
         return notification;
     }
 
@@ -199,22 +196,52 @@ export class ShareService {
         notificationId: string,
         dto: ResolveAccessRequestDto,
     ): Promise<Notification> {
-        // 1. Fetch the notification to ensure it exists and the logged-in user is the recipient
-        const notification = await this.prisma.notification.findUnique({
-            where: { id: notificationId },
-        });
+        // Serialize decisions on this request in PostgreSQL. A second owner
+        // action waits until the first commits, then observes its terminal state.
+        const result = await this.prisma.$transaction(async (tx) => {
+            const locked = await tx.$queryRaw<{ id: string }[]>`
+                SELECT id FROM notifications
+                WHERE id = ${notificationId}
+                  AND "toUserId" = ${ownerId}
+                  AND type = 'ACCESS_REQUEST'
+                FOR UPDATE
+            `;
+            if (!locked.length) {
+                throw new ForbiddenException('Invalid or unauthorized access request');
+            }
 
-        if (
-            !notification ||
-            notification.toUserId !== ownerId ||
-            notification.type !== NotificationType.ACCESS_REQUEST
-        ) {
-            throw new ForbiddenException('Invalid or unauthorized access request');
-        }
+            const notification = await tx.notification.findUniqueOrThrow({
+                where: { id: notificationId },
+                include: { document: { select: { ownerId: true } } },
+            });
+            if (notification.document.ownerId !== ownerId) {
+                throw new ForbiddenException('Only the document owner can resolve access requests');
+            }
+            const currentMeta =
+                notification.meta &&
+                typeof notification.meta === 'object' &&
+                !Array.isArray(notification.meta)
+                    ? notification.meta
+                    : {};
+            if (currentMeta.resolvedAction != null) {
+                throw new ConflictException('This access request has already been resolved');
+            }
 
-        // 2. If approved, apply the permission (using the owner's dropdown selection)
-        if (dto.action === SHARE_CONSTANTS.ACCESS_REQUEST_ACTIONS.APPROVE) {
-            await this.prisma.docPermission.upsert({
+            const approved = dto.action === SHARE_CONSTANTS.ACCESS_REQUEST_ACTIONS.APPROVE;
+            const resolved = await tx.notification.update({
+                where: { id: notificationId },
+                data: {
+                    isRead: true,
+                    meta: {
+                        ...currentMeta,
+                        resolvedAction: dto.action,
+                        ...(approved ? { resolvedPermission: dto.grantedPermission } : {}),
+                    },
+                },
+            });
+            if (!approved) return { resolved, newNotif: null };
+
+            await tx.docPermission.upsert({
                 where: {
                     docId_userId: { docId: notification.docId, userId: notification.fromUserId },
                 },
@@ -225,14 +252,7 @@ export class ShareService {
                     permission: dto.grantedPermission,
                 },
             });
-
-            await this.collabGateway.refreshDocumentAccess(
-                notification.docId,
-                notification.fromUserId,
-            );
-
-            // Notify the requester that they were granted access
-            const newNotif = await this.prisma.notification.create({
+            const newNotif = await tx.notification.create({
                 data: {
                     type: NotificationType.PERMISSION_CHANGED,
                     docId: notification.docId,
@@ -245,25 +265,19 @@ export class ShareService {
                     fromUser: { select: { id: true, displayName: true, email: true } },
                 },
             });
-            this.notificationsGateway.sendNotification(notification.fromUserId, newNotif);
-        }
 
-        // 3. Mark the original request as read and save the resolution state
-        const currentMeta = notification.meta ? (notification.meta as Record<string, any>) : {};
-        return this.prisma.notification.update({
-            where: { id: notificationId },
-            data: {
-                isRead: true,
-                meta: {
-                    ...currentMeta,
-                    resolvedAction: dto.action,
-                    resolvedPermission:
-                        dto.action === SHARE_CONSTANTS.ACCESS_REQUEST_ACTIONS.APPROVE
-                            ? dto.grantedPermission
-                            : undefined,
-                },
-            },
+            return { resolved, newNotif };
         });
+
+        // Emit only after commit: failed transactions must never send a success event.
+        if (result.newNotif) {
+            await this.collabGateway.refreshDocumentAccess(
+                result.resolved.docId,
+                result.resolved.fromUserId,
+            );
+            this.notificationsGateway.sendNotification(result.resolved.fromUserId, result.newNotif);
+        }
+        return result.resolved;
     }
 
     async updatePublicAccess(ownerId: string, docId: string, access: Permission | null) {
