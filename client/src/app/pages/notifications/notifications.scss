@@ -24,6 +24,24 @@
     padding: 48px;
 }
 
+.load-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 24px 0;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+
+    p {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
 .empty-state {
     display: flex;
     flex-direction: column;

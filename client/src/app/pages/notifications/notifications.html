@@ -9,16 +9,22 @@
         }
     </div>
 
+    @if (error(); as message) {
+        <div class="load-error">
+            <p role="alert">{{ message }}</p>
+            <button mat-stroked-button (click)="loadNotifications()">Retry</button>
+        </div>
+    }
     @if (isLoading()) {
         <div class="center-spinner">
             <mat-progress-spinner mode="indeterminate" diameter="48"></mat-progress-spinner>
         </div>
-    } @else if (notifications().length === 0) {
+    } @else if (notifications().length === 0 && !error()) {
         <div class="empty-state">
             <mat-icon>notifications_none</mat-icon>
             <p>{{ CONSTANTS.emptyState }}</p>
         </div>
-    } @else {
+    } @else if (notifications().length > 0) {
         <div class="notifications-list">
             @for (notification of notifications(); track notification.id) {
                 <div

@@ -54,7 +54,13 @@
             <mat-progress-spinner mode="indeterminate" diameter="48" />
         </div>
     } @else {
-        @if (filteredDocuments().length === 0) {
+        @if (loadError(); as message) {
+            <div class="load-error">
+                <p role="alert">{{ message }}</p>
+                <button mat-stroked-button (click)="loadDocuments()">Retry</button>
+            </div>
+        }
+        @if (filteredDocuments().length === 0 && !loadError()) {
             <div class="empty-state">
                 <p>
                     {{
@@ -64,7 +70,7 @@
                     }}
                 </p>
             </div>
-        } @else {
+        } @else if (filteredDocuments().length > 0) {
             <div [class]="viewModeSig() === 'grid' ? 'doc-grid' : 'doc-list'">
                 @if (viewModeSig() === 'list') {
                     <div class="list-header">

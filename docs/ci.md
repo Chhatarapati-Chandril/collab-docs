@@ -52,12 +52,13 @@ There are also five Python checks of the report validator itself.
 Backend coverage originally measured on release `8557b96d` with Node 24.24.0
 and real PostgreSQL 17.12. Both integration measurements were repeated with
 identical coverage, backend-unit measured once. Frontend coverage remeasured
-with 58 tests in two identical isolated runs on release `87c9e9bf`:
+with 63 tests on the frontend critical-path expansion and #32 load-error fix;
+all ratios exceed the previous 58-case baseline:
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 8 | 2.71% | 2.24% | 4.69% | 2.53% |
-| Angular Vitest TS | 58 | 50.95% | 47.15% | 42.32% | 50.84% |
+| Angular Vitest TS | 63 | 51.30% | 47.34% | 42.89% | 51.25% |
 | PostgreSQL HTTP/socket/fence compiled JS | 13 | n/a | 61.74% | 80.62% | 77.40% |
 | PostgreSQL durability compiled JS | 6 | n/a | 53.29% | 60.32% | 57.73% |
 
@@ -73,7 +74,7 @@ failing build.
 
 ### Frontend critical-path inventory
 
-The 58 Angular/Vitest cases include the original 18 plus 40 added regressions.
+The 63 Angular/Vitest cases include the original 18 plus 45 added regressions.
 TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
 templates, and Yjs documents; only transport/external I/O or dialog boundaries
 are controlled. No real Google verification, Gemini request, or production data
@@ -83,7 +84,9 @@ is used.
   correct paths. HTTP tests check original body/method/URL, token rotation,
   late concurrent 401, no recursion, authorization and server/network errors.
 - Dashboard filters, sort, navigation, list preference and empty states;
-  creation failures, rename rollback, confirmed/cancelled deletion.
+  initial and refresh failure states, retained results, successful retry, and
+  malformed error response fallback, creation failures, rename rollback, and
+  confirmed/cancelled deletion. Notifications exercise equivalent load recovery.
 - Sharing form validity, non-owner disabled role controls, invite payload,
   permission rollback, link access transitions and confirmed revoke.
 - Access request approval/denial, resolved notifications, unread count,

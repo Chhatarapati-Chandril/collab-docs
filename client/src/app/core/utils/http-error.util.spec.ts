@@ -17,6 +17,23 @@ describe('API error extraction', () => {
             ),
         ).toBe('Forbidden');
     });
+    it('returns usable text for empty or malformed validation message arrays', () => {
+        for (const message of [[], [null, {}, 42, '   '], '', '   ']) {
+            expect(
+                extractErrorMessage(
+                    new HttpErrorResponse({ error: { error: { message } } }),
+                    'Try again',
+                ),
+            ).toBe('Try again');
+        }
+        expect(
+            extractErrorMessage(
+                new HttpErrorResponse({
+                    error: { error: { message: [null, {}, '  Valid explanation  '] } },
+                }),
+            ),
+        ).toBe('Valid explanation');
+    });
     it('uses caller fallback for non-JSON, missing and non-string errors', () => {
         for (const error of [
             new Error('internal'),

@@ -141,6 +141,7 @@
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains pending local revisions when an acknowledgement is lost and replays idempotently",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries an explicit auth rejection once, not a revoked document",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction extracts structured validation and authorization errors",
+      "src/app/core/utils/http-error.util.spec.ts :: API error extraction returns usable text for empty or malformed validation message arrays",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction uses caller fallback for non-JSON, missing and non-string errors",
       "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary converts structured provider failure into readable error without raw JSON or provider quota detail",
       "src/app/core/utils/markdown-to-html.util.spec.ts :: AI content rendering boundary renders Markdown headings, emphasis and lists as semantic elements",
@@ -151,11 +152,15 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard navigates only after successful blank creation and surfaces creation failure",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard never deletes on cancel, and removes the confirmed document only after server success",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard optimistic rename rolls back on server rejection",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders failed initial load instead of empty documents and retries into real results",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders loading, sorted documents and owned/shared filters; opens a selected document",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
+      "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions prepends new realtime notification and drops component subscription on destroy",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions preserves loaded notifications and unread count after refresh failure then shows a successful empty result",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders failed initial load instead of empty notifications and retries from actual error state",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders previously resolved requests without new mutation controls",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders unread access request, marks read once and updates the service counter only on acknowledgement",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing keeps input actionable and old global identity when update fails",
@@ -238,24 +243,24 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1095,
-          "total": 2149
+          "covered": 1104,
+          "total": 2152
         },
         "branches": {
-          "covered": 512,
-          "total": 1086
+          "covered": 516,
+          "total": 1090
         },
         "functions": {
-          "covered": 190,
-          "total": 449
+          "covered": 193,
+          "total": 450
         },
         "lines": {
-          "covered": 971,
-          "total": 1910
+          "covered": 981,
+          "total": 1914
         }
       }
     },
-    "measurement": "Test-only frontend expansion on release 87c9e9bfac4cc248fce096e9720ea89e2443c9cd; two identical isolated Node 24.24.0 runs."
+    "measurement": "Frontend #32 error-state regressions on test/frontend-critical-paths 582a1480644225068eb07f916145ee444e92c3ff; two identical isolated Node 24.24.0 runs."
   },
   "postgres": {
     "integration": {

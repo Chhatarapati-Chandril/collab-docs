@@ -39,14 +39,12 @@ describe('Rendered document dashboard', () => {
         updatedAt: '2026-02-01',
     };
     const refresh = (ownedDocs = [owned], sharedDocs = [shared]) =>
-        http
-            .expectOne(url)
-            .flush({
-                data: {
-                    myDocuments: { count: ownedDocs.length, documents: ownedDocs },
-                    sharedWithMe: { count: sharedDocs.length, documents: sharedDocs },
-                },
-            });
+        http.expectOne(url).flush({
+            data: {
+                myDocuments: { count: ownedDocs.length, documents: ownedDocs },
+                sharedWithMe: { count: sharedDocs.length, documents: sharedDocs },
+            },
+        });
     const render = async () => {
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
         await fixture.whenStable();
@@ -95,6 +93,37 @@ describe('Rendered document dashboard', () => {
         http.verify();
         TestBed.resetTestingModule();
         localStorage.removeItem(HOME_CONSTANTS.viewModeKey);
+    });
+    it('renders failed initial load instead of empty documents and retries into real results', async () => {
+        http.expectOne(url).flush({}, { status: 429, statusText: 'Too Many Requests' });
+        await render();
+        expect(host.textContent).not.toContain(HOME_CONSTANTS.emptyStateAll);
+        expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+            'Failed to load documents',
+        );
+        host.querySelector<HTMLButtonElement>('.load-error button')!.click();
+        fixture.detectChanges();
+        expect(host.querySelector('.center-spinner')).not.toBeNull();
+        refresh();
+        await render();
+        expect(host.querySelector('.load-error')).toBeNull();
+        expect(titles()).toEqual(['Shared document', 'My document']);
+    });
+    it('retains loaded documents on a failed copy refresh and retries into a successful empty result', async () => {
+        refresh();
+        await render();
+        const copying = fixture.componentInstance.onCopy(owned.id);
+        http.expectOne(url + '/owned/copy').flush({ data: { ...owned, id: 'copy' } });
+        await copying;
+        http.expectOne(url).flush({}, { status: 503, statusText: 'Unavailable' });
+        await render();
+        expect(titles()).toEqual(['Shared document', 'My document']);
+        expect(host.querySelector('[role="alert"]')).not.toBeNull();
+        host.querySelector<HTMLButtonElement>('.load-error button')!.click();
+        refresh([], []);
+        await render();
+        expect(host.querySelector('.load-error')).toBeNull();
+        expect(host.textContent).toContain(HOME_CONSTANTS.emptyStateAll);
     });
     it('renders loading, sorted documents and owned/shared filters; opens a selected document', async () => {
         expect(host.querySelector('.center-spinner')).not.toBeNull();
