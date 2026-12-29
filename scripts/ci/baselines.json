@@ -279,6 +279,8 @@
       "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries does not start dragging when using a header action",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog renders the caller-provided title and labels",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
+      "src/app/shared/directives/stable-menu-focus.spec.ts :: Opt-in action menu dismissal closes on Escape while the trigger still owns focus before the first menu render",
+      "src/app/shared/directives/stable-menu-focus.spec.ts :: Opt-in action menu dismissal lets an outside control retain focus after menu closure",
       "src/app/shared/maintenance-page/maintenance-page.spec.ts :: Branded maintenance overlay uses a non-dismissable modal, accessible title and manual retry; avoids fake ETA or reload",
       "src/app/shared/navbar/navbar.spec.ts :: Workspace navigation contracts cancels sign-out without clearing the session and navigates only after confirmation",
       "src/app/shared/navbar/navbar.spec.ts :: Workspace navigation contracts does not preload notifications without an authenticated identity",
@@ -295,7 +297,10 @@
       "src/app/shared/share-panel/share-panel.spec.ts :: Rendered document sharing and role controls sends correct invite role and clears input only on success",
       "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds handles opaque hex colors including reproduced light-green contrast failure",
       "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds normalizes unsupported and malformed peer colors to a readable opaque grey",
-      "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds preserves every deterministic palette color and chooses at least 4.5 to 1 contrast"
+      "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds preserves every deterministic palette color and chooses at least 4.5 to 1 contrast",
+      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery does not steal focus after reopening or destroying the trigger before rendering",
+      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery preserves a deliberate Tab destination and focus on an unrelated control",
+      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery restores focus from a closing menu or the document after deferred item focus"
     ],
     "coverage": {
       "files": [
@@ -354,6 +359,7 @@
         "src/app/shared/confirm-dialog/confirm-dialog.constants.ts",
         "src/app/shared/confirm-dialog/confirm-dialog.ts",
         "src/app/shared/cover-dialog/cover-dialog.ts",
+        "src/app/shared/directives/stable-menu-focus.ts",
         "src/app/shared/doc-card/doc-card.ts",
         "src/app/shared/maintenance-page/maintenance-page.ts",
         "src/app/shared/navbar/navbar.ts",
@@ -371,7 +377,8 @@
         "src/app/shared/share-panel/share-panel.constants.ts",
         "src/app/shared/share-panel/share-panel.ts",
         "src/app/shared/splash-screen/splash-screen.ts",
-        "src/app/shared/utils/avatar.util.ts"
+        "src/app/shared/utils/avatar.util.ts",
+        "src/app/shared/utils/menu-focus.util.ts"
       ],
       "metrics": {
         "statements": {

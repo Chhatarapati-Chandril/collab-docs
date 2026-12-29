@@ -428,12 +428,36 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         ).toHaveAttribute('aria-checked', 'true');
         await page.keyboard.press('Escape');
         await expect(appearance).toBeFocused();
+        // A fast Escape can arrive before Material's deferred initial menu
+        // focus. Exercise that real keyboard race on each dashboard trigger,
+        // without retries or relaxed assertions.
+        const expectRapidDismissals = async (trigger, cycles) => {
+            for (let cycle = 0; cycle < cycles; cycle++) {
+                await trigger.focus();
+                await page.keyboard.press('Enter');
+                await page.keyboard.press('Escape');
+                await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+                await expect(trigger).toBeFocused();
+            }
+        };
+        await expectRapidDismissals(appearance, 8);
+        const create = page.getByRole('button', { name: 'New document', exact: true });
+        await create.focus();
+        await page.keyboard.press('Enter');
+        await expect(
+            page.getByRole('menuitem', { name: 'Blank document', exact: true }),
+        ).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(create).toBeFocused();
+        await expectRapidDismissals(create, 4);
         const grid = page.getByRole('radio', { name: 'Grid view' });
         const list = page.getByRole('radio', { name: 'List view' });
         await grid.focus();
         await page.keyboard.press('ArrowRight');
         await expect(list).toHaveAttribute('aria-checked', 'true');
         await expect(page.locator('.doc-list')).toBeVisible();
+        await expectRapidDismissals(action, 4);
+        await list.focus();
         await page.keyboard.press('ArrowLeft');
         await expect(grid).toHaveAttribute('aria-checked', 'true');
         await expect(page.locator('.doc-grid')).toBeVisible();
@@ -451,6 +475,7 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         await expect(page.getByRole('menuitem', { name: 'Share', exact: true })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(action).toBeFocused();
+        await expectRapidDismissals(action, 4);
         for (const width of [1024, 390, 320]) {
             await page.setViewportSize({ width, height: 768 });
             await expect

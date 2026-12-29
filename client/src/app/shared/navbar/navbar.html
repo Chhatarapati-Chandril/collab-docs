@@ -9,6 +9,7 @@
         <button
             mat-icon-button
             class="theme-toggle-btn"
+            appStableMenuFocus
             [matMenuTriggerFor]="themeMenu"
             [matTooltip]="themeLabel()"
             [attr.aria-label]="themeLabel()"
@@ -28,7 +29,12 @@
             <svg lucideChevronDown class="appearance-chevron workspace-only" [size]="14" />
         </button>
 
-        <mat-menu #themeMenu="matMenu" class="theme-dropdown-menu cd-ui-menu" xPosition="before">
+        <mat-menu
+            #themeMenu="matMenu"
+            class="theme-dropdown-menu cd-ui-menu"
+            xPosition="before"
+            aria-label="Appearance"
+        >
             <button
                 mat-menu-item
                 (click)="selectTheme('light')"
