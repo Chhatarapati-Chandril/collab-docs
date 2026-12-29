@@ -27,6 +27,10 @@
       "src/common/hash/hash.service.spec.ts :: HashService hashes full high-entropy refresh tokens deterministically",
       "src/common/services/database-sweeper.service.spec.ts :: DatabaseSweeperService rejects token deletion failure before starting notification cleanup",
       "src/common/services/database-sweeper.service.spec.ts :: DatabaseSweeperService uses exclusive expiry and seven-day read-retention cutoffs while excluding pending requests",
+      "src/health/health.spec.ts :: Health controller and database probe contract checks the database only for readiness using a fixed SELECT and returns the ready shape",
+      "src/health/health.spec.ts :: Health controller and database probe contract returns process status without a database probe or database attestation",
+      "src/health/health.spec.ts :: Health controller and database probe contract returns sanitized structured down checks with 503 without changing liveness (Error object)",
+      "src/health/health.spec.ts :: Health controller and database probe contract returns sanitized structured down checks with 503 without changing liveness (non-Error rejection)",
       "src/migration-fence/migration-fence.config.spec.ts :: migration fence configuration requires an explicit true or false, defaulting only an absent flag to false"
     ],
     "coverage": {
@@ -112,20 +116,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 189,
-          "total": 1663
+          "covered": 229,
+          "total": 1670
         },
         "branches": {
-          "covered": 99,
-          "total": 1116
+          "covered": 114,
+          "total": 1123
         },
         "functions": {
-          "covered": 24,
-          "total": 213
+          "covered": 30,
+          "total": 215
         },
         "lines": {
-          "covered": 177,
-          "total": 1541
+          "covered": 212,
+          "total": 1547
         }
       }
     }
@@ -318,6 +322,7 @@
       "tests": [
         "test/migration-fence.integration.test.cjs :: actual normal process drains and exits before a fenced startup; no HTTP/socket mutation survives",
         "test/migration-fence.integration.test.cjs :: fenced liveness is independent of unavailable PostgreSQL, and malformed flag refuses boot",
+        "test/migration-fence.integration.test.cjs :: legacy and explicit liveness never contact PostgreSQL; explicit readiness does in both boot modes",
         "test/postgres.integration.test.cjs :: AI API validates and authorizes before contacting the provider; handles missing provider and model fallback",
         "test/postgres.integration.test.cjs :: AI SSE streams ordered provider chunks and marks partial failures without replay or false completion",
         "test/postgres.integration.test.cjs :: AI nonstream chat uses structured history and streaming action retries before output only",
@@ -434,17 +439,17 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 4606,
-            "total": 5261
+            "covered": 4631,
+            "total": 5276
           },
           "functions": {
-            "covered": 372,
-            "total": 420
+            "covered": 377,
+            "total": 424
           },
           "branches": {
-            "covered": 687,
-            "total": 1071,
-            "min_covered": 687
+            "covered": 701,
+            "total": 1084,
+            "min_covered": 701
           }
         }
       }
@@ -548,16 +553,16 @@
         ],
         "metrics": {
           "lines": {
-            "covered": 3126,
-            "total": 5261
+            "covered": 3164,
+            "total": 5276
           },
           "functions": {
-            "covered": 232,
-            "total": 383
+            "covered": 237,
+            "total": 389
           },
           "branches": {
-            "covered": 373,
-            "total": 694
+            "covered": 386,
+            "total": 709
           }
         }
       }
@@ -602,5 +607,11 @@
     ],
     "measurement": "Two independent local executions on Node 24.24.0 / disposable PostgreSQL 17.12 reported identical frontend, backend-unit, integration and durability counters. All 140 prior product identities retained, 15 new unit/component/integration identities plus one browser journey. Native integration branch floor remains measured 687/1071 and min_covered 687; both new observations 687/1070. No ratio floor lowered.",
     "removedCoverageSource": "src/app/core/services/ai-doc-sync.ts was the obsolete BroadcastChannel edit-command fanout; replaced by a single authoritative Yjs transaction in the workspace and normal ACK/replay transport, not omitted from instrumentation. All other source identities retained; socket-factory.ts newly instrumented."
+  },
+  "processHealthAliasMeasurement": {
+    "base": "d7792d044d88ccda6fb0f99dcc47e0dee00b2864",
+    "issue": 46,
+    "observation": "Two independent final real PostgreSQL 17.12 and backend Jest executions on Node 24.24.0 matched exact counters. All prior test and source identities preserved. Four health unit cases and one real PostgreSQL transport-observer integration case added. Prior 156 product tests retained (new 161); no lower coverage ratio accepted. Native integration branch ratio now 701/1084 with minimum covered count 701. Historical 687/1071 ratio and 687 hit-count floor both exceeded.",
+    "negativeControl": "Exact #45 legacy GET /api/v1/health produced one new PostgreSQL TCP connection and 89 bytes versus 0/0 before. Fixed subprocesses in both boot modes send zero new DB bytes/connections on repeated liveness GET/HEAD, explicit readiness sends real traffic and returns sanitized 503 if proxy is stopped."
   }
 }

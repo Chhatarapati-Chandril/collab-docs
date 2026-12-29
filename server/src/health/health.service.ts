@@ -1,4 +1,4 @@
-import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { HEALTH_CONSTANTS } from './health.constants';
@@ -34,10 +34,6 @@ export class HealthService {
         this.logger.log(
             `Health check completed in ${durationMs}ms ` + `(database=${database.status})`,
         );
-
-        if (response.status === 'down') {
-            throw new ServiceUnavailableException(response);
-        }
 
         return response;
     }

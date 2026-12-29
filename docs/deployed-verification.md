@@ -30,8 +30,8 @@ For each issue record the scenario(s), result, test date, deployed commit, minim
 | Scenario | Expected result | Limits |
 |---|---|---|
 | Open deployed frontend in an unsigned browser. | Login shell loads without a blank page or endless loading indicator. Protected routes do not expose documents. | Do not attempt to guess protected document IDs or submit login credentials. |
-| Check ordinary backend liveness endpoint `GET /api/v1/health/live` once. | HTTP 200 and service-alive response; no database dependency. | Exact route must match the deployed candidate and configured Render monitor. A public response cannot itself prove there were no SQL reads. |
-| Check ordinary database readiness/health endpoint `GET /api/v1/health` once, if appropriate. | HTTP 200 and ready database status under normal operation. | Can wake Neon compute; avoid continuous polling or artificial DB failures. On outage, use staging to validate independent liveness. |
+| Check ordinary backend liveness endpoints `GET /api/v1/health/live` and legacy `GET /api/v1/health` once after the alias release. | HTTP 200 and process-alive response without `checks.database`; no database dependency. | Exact route must match the deployed candidate and configured Render monitor. A public response cannot itself prove there were no SQL reads. |
+| Check ordinary database readiness endpoint `GET /api/v1/health/ready` once, if appropriate. | HTTP 200 and ready database status under normal operation. | Can wake Neon compute; avoid continuous polling or artificial DB failures. HTTP 503 is a sanitized `status: down` and `checks.database.status: down` if unavailable. On outage, use staging to validate independent liveness. |
 | Confirm candidate deployment/CI metadata in authorized dashboards. | Both deployments point to the intended commits and CI checks succeeded. | No environment variable or credential exposure; don't inspect unrelated user data. |
 
 ## Tier 2 — Authenticated synthetic regression matrix

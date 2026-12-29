@@ -107,7 +107,7 @@ async function startBackend(fenced) {
                 if (
                     fenced ||
                     (
-                        await fetch('http://127.0.0.1:3000/api/v1/health', {
+                        await fetch('http://127.0.0.1:3000/api/v1/health/ready', {
                             signal: AbortSignal.timeout(500),
                         })
                     ).ok
