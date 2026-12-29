@@ -21,8 +21,8 @@ test.afterAll(async () => {
     await pool?.end();
 });
 
-async function isolated(browser) {
-    const context = await browser.newContext({ serviceWorkers: 'block' });
+async function isolated(browser, options = {}) {
+    const context = await browser.newContext({ ...options, serviceWorkers: 'block' });
     await context.route('**/*', (route) => {
         // No Google/Gemini/Cloudinary/CDN calls can leave the browser fixture.
         if (allowed.has(new URL(route.request().url()).origin)) return route.continue();
@@ -431,7 +431,7 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
 test('login adapts to viewport and system theme without clipping or duplicate authentication', async ({
     browser,
 }) => {
-    const context = await isolated(browser);
+    const context = await isolated(browser, { hasTouch: true });
     try {
         await context.route('https://accounts.google.com/gsi/client', (route) =>
             route.fulfill({
@@ -460,16 +460,18 @@ test('login adapts to viewport and system theme without clipping or duplicate au
         await page.setViewportSize({ width: 1365, height: 768 });
         await page.goto(FRONT + '/login');
         const button = page.getByRole('button', { name: 'Sign in with Google (fixture)' });
+        const host = page.locator('#googleButtonContainer');
         await expect(button).toHaveAttribute('data-theme', 'outline');
         await page.setViewportSize({ width: 320, height: 720 });
         await expect
             .poll(
                 async () =>
-                    await button.evaluate(
-                        (element) =>
-                            element.getBoundingClientRect().width <=
-                            element.parentElement.clientWidth,
-                    ),
+                    await host.evaluate((container) => {
+                        const child = container.querySelector('button');
+                        return (
+                            !!child && child.getBoundingClientRect().width === container.clientWidth
+                        );
+                    }),
             )
             .toBe(true);
         await page.emulateMedia({ colorScheme: 'dark' });
@@ -478,9 +480,12 @@ test('login adapts to viewport and system theme without clipping or duplicate au
         await expect
             .poll(
                 async () =>
-                    await button.evaluate((element) => {
+                    await host.evaluate((container) => {
+                        const element = container.querySelector('button');
+                        if (!element) return false;
                         const r = element.getBoundingClientRect();
                         return (
+                            r.width === container.clientWidth &&
                             r.left >= 0 &&
                             r.right <= innerWidth &&
                             r.top >= 0 &&
@@ -493,7 +498,7 @@ test('login adapts to viewport and system theme without clipping or duplicate au
         expect(await page.evaluate(() => window.__fixtureInit)).toBe(1);
         await button.focus();
         await expect(button).toBeFocused();
-        await page.keyboard.press('Enter');
+        await button.tap();
         await expect(page).toHaveURL(/\/home$/);
         expect(loginRequests).toHaveLength(1);
     } finally {
