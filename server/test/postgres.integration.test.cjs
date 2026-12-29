@@ -1,0 +1,406 @@
+const assert = require('node:assert/strict');
+const { before, after, test, mock } = require('node:test');
+const { setTimeout: delay } = require('node:timers/promises');
+const { Pool } = require('pg');
+const request = require('supertest');
+const { io } = require('socket.io-client');
+const Y = require('yjs');
+const { OAuth2Client } = require('google-auth-library');
+const { NestFactory } = require('@nestjs/core');
+const { ValidationPipe } = require('@nestjs/common');
+const cookieParser = require('cookie-parser');
+
+// Never run against an environment database by default. This suite requires a
+// specifically named, disposable local database and refuses non-empty fixtures.
+const testUrl = process.env.TEST_DATABASE_URL;
+assert.ok(testUrl, 'TEST_DATABASE_URL is required; see test/README.md');
+const url = new URL(testUrl);
+assert.ok(['postgres:', 'postgresql:'].includes(url.protocol));
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(url.hostname));
+assert.equal(url.pathname, '/collabdocs_test');
+Object.assign(process.env, {
+    DATABASE_URL: testUrl,
+    DIRECT_URL: testUrl,
+    NODE_ENV: 'test',
+    GOOGLE_CLIENT_ID: 'test-client-id',
+    JWT_ACCESS_SECRET: 'disposable-ci-access-secret',
+    JWT_REFRESH_SECRET: 'disposable-ci-refresh-secret',
+    JWT_ACCESS_EXPIRES_IN_MINUTES: '15',
+    JWT_REFRESH_TOKEN_EXPIRES_IN_DAYS: '7',
+    SALT_ROUNDS: '4',
+});
+for (const key of [
+    'GEMINI_API_KEY',
+    'CLOUDINARY_CLOUD_NAME',
+    'CLOUDINARY_API_KEY',
+    'CLOUDINARY_API_SECRET',
+]) {
+    delete process.env[key];
+}
+
+const { AppModule } = require('../dist/app.module');
+const { PrismaService } = require('../dist/prisma/prisma.service');
+const { CollabService } = require('../dist/collab/collab.service');
+const { TokenService } = require('../dist/auth/token.service');
+const clients = new Set();
+const users = [];
+let app, prisma, server, baseUrl, collab, tokens;
+
+function cookieValue(response) {
+    const cookie = response.headers['set-cookie']?.find((value) =>
+        value.startsWith('refreshToken='),
+    );
+    assert.ok(cookie, 'expected refresh cookie');
+    assert.match(cookie, /HttpOnly/i);
+    return cookie.split(';')[0];
+}
+
+function bearer(user) {
+    return `Bearer ${user.accessToken}`;
+}
+
+function receive(socket, event) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            socket.off(event, listener);
+            reject(new Error(`Timed out waiting for ${event}`));
+        }, 5000);
+        function listener(value) {
+            clearTimeout(timer);
+            resolve(value);
+        }
+        socket.once(event, listener);
+    });
+}
+
+async function openDocument(user, docId) {
+    const socket = io(`${baseUrl}/docs`, {
+        autoConnect: false,
+        reconnection: false,
+        transports: ['websocket'],
+        auth: { token: user.accessToken, docId },
+    });
+    clients.add(socket);
+    const sync = receive(socket, 'sync');
+    const session = receive(socket, 'session');
+    socket.connect();
+    const [snapshot, role] = await Promise.all([sync, session]);
+    return { socket, snapshot, role: role.role };
+}
+
+function disconnect(socket) {
+    socket.disconnect();
+    clients.delete(socket);
+}
+
+async function createDocument(owner, title = 'Test document') {
+    const response = await request(server)
+        .post('/api/v1/docs')
+        .set('Authorization', bearer(owner))
+        .send({ title })
+        .expect(201);
+    assert.equal(response.body.data.title, title);
+    return response.body.data.id;
+}
+
+async function grant(owner, user, docId, permission) {
+    const res = await request(server)
+        .post('/api/v1/share/email')
+        .set('Authorization', bearer(owner))
+        .send({
+            docId,
+            email: user.email,
+            permission,
+        })
+        .expect(200);
+    assert.equal(res.body.data.permission, permission);
+}
+
+before(async () => {
+    // Check the actual database before booting an app that runs lifecycle jobs.
+    const pool = new Pool({ connectionString: testUrl });
+    try {
+        const result = await pool.query(
+            'SELECT current_database() AS name, count(*)::int AS users FROM users',
+        );
+        assert.equal(result.rows[0].name, 'collabdocs_test');
+        assert.equal(result.rows[0].users, 0, 'refusing a database containing user data');
+        for (const table of ['documents', 'doc_permissions', 'notifications', 'refresh_tokens']) {
+            const rows = await pool.query(`SELECT count(*)::int AS count FROM ${table}`);
+            assert.equal(rows.rows[0].count, 0, `refusing a nonempty ${table}`);
+        }
+    } finally {
+        await pool.end();
+    }
+
+    // Only the third-party identity verification is stubbed. Application auth,
+    // JWT signing, guards, database, HTTP and WebSocket transport are real.
+    mock.method(OAuth2Client.prototype, 'verifyIdToken', async ({ idToken }) => {
+        if (!['owner', 'editor', 'viewer', 'outsider'].includes(idToken)) {
+            throw new Error('Invalid fixture identity');
+        }
+        return {
+            getPayload: () => ({
+                sub: `fixture-${idToken}`,
+                email: `${idToken}@example.invalid`,
+                name: idToken,
+            }),
+        };
+    });
+    app = await NestFactory.create(AppModule, { logger: false });
+    app.use(cookieParser());
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(
+        new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    await app.listen(0, '127.0.0.1');
+    server = app.getHttpServer();
+    baseUrl = await app.getUrl();
+    prisma = app.get(PrismaService);
+    collab = app.get(CollabService);
+    tokens = app.get(TokenService);
+    for (const idToken of ['owner', 'editor', 'viewer', 'outsider']) {
+        const result = await request(server)
+            .post('/api/v1/auth/google')
+            .send({ idToken })
+            .expect(200);
+        assert.ok(result.body.data.accessToken);
+        users.push({
+            id: result.body.data.user.id,
+            email: result.body.data.user.email,
+            accessToken: result.body.data.accessToken,
+            cookie: cookieValue(result),
+        });
+    }
+});
+
+after(async () => {
+    for (const socket of clients) socket.disconnect();
+    // The production gateway intentionally defers empty-room cleanup for 5s.
+    // Let those callbacks finish while Postgres is still connected.
+    if (app) await delay(5500);
+    try {
+        if (prisma && users.length) {
+            await prisma.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } });
+        }
+    } finally {
+        await app?.close();
+        mock.restoreAll();
+    }
+});
+
+test('database health, Google identity verification and guarded routes', async () => {
+    const health = await request(server).get('/api/v1/health').expect(200);
+    assert.equal(health.body.checks.database.status, 'ok');
+    await request(server).post('/api/v1/auth/google').send({ idToken: 'invalid' }).expect(401);
+    await request(server).get('/api/v1/docs').expect(401);
+    await request(server).get('/api/v1/docs').set('Authorization', 'Bearer invalid').expect(401);
+    const owner = users[0];
+    const me = await request(server)
+        .get('/api/v1/users/me')
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    assert.equal(me.body.data.email, owner.email);
+    assert.ok(!('password' in me.body.data));
+});
+
+test('refresh token is hashed at rest, rotated, rejected after rotation and logout', async () => {
+    const user = users[3];
+    const old = decodeURIComponent(user.cookie.slice('refreshToken='.length));
+    const stored = await prisma.refreshToken.findMany({ where: { userId: user.id } });
+    assert.equal(stored.length, 1);
+    assert.match(stored[0].token, /^[a-f0-9]{64}$/);
+    assert.notEqual(stored[0].token, old);
+    // The known same-second token ID collision is tracked separately. Cover the
+    // normal rotation path after JWT's second-resolution issue time changes.
+    await delay(1100);
+    const refreshed = await request(server)
+        .post('/api/v1/auth/refresh')
+        .set('Cookie', user.cookie)
+        .expect(200);
+    const nextCookie = cookieValue(refreshed);
+    assert.notEqual(nextCookie, user.cookie);
+    assert.equal(tokens.verifyAccessToken(refreshed.body.data.accessToken).sub, user.id);
+    await request(server).post('/api/v1/auth/refresh').set('Cookie', user.cookie).expect(401);
+    await request(server).post('/api/v1/auth/logout').set('Cookie', nextCookie).expect(200);
+    await request(server).post('/api/v1/auth/refresh').set('Cookie', nextCookie).expect(401);
+    assert.equal(await prisma.refreshToken.count({ where: { userId: user.id } }), 0);
+});
+
+test('document CRUD, list, input validation, authorization and copying', async () => {
+    const [owner, editor, viewer, outsider] = users;
+    const docId = await createDocument(owner, 'Quarterly plan');
+    const list = await request(server)
+        .get('/api/v1/docs')
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    assert.ok(list.body.data.myDocuments.documents.some((doc) => doc.id === docId));
+    await request(server)
+        .post('/api/v1/docs')
+        .set('Authorization', bearer(owner))
+        .send({ title: 42 })
+        .expect(400);
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(outsider))
+        .expect(403);
+    await grant(owner, editor, docId, 'EDITOR');
+    await grant(owner, viewer, docId, 'VIEWER');
+    const editorList = await request(server)
+        .get('/api/v1/docs')
+        .set('Authorization', bearer(editor))
+        .expect(200);
+    assert.ok(
+        editorList.body.data.sharedWithMe.documents.some(
+            (doc) => doc.id === docId && doc.permission === 'EDITOR',
+        ),
+    );
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(viewer))
+        .expect(200);
+    await request(server)
+        .patch(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(viewer))
+        .send({ title: 'Rejected' })
+        .expect(403);
+    const changed = await request(server)
+        .patch(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(editor))
+        .send({ title: 'Revised plan' })
+        .expect(200);
+    assert.equal(changed.body.data.title, 'Revised plan');
+    const copy = await request(server)
+        .post(`/api/v1/docs/${docId}/copy`)
+        .set('Authorization', bearer(viewer))
+        .expect(201);
+    assert.notEqual(copy.body.data.id, docId);
+    assert.equal(copy.body.data.ownerId, viewer.id);
+    await request(server)
+        .delete(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(editor))
+        .expect(403);
+    await request(server)
+        .delete(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(owner))
+        .expect(404);
+    assert.equal(await prisma.docPermission.count({ where: { docId } }), 0);
+});
+
+test('access request, duplicate protection, owner approval and revocation', async () => {
+    const [owner, , viewer, outsider] = users;
+    const docId = await createDocument(owner);
+    const created = await request(server)
+        .post('/api/v1/share/request-access')
+        .set('Authorization', bearer(outsider))
+        .send({ docId, permission: 'EDITOR' })
+        .expect(201);
+    const notificationId = created.body.data.id;
+    await request(server)
+        .post('/api/v1/share/request-access')
+        .set('Authorization', bearer(outsider))
+        .send({ docId, permission: 'EDITOR' })
+        .expect(409);
+    await request(server)
+        .patch(`/api/v1/share/resolve-request/${notificationId}`)
+        .set('Authorization', bearer(viewer))
+        .send({ action: 'APPROVE', grantedPermission: 'VIEWER' })
+        .expect(403);
+    await request(server)
+        .patch(`/api/v1/share/resolve-request/${notificationId}`)
+        .set('Authorization', bearer(owner))
+        .send({ action: 'APPROVE', grantedPermission: 'VIEWER' })
+        .expect(200);
+    const notifications = await request(server)
+        .get('/api/v1/notifications')
+        .set('Authorization', bearer(outsider))
+        .expect(200);
+    assert.ok(
+        notifications.body.data.some(
+            (entry) => entry.docId === docId && entry.type === 'PERMISSION_CHANGED',
+        ),
+    );
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(outsider))
+        .expect(200);
+    await request(server)
+        .delete(`/api/v1/share/${docId}/users/${outsider.id}`)
+        .set('Authorization', bearer(owner))
+        .expect(200);
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(outsider))
+        .expect(403);
+});
+
+test('real WebSocket room relays Yjs updates, rejects viewer writes, revokes live access and persists binary snapshots', async () => {
+    const [owner, editor, viewer] = users;
+    const docId = await createDocument(owner, 'Collaboration test');
+    await grant(owner, editor, docId, 'EDITOR');
+    await grant(owner, viewer, docId, 'VIEWER');
+    const ownerSession = await openDocument(owner, docId);
+    const editorSession = await openDocument(editor, docId);
+    const viewerSession = await openDocument(viewer, docId);
+    assert.deepEqual(
+        [ownerSession.role, editorSession.role, viewerSession.role],
+        ['OWNER', 'EDITOR', 'VIEWER'],
+    );
+    const local = new Y.Doc();
+    const remote = new Y.Doc();
+    try {
+        Y.applyUpdate(local, new Uint8Array(ownerSession.snapshot));
+        Y.applyUpdate(remote, new Uint8Array(editorSession.snapshot));
+        const editorUpdate = receive(editorSession.socket, 'update');
+        const viewerUpdate = receive(viewerSession.socket, 'update');
+        local.getText('body').insert(0, 'shared text');
+        ownerSession.socket.emit('update', Buffer.from(Y.encodeStateAsUpdate(local)));
+        const [received, receivedViewer] = await Promise.all([editorUpdate, viewerUpdate]);
+        Y.applyUpdate(remote, new Uint8Array(received));
+        assert.equal(remote.getText('body').toString(), 'shared text');
+        assert.deepEqual(Buffer.from(receivedViewer), Buffer.from(received));
+
+        const rejected = receive(viewerSession.socket, 'error');
+        const unauthorized = new Y.Doc();
+        unauthorized.getText('body').insert(0, 'forbidden');
+        viewerSession.socket.emit('update', Buffer.from(Y.encodeStateAsUpdate(unauthorized)));
+        unauthorized.destroy();
+        assert.match((await rejected).message, /Viewers cannot edit/);
+        assert.equal(
+            (await collab.getOrCreateDoc(docId)).getText('body').toString(),
+            'shared text',
+        );
+
+        const revoked = receive(editorSession.socket, 'access-revoked');
+        const closed = receive(editorSession.socket, 'disconnect');
+        await request(server)
+            .delete(`/api/v1/share/${docId}/users/${editor.id}`)
+            .set('Authorization', bearer(owner))
+            .expect(200);
+        assert.equal((await revoked).docId, docId);
+        await closed;
+        assert.equal(editorSession.socket.connected, false);
+
+        await collab.saveSnapshot(docId);
+        const persisted = await prisma.document.findUniqueOrThrow({ where: { id: docId } });
+        assert.ok(persisted.yjsSnapshot.byteLength > 0);
+        assert.ok(persisted.snapshotUpdatedAt);
+        const restarted = new Y.Doc();
+        try {
+            Y.applyUpdate(restarted, new Uint8Array(persisted.yjsSnapshot));
+            assert.equal(restarted.getText('body').toString(), 'shared text');
+        } finally {
+            restarted.destroy();
+        }
+    } finally {
+        local.destroy();
+        remote.destroy();
+        disconnect(ownerSession.socket);
+        disconnect(editorSession.socket);
+        disconnect(viewerSession.socket);
+    }
+});

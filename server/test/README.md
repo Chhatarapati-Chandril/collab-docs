@@ -1,0 +1,37 @@
+# Test suites
+
+GitHub Actions runs backend unit and PostgreSQL integration tests alongside Angular component tests, lint and production builds. External Google Identity verification is stubbed only; application JWTs, refresh persistence, HTTP guards, NestJS, Socket.IO and Yjs run through the actual application. No external provider credentials or live database are used.
+
+## Run locally
+
+From `server/`, after installing dependencies and generating Prisma Client:
+
+```sh
+npm test -- --runInBand
+npm run build
+```
+
+Start a disposable PostgreSQL 17 instance, for example with Docker:
+
+```sh
+docker run --rm --name collabdocs-test-pg -e POSTGRES_USER=test \
+  -e POSTGRES_PASSWORD=test -e POSTGRES_DB=collabdocs_test \
+  -p 5432:5432 postgres:17
+```
+
+In another terminal (from `server/`):
+
+```sh
+export TEST_DATABASE_URL=postgresql://test:test@127.0.0.1:5432/collabdocs_test
+export DATABASE_URL="$TEST_DATABASE_URL" DIRECT_URL="$TEST_DATABASE_URL"
+npx prisma migrate deploy
+npm run test:integration
+```
+
+Integration tests reject absent, nonlocal, differently named or data-containing databases. The named database must be disposable; fixtures are generated during the suite and removed at shutdown. No production database URL should be used.
+
+Frontend: run `npm ci` and `npm test -- --watch=false` from `client/`.
+
+## Coverage boundary
+
+The baseline tests exercise token signatures and expiry, token hashing, confirmation dialog and reconnect indicator behavior, application authentication with mocked third-party Google verification, health, document CRUD and authorization, notifications and access grant/revocation, and binary Yjs updates over real sockets with PostgreSQL snapshot persistence. It does not claim complete coverage. Dedicated fix PRs should include failing-before/passing-after regression tests for the already reported role-downgrade/socket lifecycle (#3), REST link-access consistency, snapshot save/cleanup race (#2), and same-second refresh-token collision; those defects are not treated as acceptable current behavior here.
