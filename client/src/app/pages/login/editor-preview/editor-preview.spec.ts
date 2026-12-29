@@ -13,6 +13,19 @@ describe('Ephemeral login editor demo', () => {
     });
     afterEach(() => TestBed.resetTestingModule());
 
+    it('renames local document metadata without loading the editor or treating a blank name as saved text', () => {
+        const component = fixture.componentInstance;
+        component.rename('A'.repeat(45));
+        fixture.detectChanges();
+        expect(host.querySelector('#demo-heading')?.textContent).toContain('A'.repeat(38));
+        expect(component.documentName()).toHaveLength(38);
+        component.rename('  ');
+        fixture.detectChanges();
+        expect(host.querySelector('#demo-heading')?.textContent?.trim()).toBe('Untitled document');
+        expect(component.state()).toBe('preview');
+        expect(host.querySelector('.ql-editor')).toBeNull();
+    });
+
     it('does not create an editor until asked, then merges a separate replica and resets', async () => {
         const component = fixture.componentInstance;
         expect(component.state()).toBe('preview');

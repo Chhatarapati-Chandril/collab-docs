@@ -12,6 +12,10 @@ import type { QuillBinding } from 'y-quill';
 })
 export class LoginEditorPreview {
     readonly sample = SAMPLE_DOCUMENT;
+    readonly documentName = signal('Working draft');
+    rename(value: string) {
+        this.documentName.set(value.slice(0, 38));
+    }
     private readonly editorHost = viewChild.required<ElementRef<HTMLDivElement>>('editorHost');
     private readonly toolbar = viewChild.required<ElementRef<HTMLDivElement>>('toolbar');
     private readonly destroyRef = inject(DestroyRef);

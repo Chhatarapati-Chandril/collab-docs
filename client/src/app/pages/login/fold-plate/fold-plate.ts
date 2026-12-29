@@ -5,6 +5,8 @@ import {
     computed,
     DestroyRef,
     inject,
+    input,
+    output,
     signal,
 } from '@angular/core';
 import { paperLeaves } from './paper-geometry';
@@ -28,6 +30,8 @@ export function foldSample(from: number, to: number, elapsedMs: number) {
     styleUrl: './fold-plate.scss',
 })
 export class FoldPlate {
+    readonly title = input('Working draft');
+    readonly rename = output<string>();
     readonly open = signal(REST);
     readonly destination = signal(REST);
     readonly leaves = computed(() => paperLeaves(this.open()));

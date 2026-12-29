@@ -39,11 +39,11 @@
         </header>
         <section class="hero" aria-labelledby="hero-title">
             <div class="intro">
-                <span class="eyebrow"><i aria-hidden="true"></i> Collaborative writing studio</span>
-                <h1 id="hero-title">Many hands.<br /><em>One draft.</em></h1>
+                <span class="eyebrow">Collaborative document editor</span>
+                <h1 id="hero-title">Write as <em>one.</em></h1>
                 <p class="dek">
-                    A shared space to write, revise, and see your team’s edits take shape on the
-                    same page.
+                    One document for the whole team. Write together, edit in real time, and stay on
+                    the same page.
                 </p>
                 <div class="actions">
                     <div class="login-card" aria-label="Sign in to your workspace">
@@ -78,18 +78,18 @@
                     ></a>
                 </div>
             </div>
-            <app-fold-plate />
+            <app-fold-plate [title]="demo.documentName()" (rename)="demo.rename($event)" />
         </section>
         <div class="chapter-edge">
-            <span>01 / 03</span>
+            <span>01&nbsp; / &nbsp;03</span>
             <a href="/login#playground">Explore the notebook <span aria-hidden="true">↓</span></a>
         </div>
     </div>
     <section class="playground" aria-labelledby="playground-title" id="playground" tabindex="-1">
         <div class="spread">
             <div class="margin-note">
-                <span class="eyebrow"><i></i> 02 / The playground</span>
-                <h2 id="playground-title">Put a thought<br /><em>on the page.</em></h2>
+                <span class="eyebrow"><i></i> Live playground</span>
+                <h2 id="playground-title">The working<br /><em>document.</em></h2>
                 <p>
                     Type a line. Add a teammate’s edit. Watch the two come together in one working
                     document.
@@ -104,8 +104,8 @@
     <section id="workspace" class="workspace" aria-labelledby="workspace-title" tabindex="-1">
         <div class="guide">
             <div>
-                <span class="eyebrow"><i></i> 03 / The workspace</span>
-                <h2 id="workspace-title">After you<br /><em>sign in.</em></h2>
+                <span class="eyebrow"><i></i> Your workspace</span>
+                <h2 id="workspace-title">Built for<br /><em>shared work.</em></h2>
             </div>
             <div class="contents">
                 <details open>

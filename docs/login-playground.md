@@ -16,8 +16,8 @@ For visual review, open `/login` at 1440×900, 390×844, 320×720 and 667×375. 
 
 ## Art direction
 
-The composition uses warm paper, neutral graphite surfaces and a copper accent. A single original sculpture gives the page an identity; the notebook proves what the app does. [Craft](https://www.craft.do/) and [Pentagram](https://www.pentagram.com/) informed the relationship between type, one featured object and its caption. [Linear](https://linear.app/) and [Framer](https://www.framer.com/) informed the transition from the first promise into a readable, working product rather than a logo wall. The workspace index uses native disclosures, and the hero control works with touch, a mouse or the arrow keys. There is no scroll hijacking or looping motion.
+The original composition sets one cobalt document surface against an otherwise white or graphite canvas. Its name field changes the label printed on the top sheet and the name of the actual local notebook; the document body is independent. [NestJS](https://nestjs.com/) and [Figma](https://www.figma.com/) informed the single, emphatic interactive stage. [Notion](https://www.notion.com/) informed the transition to an actual working document, and [SpaceX](https://www.spacex.com/) informed the simple viewport hierarchy. The paper geometry and copy are original. The workspace index uses native disclosures, and the hero control works with touch, a mouse or the arrow keys. There is no scroll hijacking or looping motion.
 
-The browser gate measures nine rendered text/background pairs and the two collaborator markers under both color schemes, and verifies the two graphite surfaces do not shift towards green.
+The browser gate measures twelve rendered text/background pairs and the two collaborator markers under both color schemes, and verifies the two graphite surfaces do not shift towards green.
 
 At desktop sizes (at least 960 × 620 CSS pixels), the intro, notebook and workspace index each take at least a viewport. Native proximity snapping and smooth fragment links are enabled only when motion is allowed. Smaller or short windows use ordinary content-height flow; no scroll or wheel event is intercepted.

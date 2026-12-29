@@ -86,7 +86,7 @@ test('unauthenticated browser is redirected from protected editor', async ({ bro
         const page = await context.newPage();
         await page.goto(FRONT + '/editor/synthetic-protected');
         await expect(page).toHaveURL(/\/login$/);
-        await expect(page.getByRole('heading', { name: 'Many hands. One draft.' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Write as one.' })).toBeVisible();
         await expect(page.locator('.ql-editor')).toHaveCount(0);
     } finally {
         await context.close();
@@ -663,6 +663,13 @@ test('login demo edits rich text and merges a separate local teammate replica wi
                 traffic.push(request.url());
         });
         page.on('websocket', (socket) => traffic.push(socket.url()));
+        const titleInput = page.getByRole('textbox', { name: 'Name your draft' });
+        await titleInput.fill('Planning the next release');
+        await expect(page.locator('.sculpture text').first()).toContainText('Planning');
+        await expect(
+            preview.getByRole('heading', { name: 'Planning the next release' }),
+        ).toBeVisible();
+        await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
         await preview.getByRole('button', { name: 'Try editing' }).click();
         const editor = preview.getByRole('textbox', { name: 'Sample document' });
         await expect(editor).toBeVisible();
@@ -722,6 +729,7 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         await expect(mobileTextbox).toContainText('A mobile draft');
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
         await page.reload();
+        await expect(titleInput).toHaveValue('Working draft');
         await page.getByRole('link', { name: 'Try the editor' }).click();
         await expect(page).toHaveURL(/\/login#playground$/);
         await expect(preview.getByRole('textbox', { name: 'Sample document' })).not.toContainText(

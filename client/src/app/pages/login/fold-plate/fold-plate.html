@@ -1,53 +1,81 @@
 <figure>
-    <button
-        type="button"
-        id="paper-turn"
-        class="field"
-        (click)="turn()"
-        [attr.aria-label]="destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'"
-    >
-        <svg class="sculpture" viewBox="0 0 720 440" aria-hidden="true" focusable="false">
-            <defs>
+    <div class="specimen">
+        <div class="sheet-info">
+            <span class="scene-index"><i></i> Document surface</span>
+            <label for="draft-name">Name your draft</label>
+            <div class="name-row">
+                <input
+                    id="draft-name"
+                    #name
+                    type="text"
+                    maxlength="38"
+                    autocomplete="off"
+                    spellcheck="false"
+                    [value]="title()"
+                    (input)="rename.emit(name.value)"
+                    (keydown.enter)="name.blur()"
+                /><span aria-hidden="true">↵</span>
+            </div>
+            <small>The document below takes its name from here.</small>
+        </div>
+        <button
+            type="button"
+            id="paper-turn"
+            class="field"
+            (click)="turn()"
+            [attr.aria-label]="destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'"
+        >
+            <svg class="sculpture" viewBox="0 0 680 438" aria-hidden="true" focusable="false">
                 @for (leaf of leaves(); track leaf.id) {
-                    <linearGradient [attr.id]="'sheet-' + leaf.id" x1="0" y1="1" x2=".92" y2=".03">
-                        <stop stop-color="#502332" />
-                        <stop offset=".21" [attr.stop-color]="leaf.shadow" />
-                        <stop offset=".68" [attr.stop-color]="leaf.mid" />
-                        <stop offset="1" [attr.stop-color]="leaf.edge" />
-                    </linearGradient>
-                }
-            </defs>
-            @for (leaf of leaves(); track leaf.id) {
-                <path
-                    [attr.d]="leaf.face"
-                    [attr.fill]="'url(#sheet-' + leaf.id + ')'"
-                    stroke="#6d2930"
-                    stroke-width=".65"
-                    stroke-linejoin="round"
-                />
-                <path
-                    [attr.d]="leaf.rim"
-                    [attr.stroke]="leaf.edge"
-                    stroke-width="1.2"
-                    fill="none"
-                />
-                @if (leaf.rules) {
                     <path
-                        [attr.d]="leaf.rules"
-                        stroke="#7d3428"
-                        stroke-width=".85"
-                        opacity=".65"
-                        fill="none"
+                        [attr.d]="leaf.face"
+                        [attr.fill]="leaf.mid"
+                        [attr.stroke]="leaf.shadow"
+                        stroke-width="1.2"
                     />
+                    <path
+                        [attr.d]="leaf.rim"
+                        fill="none"
+                        [attr.stroke]="leaf.edge"
+                        stroke-width="1.4"
+                    />
+                    @if (leaf.rules) {
+                        <path
+                            [attr.d]="leaf.rules"
+                            fill="none"
+                            stroke="#879ac0"
+                            stroke-width="1.7"
+                        />
+                        <text
+                            [attr.transform]="leaf.label"
+                            fill="#10204c"
+                            font-family="Arial, sans-serif"
+                            font-size="23"
+                            font-weight="700"
+                        >
+                            {{ (title().trim() || 'Untitled document').slice(0, 18) }}
+                        </text>
+                        <text
+                            [attr.transform]="leaf.tag"
+                            fill="#3a58bd"
+                            font-family="Arial, sans-serif"
+                            font-size="10"
+                            font-weight="700"
+                            letter-spacing="2"
+                        >
+                            COLLABDOCS / DRAFT
+                        </text>
+                    }
                 }
-            }
-        </svg>
-    </button>
+            </svg>
+        </button>
+    </div>
     <figcaption>
         <label class="caption" for="paper-turn"
-            ><b>Fig. 01</b> / {{ destination() >= 56 ? 'Fold the paper' : 'Open the paper' }}</label
+            ><span aria-hidden="true">↗</span>
+            {{ destination() >= 56 ? 'Fold the pages' : 'Open the pages' }}</label
         >
-        <label
+        <label class="fan"
             ><span>Fan the pages</span
             ><input
                 #range

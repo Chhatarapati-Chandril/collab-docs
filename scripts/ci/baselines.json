@@ -207,6 +207,7 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard searches title and owner within scope, distinguishes no matches and keeps source order immutable when sorting",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo direct teammate action activates a local editor and merges exactly one note",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo renames local document metadata without loading the editor or treating a blank name as saved text",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo does not create an editor until asked, then merges a separate replica and resets",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo ignores late library initialization after destruction",
       "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate opens a single binding into distinct pages with finite coordinates and an inked cover",

@@ -2,7 +2,7 @@
     <header class="demo-header">
         <div class="demo-brand">
             <span aria-hidden="true" class="file-mark">≡</span>
-            <h2 id="demo-heading">Studio notebook</h2>
+            <h2 id="demo-heading">{{ documentName().trim() || 'Untitled document' }}</h2>
             <span class="demo-badge">Local demo</span>
         </div>
         @if (state() !== 'ready') {

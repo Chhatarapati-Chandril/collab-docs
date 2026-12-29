@@ -1,73 +1,67 @@
-// An orthographic projection of curved leaves sharing one binding. This is our own
-// illustration: no WebGL, bitmap, frame assets or remote renderer.
+// Each page is one continuous plane. The arm translates, lifts and bends its
+// free edge as the deck opens. The cover ink follows the same projection.
 const LEAVES = 37;
-type Point = readonly [number, number];
-const coordinates = ([x, y]: Point) => x.toFixed(1) + ' ' + y.toFixed(1);
-const mix = (a: readonly number[], b: readonly number[], f: number) =>
+const point = (x: number, y: number) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+const color = (a: number[], b: number[], t: number) =>
     '#' +
     a
         .map((v, i) =>
-            Math.round(v + (b[i] - v) * f)
+            Math.round(v + (b[i] - v) * t)
                 .toString(16)
                 .padStart(2, '0'),
         )
         .join('');
-
 export function paperLeaves(open: number) {
-    const spread = 0.26 + (0.74 * Math.min(100, Math.max(0, open))) / 100;
-    return Array.from({ length: LEAVES }, (_, index) => {
-        const fraction = index / (LEAVES - 1);
-        const angle = (-1.53 + fraction * 3.1) * spread + (1 - spread) * 0.36;
-        const project = (s: number, t: number): Point => {
-            const a = angle + 0.35 * Math.sin(Math.PI * s) - 0.28 * s * s + 0.11 * (t - 0.5) * s;
-            const x = 240 * s * Math.sin(a);
-            const h = 239 * s * Math.cos(a) - 20 * s * s + 11 * Math.sin(Math.PI * t) * s * s;
-            const z = 228 * t + 13 * s * s * Math.cos(angle);
-            return [
-                302 + 1.14 * x + 0.57 * z,
-                355 + 0.128 * x - 1.03 * h - 0.43 * z + 6 * Math.sin(Math.PI * t) * s * s,
-            ];
-        };
-        // Three quadratic arcs keep each edge smooth at large desktop scales.
-        const curve = (s: number, end: number, t: number) => {
-            let path = '';
-            for (let i = 0; i < 3; i++) {
-                const a = s + ((end - s) * i) / 3,
-                    b = s + ((end - s) * (i + 1)) / 3;
-                const p = project(a, t),
-                    q = project(b, t),
-                    m = project((a + b) / 2, t);
-                path +=
-                    'Q' +
-                    coordinates([2 * m[0] - (p[0] + q[0]) / 2, 2 * m[1] - (p[1] + q[1]) / 2]) +
-                    ' ' +
-                    coordinates(q);
-            }
-            return path;
-        };
+    const u = Math.max(0, Math.min(100, open)) / 100;
+    return Array.from({ length: LEAVES }, (_, id) => {
+        const f = id / (LEAVES - 1),
+            depth = u * f;
+        const x = 120 + 205 * depth,
+            y = 201 - 136 * depth - 7 * f;
+        const p = (s: number, t: number) =>
+            point(
+                x + 315 * s - 94 * t + 17 * u * (1 - f) * Math.sin(Math.PI * s) * t,
+                y + 66 * s + 150 * t - 39 * u * (1 - f) * Math.sin(s * Math.PI) * t,
+            );
+        const stroke = (x0: number, y0: number, x1: number, y1: number) =>
+            'M' + p(x0, y0) + 'L' + p(x1, y1);
+        const face =
+            'M' +
+            p(0, 0) +
+            'L' +
+            p(1, 0) +
+            'L' +
+            p(1, 1) +
+            'Q' +
+            p(0.5, 1 + 0.1 * u * (1 - f)) +
+            ' ' +
+            p(0, 1) +
+            'Z';
         const rim =
-            'M' + coordinates(project(0, 1)) + curve(0, 1, 1) + 'L' + coordinates(project(1, 0));
-        const face = rim + curve(1, 0, 0) + 'Z';
-        const shadow = mix(
-            [56, 18, 31],
-            [255, 112, 48],
-            0.3 + 0.67 * (0.5 + 0.5 * Math.cos((fraction - 0.25) * Math.PI * 2)) ** 0.55,
-        );
-        const mid = mix(
-            [124, 27, 36],
-            [255, 162, 85],
-            0.25 + 0.66 * Math.abs(Math.sin(fraction * Math.PI * 1.4)),
-        );
-        const edge = mix([247, 128, 67], [255, 218, 139], 0.7 * Math.abs(Math.sin(fraction * 2)));
+            'M' + p(1, 0) + 'L' + p(1, 1) + 'Q' + p(0.5, 1 + 0.1 * u * (1 - f)) + ' ' + p(0, 1);
+        const shadow = color([24, 55, 149], [149, 177, 255], f);
+        const mid = id === LEAVES - 1 ? '#f9fcff' : color([144, 174, 253], [211, 225, 255], f);
+        const edge = id === LEAVES - 1 ? '#d6e6ff' : '#a9c2ff';
         const rules =
-            index === LEAVES - 1
-                ? Array.from({ length: 7 }, (_, j) => {
-                      const t = 0.18 + j * 0.05;
-                      return (
-                          'M' + coordinates(project(0.48, t)) + curve(0.48, j === 6 ? 0.66 : 0.8, t)
-                      );
-                  }).join(' ')
+            id === LEAVES - 1
+                ? [
+                      stroke(0.11, 0.1, 0.88, 0.1),
+                      stroke(0.11, 0.52, 0.8, 0.52),
+                      stroke(0.11, 0.58, 0.67, 0.58),
+                      stroke(0.11, 0.64, 0.74, 0.64),
+                      stroke(0.11, 0.83, 0.35, 0.83),
+                  ].join(' ')
                 : '';
-        return { id: index, face, rim, rules, shadow, mid, edge };
+        return {
+            id,
+            face,
+            rim,
+            rules,
+            shadow,
+            mid,
+            edge,
+            label: `matrix(1.05 .22 -.47 .75 ${p(0.11, 0.3)})`,
+            tag: `matrix(1.05 .22 -.47 .75 ${p(0.11, 0.427)})`,
+        };
     });
 }

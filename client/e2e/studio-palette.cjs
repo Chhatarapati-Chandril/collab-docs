@@ -20,6 +20,9 @@ function inspectStudioPalette() {
     const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const textPairs = [
         ['.dek', '.landing'],
+        ['.scene-index', 'app-fold-plate figure'],
+        ['.sheet-info small', 'app-fold-plate figure'],
+        ['.name-row input', 'app-fold-plate figure'],
         ['.eyebrow', '.landing'],
         ['h1 em', '.landing'],
         ['.margin-note p', '.playground'],

@@ -197,8 +197,8 @@ app-login-editor-preview .demo-editor .ql-editor {
     h2 {
         margin: 0 0 6px;
         font:
-            400 clamp(1.6rem, 2.6vw, 2.7rem) / 1.1 Georgia,
-            serif;
+            650 clamp(1.6rem, 2.6vw, 2.7rem) / 1.1 Arial,
+            sans-serif;
         letter-spacing: -0.05em;
     }
 }
@@ -206,8 +206,8 @@ app-login-editor-preview .demo-editor .ql-editor {
 /* Document-local ink, never a persistent rich-text format. The adjacent polite
    status is also provided for high contrast mode/readers and older engines. */
 app-login-editor-preview ::highlight(collabdocs-local-peer-edit) {
-    background: #f3cfb9;
-    color: #35221c;
+    background: #d6e2ff;
+    color: #132963;
 }
 
 // Apply native document scrolling only to the standalone guest landing, never
