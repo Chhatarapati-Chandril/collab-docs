@@ -18,42 +18,20 @@
                         class="doc-cover-image"
                         loading="lazy"
                     />
+                } @else if (hasValidTitle) {
+                    <span class="doc-watermark">{{ watermarkChar }}</span>
                 } @else {
-                    <span class="paper-preview">
-                        <mat-icon>description</mat-icon>
-                        @if (hasValidTitle) {
-                            <span class="doc-watermark">{{ watermarkChar }}</span>
-                        }
-                    </span>
+                    <mat-icon class="doc-default-icon">description</mat-icon>
                 }
             </span>
             <span class="card-strip">
                 <span class="doc-title" [title]="document.title || 'Untitled document'">{{
                     document.title || 'Untitled document'
                 }}</span>
-                <span class="ownership">
-                    @if (isOwner) {
-                        <span class="permission-chip">Owner</span>
-                    } @else {
-                        <span class="permission-chip">{{
-                            document.permission === 'EDITOR' ? 'Editor' : 'Viewer'
-                        }}</span>
-                    }
+                <span class="doc-meta"
+                    ><mat-icon aria-hidden="true">article</mat-icon>
+                    <span>Edited {{ document.updatedAt | relativeTime }}</span>
                 </span>
-                <span class="doc-meta">Edited {{ document.updatedAt | relativeTime }}</span>
-                @if (isOwner) {
-                    @if (document._count?.permissions && document._count.permissions > 0) {
-                        <span class="doc-meta"
-                            >Shared with {{ document._count.permissions }} people</span
-                        >
-                    } @else {
-                        <span class="doc-meta">Owned by me</span>
-                    }
-                } @else {
-                    <span class="doc-meta"
-                        >Shared by {{ document.owner?.displayName || 'Unknown' }}</span
-                    >
-                }
             </span>
         } @else {
             <span
@@ -71,13 +49,7 @@
                 <span class="list-title" [title]="document.title || 'Untitled document'">{{
                     document.title || 'Untitled document'
                 }}</span>
-                <span class="permission-chip">{{
-                    isOwner ? 'Owner' : document.permission === 'EDITOR' ? 'Editor' : 'Viewer'
-                }}</span>
             </span>
-            <span class="list-owner">{{
-                isOwner ? 'Me' : document.owner?.displayName || 'Unknown'
-            }}</span>
             <span class="list-dates">
                 <span>Edited {{ document.updatedAt | relativeTime }}</span>
                 <span>Created {{ document.createdAt | date: 'mediumDate' }}</span>

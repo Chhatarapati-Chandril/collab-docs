@@ -35,8 +35,9 @@ article {
 }
 .doc-card-grid {
     height: 100%;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 15%, transparent);
+    border-radius: 16px;
+    box-shadow: 0 4px 12px #00000005;
     background: var(--mat-sys-surface-container-lowest);
     transition:
         border-color 120ms ease,
@@ -58,7 +59,7 @@ article {
         position: absolute;
         top: 8px;
         right: 8px;
-        border: 1px solid var(--mat-sys-outline-variant);
+        border: 1px solid color-mix(in srgb, var(--mat-sys-outline) 20%, transparent);
     }
 }
 
@@ -67,10 +68,20 @@ article {
     display: grid;
     place-items: center;
     width: 100%;
-    aspect-ratio: 1.9;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
-    background-image: radial-gradient(circle at 20% 25%, #ffffff55, transparent 70%);
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    background-image:
+        linear-gradient(135deg, #ffffff66, transparent),
+        radial-gradient(#0000000d 1px, transparent 1px);
+    background-size:
+        auto,
+        12px 12px;
+    border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline) 10%, transparent);
+}
+:host-context([data-theme='dark']) .card-preview {
+    background-image:
+        linear-gradient(135deg, #ffffff1a, transparent),
+        radial-gradient(#ffffff0d 1px, transparent 1px);
 }
 .doc-cover-image {
     width: 100%;
@@ -79,35 +90,32 @@ article {
     inset: 0;
     object-fit: cover;
 }
-.paper-preview {
-    width: 70px;
-    height: 84px;
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: 3px;
-    border-radius: 5px;
-    background: var(--mat-sys-surface-container-lowest);
-    color: var(--mat-sys-primary);
-    box-shadow: 0 4px 12px #0002;
-    mat-icon {
-        font-size: 24px;
-    }
-}
 .doc-watermark {
     font-family: 'Fraunces', Georgia, serif;
-    font-size: 25px;
+    font-size: 80px;
     line-height: 1;
-    font-weight: 600;
+    font-weight: 700;
+    color: var(--mat-sys-on-surface);
+    opacity: 0.15;
+}
+.doc-default-icon {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+    color: var(--mat-sys-on-surface);
+    opacity: 0.2;
 }
 .card-strip {
     display: flex;
     flex-direction: column;
     flex: 1;
     width: 100%;
-    padding: 16px;
+    padding: 20px;
     box-sizing: border-box;
-    gap: 6px;
+    gap: 8px;
 }
 .doc-title,
 .list-title {
@@ -116,23 +124,12 @@ article {
     font-weight: 600;
     overflow-wrap: anywhere;
 }
-.ownership {
-    display: flex;
-    margin: 2px 0 4px;
-}
-.permission-chip {
-    align-self: start;
-    width: fit-content;
-    border-radius: 5px;
-    background: var(--mat-sys-secondary-container);
-    color: var(--mat-sys-on-secondary-container);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.5;
-    padding: 2px 7px;
+.doc-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .doc-meta,
-.list-owner,
 .list-dates {
     color: var(--mat-sys-on-surface-variant);
     font-size: 13px;
@@ -140,6 +137,18 @@ article {
     overflow-wrap: anywhere;
 }
 
+.doc-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    mat-icon {
+        color: var(--mat-sys-primary);
+        font-size: 16px;
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
+    }
+}
 .doc-card-list {
     display: grid;
     align-items: center;
@@ -152,7 +161,7 @@ article {
     }
     .document-open {
         display: grid;
-        grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr);
+        grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.2fr);
         align-items: center;
         gap: 12px;
         padding: 12px 0;
@@ -171,7 +180,7 @@ article {
     place-items: center;
     border-radius: 8px;
     overflow: hidden;
-    color: #26344a;
+    color: var(--mat-sys-on-surface);
     img {
         width: 100%;
         height: 100%;
@@ -185,6 +194,12 @@ article {
     min-width: 0;
 }
 @media (max-width: 620px) {
+    .doc-title {
+        white-space: normal;
+    }
+    .card-strip {
+        padding: 16px;
+    }
     .doc-card-list {
         padding: 0 8px;
         gap: 4px;
@@ -196,10 +211,9 @@ article {
     .list-avatar {
         width: 38px;
         height: 38px;
-        grid-row: span 3;
+        grid-row: span 2;
         align-self: start;
     }
-    .list-owner,
     .list-dates {
         grid-column: 2;
     }

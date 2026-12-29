@@ -130,13 +130,23 @@ describe('Rendered document dashboard', () => {
         refresh();
         await render();
         expect(titles()).toEqual(['Shared document', 'My document']);
-        expect(host.textContent).toContain('Viewer');
+        expect(host.querySelector('.doc-meta')?.textContent).toContain('Edited');
+        expect(host.querySelector('.card-strip')?.textContent).not.toMatch(
+            /Viewer|Owner|Shared by|Owned by/,
+        );
         toggle('Owned by me');
         fixture.detectChanges();
         expect(titles()).toEqual(['My document']);
         toggle('Shared with me');
         fixture.detectChanges();
         expect(titles()).toEqual(['Shared document']);
+        host.querySelector<HTMLButtonElement>('.document-actions')!.click();
+        await render();
+        const actions = Array.from(document.body.querySelectorAll('[role="menuitem"]'), (el) =>
+            el.textContent?.trim(),
+        );
+        expect(actions).toHaveLength(1);
+        expect(actions[0]).toContain('Make a copy');
         host.querySelector<HTMLElement>('.document-open')!.click();
         expect(navigate).toHaveBeenCalledExactlyOnceWith(['/editor', 'shared']);
     });

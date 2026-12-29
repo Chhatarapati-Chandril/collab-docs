@@ -1,35 +1,55 @@
 <div class="content-container">
     <header class="home-toolbar">
-        <div>
-            <p class="eyebrow">Your workspace</p>
-            <h1 class="page-title">Documents</h1>
-            <p class="subtitle">Find, create and collaborate on your documents.</p>
-        </div>
-        <div class="create-action">
-            <button
-                mat-flat-button
-                color="primary"
-                [matMenuTriggerFor]="newDocMenu"
-                class="new-doc-btn"
+        <h1 class="page-title">Documents</h1>
+        <div class="toolbar-actions">
+            <mat-button-toggle-group
+                aria-label="Document ownership"
+                [value]="filterSig()"
+                (change)="filterSig.set($event.value)"
+                class="filter-group"
             >
-                <mat-icon>add</mat-icon>
-                <span>New document</span>
-                <mat-icon class="dropdown-chevron">arrow_drop_down</mat-icon>
-            </button>
+                <mat-button-toggle value="all">All</mat-button-toggle>
+                <mat-button-toggle value="owned">Owned by me</mat-button-toggle>
+                <mat-button-toggle value="shared">Shared with me</mat-button-toggle>
+            </mat-button-toggle-group>
+            <mat-button-toggle-group
+                aria-label="Document view"
+                [value]="viewModeSig()"
+                (change)="setViewMode($event.value)"
+                class="view-mode-group"
+            >
+                <mat-button-toggle value="grid" aria-label="Grid view"
+                    ><mat-icon>grid_view</mat-icon></mat-button-toggle
+                >
+                <mat-button-toggle value="list" aria-label="List view"
+                    ><mat-icon>view_list</mat-icon></mat-button-toggle
+                >
+            </mat-button-toggle-group>
+            <div class="create-action">
+                <button
+                    mat-flat-button
+                    color="primary"
+                    [matMenuTriggerFor]="newDocMenu"
+                    class="new-doc-btn"
+                >
+                    <mat-icon>add</mat-icon>
+                    <span>New document</span>
+                    <mat-icon class="dropdown-chevron">arrow_drop_down</mat-icon>
+                </button>
 
-            <mat-menu #newDocMenu="matMenu" class="new-doc-menu">
-                <button mat-menu-item (click)="onCreateBlank()">
-                    <mat-icon>note_add</mat-icon>
-                    <span>Blank document</span>
-                </button>
-                <button mat-menu-item (click)="onCreateWithCover()">
-                    <mat-icon>image</mat-icon>
-                    <span>Document with cover</span>
-                </button>
-            </mat-menu>
+                <mat-menu #newDocMenu="matMenu" class="new-doc-menu">
+                    <button mat-menu-item (click)="onCreateBlank()">
+                        <mat-icon>note_add</mat-icon>
+                        <span>Blank document</span>
+                    </button>
+                    <button mat-menu-item (click)="onCreateWithCover()">
+                        <mat-icon>image</mat-icon>
+                        <span>Document with cover</span>
+                    </button>
+                </mat-menu>
+            </div>
         </div>
     </header>
-
     <section class="discovery" aria-label="Find documents">
         <div class="search-field">
             <mat-icon aria-hidden="true">search</mat-icon>
@@ -46,47 +66,19 @@
                 </button>
             }
         </div>
-        <div class="toolbar-actions">
-            <mat-button-toggle-group
-                aria-label="Document ownership"
-                [value]="filterSig()"
-                (change)="filterSig.set($event.value)"
-                class="filter-group"
+        <label class="sort-control"
+            >Sort by
+            <select
+                aria-label="Sort documents"
+                [value]="sort()"
+                (change)="sort.set($any($event.target).value)"
             >
-                <mat-button-toggle value="all">All</mat-button-toggle>
-                <mat-button-toggle value="owned">Owned by me</mat-button-toggle>
-                <mat-button-toggle value="shared">Shared with me</mat-button-toggle>
-            </mat-button-toggle-group>
-            <div class="view-controls">
-                <label class="sort-control"
-                    >Sort by
-                    <select
-                        aria-label="Sort documents"
-                        [value]="sort()"
-                        (change)="sort.set($any($event.target).value)"
-                    >
-                        <option value="updated">Recently edited</option>
-                        <option value="created">Newest created</option>
-                        <option value="title">Title A–Z</option>
-                    </select>
-                </label>
-                <mat-button-toggle-group
-                    aria-label="Document view"
-                    [value]="viewModeSig()"
-                    (change)="setViewMode($event.value)"
-                    class="view-mode-group"
-                >
-                    <mat-button-toggle value="grid" aria-label="Grid view"
-                        ><mat-icon>grid_view</mat-icon></mat-button-toggle
-                    >
-                    <mat-button-toggle value="list" aria-label="List view"
-                        ><mat-icon>view_list</mat-icon></mat-button-toggle
-                    >
-                </mat-button-toggle-group>
-            </div>
-        </div>
+                <option value="updated">Recently edited</option>
+                <option value="created">Newest created</option>
+                <option value="title">Title A–Z</option>
+            </select>
+        </label>
     </section>
-
     @if (isLoading()) {
         <div class="center-spinner" role="status" aria-label="Loading documents">
             <mat-progress-spinner mode="indeterminate" diameter="48" />
@@ -99,7 +91,11 @@
             </div>
         }
         @if (!loadError()) {
-            <p class="result-count" role="status">
+            <p
+                class="result-count"
+                [class.quiet]="!search().trim() && filterSig() === 'all'"
+                role="status"
+            >
                 {{ filteredDocuments().length }} of {{ scopeCounts()[filterSig()] }} documents
             </p>
         }
@@ -130,7 +126,6 @@
                     <div class="list-header">
                         <div class="header-avatar-spacer"></div>
                         <div class="header-col header-title">Name</div>
-                        <div class="header-col header-owner">Owner</div>
                         <div class="header-col header-dates">Dates</div>
                         <div class="header-actions-spacer"></div>
                     </div>

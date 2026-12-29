@@ -16,13 +16,13 @@ product, adding dependencies, or expanding the server API.
 | [Dropbox Paper](https://help.dropbox.com/view-edit/paper-faqs) | Recent and searchable docs | Recent edit order remains the default |
 | [Coda](https://help.coda.io/hc/en-us/articles/39555785830029-Find-docs-in-your-workspace) | Find by title, person or date | Title/owner search and created/edited/title sorting |
 | [Microsoft Word backstage](https://support.microsoft.com/en-us/office/collab-files/start-backstage-with-the-file-tab) | Create vs open existing work | Prominent New document action separate from discovery |
-| [Figma file browser](https://help.figma.com/hc/en-us/articles/14381406380183-Guide-to-the-file-browser), [search](https://help.figma.com/hc/en-us/articles/4422774037271-Search-for-files-folders-and-people) | File tiles and searchable discovery | Compact preview tiles, title and ownership metadata |
+| [Figma file browser](https://help.figma.com/hc/en-us/articles/14381406380183-Guide-to-the-file-browser), [search](https://help.figma.com/hc/en-us/articles/4422774037271-Search-for-files-folders-and-people) | File tiles and searchable discovery | Original desktop preview tiles with concise title and edit timestamp |
 | [Craft navigation](https://support.craft.do/en/introduction/navigation) | Searchable titles, recent ordering | Keep navigation simple; don't add folders without a real model |
 | [Nuclino recent](https://help.nuclino.com/8a23b725-use-the-recent-view), [search](https://help.nuclino.com/c9fac7f0-use-search) | Recent edits, search | Preserve recent ordering while supporting alternative sorts |
 | [Confluence navigation](https://support.atlassian.com/confluence-cloud/docs/what-is-the-new-navigation-in-confluence/), [search](https://support.atlassian.com/confluence-cloud/docs/search-for-pages-and-posts) | Create/find and contextual metadata | Header, discoverable search and explicit filters |
 | [Asana inbox](https://help.asana.com/s/article/inbox) | Read status distinct from work/action | Explicit Mark as read, request status remains actionable |
 | [GitHub notifications](https://docs.github.com/en/subscriptions-and-notifications/how-tos/viewing-and-triaging-notifications/managing-notifications-from-your-inbox) | All/unread/triage | View counts and meaningful filtered-empty screens |
-| [ClickUp Docs Hub](https://help.clickup.com/hc/en-us/articles/14235667017495-Docs-Hub) | Title search, owner and date | Matching readable grid/list metadata |
+| [ClickUp Docs Hub](https://help.clickup.com/hc/en-us/articles/14235667017495-Docs-Hub) | Title search, owner and date | Matching readable grid/list dates |
 | [Slite search](https://slite.com/help/o027EztSWNJhRM/Search) | Search only accessible docs | Filter returned permission-scoped records only |
 | [Slab home](https://help.slab.com/en/articles/7061771-your-slab-home-page), [search](https://help.slab.com/en/articles/3936158-searching-slab-content) | Discovery and recents | Keep default view familiar and predictable |
 | [Airtable home](https://support.airtable.com/articles/6915359572-airtable-home-screen), [gallery](https://support.airtable.com/articles/6624642620-getting-started-with-airtable-gallery-views) | Layout choices and sorting | Explicit layout controls, responsive cards/table |
@@ -45,12 +45,12 @@ Sorting operates on a new array and retains stable input order for equal keys.
 
 ## Concrete improvements
 
-- Separate creation from finding documents; discoverable title/owner search, stable
+- Retain the familiar desktop title/filter/view/create toolbar, original watermark previews, and grid spacing; add a compact search/sort row, with mobile wrapping. Discoverable title/owner search, stable
   sorting, ownership filters, persisted grid/list choice and a result count.
 - Native Open and Actions buttons are siblings, not nested interactive regions.
   Actions remain visible on touch and with keyboard focus; Enter on the menu does
   not navigate. Space or Enter on Open uses native button behavior.
-- Desktop columns become wrapped metadata on narrow screens. Error, initial-empty,
+- Desktop columns become wrapped date metadata on narrow screens. Cards deliberately show title and edited timestamp only, as requested during review; filters handle ownership and list dates retain creation time. Role-gated actions are unchanged. Error, initial-empty,
   shared-empty and filtered-empty states remain distinct; successful creation,
   permission actions and retry behavior are preserved.
 - Navbar routes, account and notification count have accessible names, and theme
