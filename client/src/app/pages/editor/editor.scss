@@ -1,3 +1,5 @@
+@use './editor-desktop-density' as desktopDensity;
+
 :host {
     display: block;
     width: 100%;
@@ -800,3 +802,61 @@
         }
     }
 }
+
+// Touch mode is an alternate presentation of exactly the same Quill toolbar.
+// Desktop and tablet layouts retain the full familiar toolbar.
+.mobile-formatting-toggle {
+    display: none;
+}
+@media (max-width: 640px) {
+    .editor-controls .view-switch {
+        // Paper and Wide both fit the narrow viewport. Preserve the current
+        // local choice for when the viewport becomes wide again.
+        display: none;
+    }
+    .mobile-formatting-toggle {
+        display: inline-flex;
+    }
+    .editor-controls .view-control,
+    .editor-controls .history-button,
+    .document-outline .outline-link,
+    .document-outline .history-button {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    :host ::ng-deep .editor-workspace:not(.mobile-formats-expanded) .ql-toolbar.ql-snow {
+        .secondary-format-group,
+        .secondary-format-control {
+            display: none;
+        }
+    }
+    :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+        button {
+            height: 44px;
+            width: 44px;
+            padding: 10px;
+        }
+        .ql-picker,
+        .ql-picker-label {
+            height: 44px;
+            min-width: 44px;
+        }
+        .ql-picker:not(.ql-color-picker) .ql-picker-item {
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+        }
+        .ql-color-picker .ql-picker-options {
+            width: min(320px, calc(100vw - 16px));
+            max-height: min(260px, 40dvh);
+            overflow-y: auto;
+        }
+        .ql-color-picker .ql-picker-item {
+            width: 36px;
+            height: 36px;
+            margin: 2px;
+        }
+    }
+}
+
+@include desktopDensity.compact;

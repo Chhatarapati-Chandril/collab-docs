@@ -1,0 +1,104 @@
+<section class="demo-frame" aria-labelledby="demo-heading">
+    <header class="demo-header">
+        <div class="demo-brand">
+            <mat-icon aria-hidden="true">description</mat-icon>
+            <h2 id="demo-heading">Team notes</h2>
+            <span class="demo-badge">Local demo</span>
+        </div>
+        @if (state() !== 'ready') {
+            <button
+                type="button"
+                class="demo-start"
+                (click)="activate()"
+                [disabled]="state() === 'loading'"
+            >
+                {{
+                    state() === 'loading'
+                        ? 'Loading…'
+                        : state() === 'error'
+                          ? 'Try again'
+                          : 'Try editing'
+                }}
+                <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            </button>
+        } @else {
+            <button type="button" class="demo-reset" (click)="reset()">
+                <mat-icon aria-hidden="true">restart_alt</mat-icon> Reset
+            </button>
+        }
+    </header>
+    <div
+        #toolbar
+        class="demo-toolbar"
+        role="group"
+        aria-label="Demo text formatting"
+        [hidden]="state() !== 'ready'"
+    >
+        <button class="ql-bold" type="button" title="Bold" aria-label="Bold" aria-pressed="false">
+            <strong>B</strong>
+        </button>
+        <button
+            class="ql-italic"
+            type="button"
+            title="Italic"
+            aria-label="Italic"
+            aria-pressed="false"
+        >
+            <em>I</em>
+        </button>
+        <button
+            class="ql-underline"
+            type="button"
+            title="Underline"
+            aria-label="Underline"
+            aria-pressed="false"
+        >
+            <u>U</u>
+        </button>
+    </div>
+    <div class="demo-collab">
+        <span class="demo-replica"><i></i> You</span>
+        <span class="demo-replica teammate"><i></i> Local teammate</span>
+        <button
+            type="button"
+            class="demo-teammate"
+            [disabled]="teammateEdited() || state() === 'loading'"
+            (click)="tryTeammateEdit()"
+        >
+            <mat-icon aria-hidden="true">{{ teammateEdited() ? 'check' : 'edit' }}</mat-icon>
+            {{ teammateEdited() ? 'Edit merged' : 'Try teammate edit' }}
+        </button>
+    </div>
+    <div class="demo-paper">
+        <p class="preview-kicker">Workspace / Documents</p>
+        @if (state() !== 'ready') {
+            <div class="demo-sample">
+                <p class="preview-title">Make good ideas happen.</p>
+                <p class="preview-subtitle">A little progress, together.</p>
+                <p class="preview-copy">
+                    Every great idea starts with a first draft. Make this one your own.
+                </p>
+                <p class="preview-section">Next steps</p>
+                <ul>
+                    <li>Gather ideas</li>
+                    <li>Write the first draft</li>
+                </ul>
+            </div>
+        }
+        <div #editorHost class="demo-editor" [hidden]="state() !== 'ready'"></div>
+    </div>
+    <footer class="demo-footer" aria-live="polite">
+        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        @if (state() === 'error') {
+            <p role="status">The demo couldn't load. Sign-in still works.</p>
+        } @else {
+            <p>
+                {{
+                    teammateEdited()
+                        ? 'A separate local replica updated your document.'
+                        : 'Try the editor. Your changes stay here and are never saved.'
+                }}
+            </p>
+        }
+    </footer>
+</section>

@@ -9,6 +9,9 @@ import { Maintenance } from '../../core/services/maintenance';
 import { Notifier } from '../../shared/services/notifier';
 import { environment } from '../../../environments/environment';
 import { Login } from './login';
+import { ThemeService } from '../../core/services/theme';
+import { Auth } from '../../core/services/auth';
+import { Router } from '@angular/router';
 
 describe('Normal login SDK after maintenance', () => {
     const active = signal(true);
@@ -80,5 +83,67 @@ describe('Normal login SDK after maintenance', () => {
             'Fixture Google sign-in',
         );
         expect(host.querySelector('.google-retry')).toBeNull();
+    });
+    it('rerenders only when effective theme changes without reinitializing Google', async () => {
+        active.set(false);
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const theme = TestBed.inject(ThemeService);
+        theme.setTheme('light');
+        fixture.detectChanges();
+        expect(renderButton).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.objectContaining({ theme: 'outline' }),
+        );
+        const count = renderButton.mock.calls.length;
+        theme.setTheme('dark');
+        fixture.detectChanges();
+        expect(renderButton).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.objectContaining({ theme: 'filled_blue' }),
+        );
+        expect(renderButton.mock.calls.length).toBe(count + 1);
+        expect(initialize).toHaveBeenCalledTimes(1);
+        theme.setTheme('system');
+        fixture.detectChanges();
+    });
+
+    it('reports loading and failed login, and ignores duplicate credentials while pending', async () => {
+        active.set(false);
+        let resolveSdk!: () => void;
+        load.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                resolveSdk = resolve;
+            }),
+        );
+        const auth = TestBed.inject(Auth);
+        let rejectAuth!: (error: Error) => void;
+        const login = vi.spyOn(auth, 'googleLogin').mockReturnValueOnce(
+            new Promise((_, reject) => {
+                rejectAuth = reject;
+            }),
+        );
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[role=status]')?.textContent).toContain(
+            'Preparing Google sign-in',
+        );
+        resolveSdk();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const callback = initialize.mock.calls[0][0].callback;
+        callback({ credential: 'fixture' });
+        callback({ credential: 'fixture' });
+        fixture.detectChanges();
+        expect(login).toHaveBeenCalledTimes(1);
+        expect(host.querySelector('[role=status]')?.textContent).toContain('Signing you in');
+        rejectAuth(new Error('fixture auth failure'));
+        await vi.waitFor(() => expect(showError).toHaveBeenCalledTimes(1));
+        fixture.detectChanges();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.signingIn()).toBe(false);
     });
 });

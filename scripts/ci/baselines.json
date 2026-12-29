@@ -180,18 +180,25 @@
       "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling single-flights manual retry and suppresses polling while hidden, resumes upon visibility",
       "src/app/core/services/maintenance.spec.ts :: Explicit maintenance state and process-only polling times out an unknown bootstrap check without falsely declaring maintenance",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect applies remote Yjs updates idempotently without echoing them to the server",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect cancels a scheduled notification retry during maintenance",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect cannot let a retired document socket alter the replacement document or its status",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not complete a disconnected socket handshake after refresh",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not complete a superseded handshake with the same socket after shared refresh",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not overwrite concurrent live or acknowledged read changes with an older unread snapshot",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not reset the document retry backoff until pending edits are accepted",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect does not retry a terminal notification refresh rejection or retain the old account badge",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect ignores superseded notification authentication and notifications from a retired account",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect keeps unacknowledged Yjs edits through transient authorization failure and replays after authorized sync",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect never publishes unread data from an in-flight list belonging to a retired account",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect never sends local Yjs updates from a viewer and stops reconnect after document deletion",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect only announces the latest local presence after admission and never relays a remote timeout",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect pauses transport during confirmed maintenance and replays local edits without destroying the Y.Doc",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect reconciles missed unread notifications after a transport reconnect",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect reconnects both namespaces with one refreshed token and no duplicate notification socket",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect requires both synchronized state and authorized session on every connection",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains pending local revisions when an acknowledgement is lost and replays idempotently",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retains the previous unread badge and retries a transient reconnect snapshot on the live socket",
+      "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries a transient notification token-refresh failure without requiring an app reload or new token signal",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect retries an explicit auth rejection once, not a revoked document",
       "src/app/core/services/socket-auth.spec.ts :: Socket authentication on reconnect tears down a document when a different account replaces the active session",
       "src/app/core/utils/http-error.util.spec.ts :: API error extraction extracts structured validation and authorization errors",
@@ -241,8 +248,13 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard searches title and owner within scope, distinguishes no matches and keeps source order immutable when sorting",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo direct teammate action activates a local editor and merges exactly one note",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo does not create an editor until asked, then merges a separate replica and resets",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo ignores late library initialization after destruction",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance reports loading and failed login, and ignores duplicate credentials while pending",
+      "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance rerenders only when effective theme changes without reinitializing Google",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions approves selected viewer permission and renders resolved badge after server success",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a failed denial actionable and reports the API error without marking read",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions keeps a read access request in Needs response and prevents duplicate pending mutations",
@@ -251,9 +263,13 @@
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders failed initial load instead of empty notifications and retries from actual error state",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders previously resolved requests without new mutation controls",
       "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions renders unread access request, marks read once and updates the service counter only on acknowledgement",
+      "src/app/pages/notifications/notifications.spec.ts :: Rendered notifications and access request decisions restores missed notifications in the mounted page without undoing an acknowledged access decision",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing keeps input actionable and old global identity when update fails",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing updates profile only after PATCH and profile refetch; reflects identity globally",
       "src/app/pages/profile/profile.spec.ts :: Rendered profile editing validates input without mutating profile and cancels to original identity",
+      "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries clamps desktop drag at the visible viewport and stops after pointer release",
+      "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries does not drag in narrow or short landscape viewports",
+      "src/app/shared/ai-sidebar/ai-sidebar.spec.ts :: Assistant window viewport and drag boundaries does not start dragging when using a header action",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog renders the caller-provided title and labels",
       "src/app/shared/confirm-dialog/confirm-dialog.spec.ts :: ConfirmDialog returns false on cancel and true on confirmation via button clicks",
       "src/app/shared/maintenance-page/maintenance-page.spec.ts :: Branded maintenance overlay uses a non-dismissable modal, accessible title and manual retry; avoids fake ETA or reload",
@@ -313,6 +329,7 @@
         "src/app/pages/gemini-workspace/gemini-workspace.ts",
         "src/app/pages/home/home.constants.ts",
         "src/app/pages/home/home.ts",
+        "src/app/pages/login/editor-preview/editor-preview.ts",
         "src/app/pages/login/login.ts",
         "src/app/pages/notifications/notifications.constants.ts",
         "src/app/pages/notifications/notifications.ts",
@@ -344,20 +361,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1972,
-          "total": 2829
+          "covered": 2258,
+          "total": 3059
         },
         "branches": {
-          "covered": 1039,
-          "total": 1582
+          "covered": 1172,
+          "total": 1711
         },
         "functions": {
-          "covered": 362,
-          "total": 575
+          "covered": 414,
+          "total": 614
         },
         "lines": {
-          "covered": 1742,
-          "total": 2464
+          "covered": 1997,
+          "total": 2656
         }
       }
     },
@@ -736,5 +753,26 @@
     },
     "observation": "All eight durability cases passed in local and remote runs. All 85 per-file coverage rows were identical except dist/collab/collab.service.js branch percentage (67.16% local versus 66.67% remote); same lines 92.35%, functions 86.21%, uncovered line ranges, aggregate lines 3215/5298 and functions 243/395. Earlier exact local LCOV comparison isolated an intermittently represented hit counter at line 144 (already-evicted cleanup return), despite explicit repeat-cleanup verification. Native V8 coverage counts an extra covered branch range in some runs. No named test or source absent; no runtime or test changes.",
     "policy": "Require both >=421 covered counters and >=421/743 (56.66%), the worst actual combined observation. Strictly stronger than every inherited durability branch floor, including #50 413/736 (56.11%); a single lost covered counter or a poorer ratio still fails. No other metric or identity changes; not a retry-to-green policy."
+  },
+  "editorTouchViewportMeasurement": {
+    "base": "5e3036f55303988d859ce4323d1ad4dad921297e",
+    "observation": "Three rendered assistant viewport/drag tests and one required Chromium mobile touch/desktop wheel/short assistant journey added. All 100 prior frontend identities and eight prior browser journeys retained; old floors raised. Independent observed actual 844x390 candidate assistant y=-76, header unreachable, fixed by short viewport bounds. Two independent final frontend runs reproduced exact 1744/2565 statements, 869/1394 branches, 308/519 functions and 1555/2252 lines."
+  },
+  "editorDesktopDensityMeasurement": {
+    "base": "9d6ebf981b5a05ce39ccd8b394b89956d97c112c",
+    "observation": "Desktop-only stylesheet/template layout; all 103 frontend identities and exact coverage counters unchanged: 1744/2565 statements, 869/1394 branches, 308/519 functions, 1555/2252 lines. One additional required real Chromium workflow verifies long title, five actual awareness clients, dark/light, outline open/closed, compact 1440/1280 and fallback 1152/1024, focus order and persisted edit. No coverage floor or prior identity relaxed."
+  },
+  "modernizationFinalFollowupsMeasurement": {
+    "base": "0a7d8c81178549009a662d95e536ebd719ee5f02",
+    "inputs": {
+      "56": "70c6d96b1e1fb55bcbb58372699582e674da7470",
+      "57": "054ebe150860d41d6c6113386f6f1455e5ed899b",
+      "58": "e6b43edee1a050fd7baa37fbd01b5efcff466bb3",
+      "59": "9d6ebf981b5a05ce39ccd8b394b89956d97c112c",
+      "61": "cde9bfc14e4b8029a5617e5ee2dd90b47fa4699a",
+      "62": "add72572f132b418ffe6d52ee78d4b1bbfec8c65",
+      "63": "ad8f73a7c2ee188668efc6255ed06f40eefb07da"
+    },
+    "observation": "All seven exact followup inputs independently passed strict CI. Final stage2 retains all stage1 source/test identities and stronger focus-return requirements in active desktop context plus separate touch context. Actual local frontend reports from before and after isolated cloud reconstruction on Node 24.24.0 matched exact 144-test counters. Backend and PostgreSQL 17.12 reran fully and matched stage1 local coverage; retained all backend floors including the evidence-based durability 421/743 and min_covered 421 (actual 422/744). Frontend ratios increased from genuine merged measurements. Browser manifest is the exact union of 17 names, with existing journeys strengthened, not replaced by omissions. 236 product tests mandatory. Full final real Chromium and PostgreSQL run passed all 17 journeys (7.9 minutes), including the active desktop and touch contexts and the recovered notification keyboard action with genuine PATCH acknowledgement. The first combined browser run exposed the stale article Enter locator inherited from the recovery PR; the semantic Mark as read button is now focused and activated instead, without removing the keyboard assertion."
   }
 }

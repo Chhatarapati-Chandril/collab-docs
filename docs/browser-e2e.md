@@ -10,7 +10,7 @@ Required workflow manifest:
 
 - Workspace sends two synthetic AI responses through the real authorized SSE endpoint, appends once without an editor and once with two live editor tabs, checks both replicas, disables repeat append, and independently checks exact PostgreSQL checkpoint content.
 
-- Workspace title/owner discovery, title sorting, keyboard document action isolation and focus return, 390px light/320px dark grid and list reflow, native Space to open, and actual notification read/pending/deny flows.
+- Workspace title/owner discovery and sorting, long-title laptop reflow, keyboard document action isolation and focus return, explicit/system theme consistency, touch-first 390px light/320px dark grid and list reflow, native Space to open, and actual notification read/pending/deny flows.
 
 - An owner sharing at a 320 CSS-pixel viewport can reach labeled invitation and access controls without horizontal clipping, invite a viewer, see both real collaborators with readable avatars, change access to Editor live, and close the dialog with Escape returning focus to the trigger. The fixture checks browser-computed avatar contrast, actual layout bounds and real backend permissions.
 - The editor canvas switches local width modes, navigates actual heading outline, escapes the keyboard writing area, keeps toolbar and assistant usable at 320/390px, and emits no document update for view changes.
@@ -18,6 +18,14 @@ Required workflow manifest:
 - Two active editor tabs exercise a real assistant response, relative selection movement after a peer prefix insertion, and refusal to apply a stale selection after an interior edit.
 - Native print preview uses real document content, generates multi-page A4 PDF in Chromium, preserves the persisted snapshot, refuses external media, retains readable inline raster images, restores focus on Escape, fits a narrow viewport, and closes on role change/revocation. The maintenance journey also verifies preview closure.
 - Actual Engine.IO transport interruption: the editor remains editable offline; unacknowledged changes are retained, replay exactly once after authorized reconnection, presence returns, and persisted content is verified.
+
+- A touch-emulated mobile browser verifies 44px primary controls, actual font/bold editing with compact/expanded toolbar, real touch scrolling and persisted text; a desktop browser scrolls using its wheel without scrolling the outer page. Short landscape/desktop/mobile assistant controls remain reachable.
+
+- Wide desktop Chrome uses one document-action/view row at 1280/1440 CSS pixels with five actual collaborator avatars and a long title, while light/dark 1152/1024 retain the stacked fallback. Verify keyboard focus order, actual edit/checkpoint, title control and assistant behavior.
+
+- A real notification authorization outage/reconnect restores missed durable notifications and unread state in the mounted inbox without duplicate refresh or stale-account events.
+- Login reflows across desktop and touch viewports, follows system theme and reduced motion, keeps the Google button within its bounds, and suppresses duplicate authentication callbacks.
+- The interactive login demonstration uses two local Yjs replicas: actual rich text edits converge, reset clears the local demo, and no document persistence or WebSocket request is made.
 
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 

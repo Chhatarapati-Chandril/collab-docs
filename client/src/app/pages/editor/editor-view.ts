@@ -137,7 +137,17 @@ const VALUES: Record<string, string> = {
 
 /** Give Quill's generated icon controls discernible names; preserve its native handlers. */
 export function labelFormattingControls(toolbar: HTMLElement): () => void {
+    toolbar.setAttribute('id', 'document-formatting-toolbar');
     toolbar.setAttribute('role', 'group');
+    // Use the original Quill controls at every width. Compact touch mode hides
+    // secondary groups only, not any editor feature or stored format.
+    for (const group of toolbar.querySelectorAll<HTMLElement>('.ql-formats')) {
+        const primary = group.querySelector('.ql-header, .ql-bold, .ql-list');
+        group.classList.toggle('secondary-format-group', !primary);
+    }
+    toolbar
+        .querySelectorAll('.ql-strike, .ql-list:not([value=bullet])')
+        .forEach((control) => control.classList.add('secondary-format-control'));
     toolbar.setAttribute('aria-label', 'Document formatting controls');
     const pickers = toolbar.querySelectorAll<HTMLElement>('.ql-picker');
     pickers.forEach((picker) => {

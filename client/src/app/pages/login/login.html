@@ -1,5 +1,6 @@
 <main class="login-wrapper">
-    <div class="theme-toggle-container">
+    <header class="login-header">
+        <div class="logo">CollabDocs</div>
         <mat-button-toggle-group
             [value]="themeService.themeSig()"
             (change)="themeService.setTheme($event.value)"
@@ -17,85 +18,35 @@
                 ><mat-icon>brightness_auto</mat-icon></mat-button-toggle
             >
         </mat-button-toggle-group>
-    </div>
+    </header>
     <div class="login-left">
-        <div class="logo">CollabDocs</div>
         <div class="hero-content">
             <h1 class="hero-headline">Write together, in real time.</h1>
             <p class="hero-tagline">Real-time collaborative documents, built for teams.</p>
         </div>
         <div class="login-card">
-            <div id="googleButtonContainer"></div>
+            <h2>Sign in to your workspace</h2>
+            <div
+                #googleButton
+                id="googleButtonContainer"
+                [inert]="signingIn()"
+                [class.pending]="!googleReady() || googleLoadFailed()"
+            ></div>
             @if (googleLoadFailed()) {
+                <p class="login-status" role="status">
+                    Google sign-in couldn't load. Please try again.
+                </p>
                 <button type="button" class="google-retry" (click)="initializeGoogle()">
                     Retry Google sign-in
                 </button>
+            } @else if (signingIn()) {
+                <p class="login-status" role="status">Signing you in…</p>
+            } @else if (!googleReady()) {
+                <p class="login-status" role="status">Preparing Google sign-in…</p>
             }
         </div>
     </div>
-    <div class="login-right" aria-hidden="true">
-        <div class="animation-scene">
-            <div class="spotlight"></div>
-
-            <div class="glass-panel glass-panel-back"></div>
-
-            <div class="glass-panel glass-panel-front">
-                <div class="panel-header">
-                    <div class="dot red"></div>
-                    <div class="dot yellow"></div>
-                    <div class="dot green"></div>
-                </div>
-                <div class="panel-body">
-                    <div class="skeleton-line skeleton-title"></div>
-                    <div class="skeleton-line w-100"></div>
-                    <div class="skeleton-line w-85"></div>
-                    <div class="skeleton-line w-90"></div>
-
-                    <div class="cursor-wrapper cursor-1">
-                        <div class="cursor-arrow" [style.color]="getColorForUser('alice')">
-                            <svg
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                xmlns="http://www.w3.org/2000/svg"
-                            >
-                                <path
-                                    d="M4 2L20 12L12 14L10 22L4 2Z"
-                                    stroke="white"
-                                    stroke-width="2"
-                                    stroke-linejoin="round"
-                                />
-                            </svg>
-                        </div>
-                        <div class="cursor-tag" [style.background-color]="getColorForUser('alice')">
-                            Alice
-                        </div>
-                    </div>
-
-                    <div class="cursor-wrapper cursor-2">
-                        <div class="cursor-arrow" [style.color]="getColorForUser('bob')">
-                            <svg
-                                width="24"
-                                height="24"
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                xmlns="http://www.w3.org/2000/svg"
-                            >
-                                <path
-                                    d="M4 2L20 12L12 14L10 22L4 2Z"
-                                    stroke="white"
-                                    stroke-width="2"
-                                    stroke-linejoin="round"
-                                />
-                            </svg>
-                        </div>
-                        <div class="cursor-tag" [style.background-color]="getColorForUser('bob')">
-                            Bob
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+    <aside class="login-right" aria-label="Interactive editor preview">
+        <app-login-editor-preview />
+    </aside>
 </main>

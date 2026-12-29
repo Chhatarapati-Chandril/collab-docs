@@ -1,3 +1,5 @@
+@use './doc-card.mobile' as mobile;
+
 :host {
     display: block;
     min-width: 0;
@@ -70,18 +72,15 @@ article {
     width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
+    // ThemeService uses either the explicit data-theme or the browser's
+    // system preference. The existing global tokens cover both dark paths.
     background-image:
-        linear-gradient(135deg, #ffffff66, transparent),
-        radial-gradient(#0000000d 1px, transparent 1px);
+        var(--doc-card-glass-grad, linear-gradient(135deg, #ffffff66, transparent)),
+        var(--doc-card-glass-dots, radial-gradient(#0000000d 1px, transparent 1px));
     background-size:
         auto,
         12px 12px;
     border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-outline) 10%, transparent);
-}
-:host-context([data-theme='dark']) .card-preview {
-    background-image:
-        linear-gradient(135deg, #ffffff1a, transparent),
-        radial-gradient(#ffffff0d 1px, transparent 1px);
 }
 .doc-cover-image {
     width: 100%;
@@ -193,31 +192,39 @@ article {
     gap: 3px;
     min-width: 0;
 }
-@media (max-width: 620px) {
-    .doc-title {
-        white-space: normal;
-    }
-    .card-strip {
-        padding: 16px;
-    }
-    .doc-card-list {
-        padding: 0 8px;
-        gap: 4px;
-        .document-open {
-            grid-template-columns: 38px minmax(0, 1fr);
-            gap: 5px 8px;
+// Desktop card polish keeps the original aspect ratio, title and timestamp.
+@media (min-width: 761px) {
+    .doc-card-grid {
+        border-color: color-mix(in srgb, var(--mat-sys-outline) 28%, transparent);
+        box-shadow: 0 1px 3px color-mix(in srgb, var(--mat-sys-shadow) 6%, transparent);
+        .document-actions {
+            background: color-mix(
+                in srgb,
+                var(--mat-sys-surface-container-lowest) 90%,
+                transparent
+            );
+            border-color: color-mix(in srgb, var(--mat-sys-outline) 24%, transparent);
         }
     }
-    .list-avatar {
-        width: 38px;
-        height: 38px;
-        grid-row: span 2;
-        align-self: start;
-    }
-    .list-dates {
-        grid-column: 2;
+    .doc-card-grid:hover,
+    .doc-card-grid:focus-within {
+        border-color: var(--mat-sys-primary);
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--mat-sys-shadow) 12%, transparent);
     }
 }
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .doc-card-grid {
+        transition:
+            transform 160ms ease,
+            border-color 120ms ease,
+            box-shadow 160ms ease;
+        &:hover {
+            transform: translateY(-2px);
+        }
+    }
+}
+@include mobile.rules;
+
 @media (prefers-reduced-motion: reduce) {
     .doc-card-grid {
         transition: none;

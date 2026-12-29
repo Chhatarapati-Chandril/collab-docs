@@ -26,15 +26,20 @@
                         <button
                             type="button"
                             class="doc-title editable"
-                            title="Rename document"
+                            [attr.title]="
+                                'Rename document: ' +
+                                (document()!.title || EDITOR_CONSTANTS.defaultTitle)
+                            "
                             (click)="startTitleEdit()"
                         >
                             {{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}
                         </button>
                     } @else {
-                        <span class="doc-title">{{
-                            document()!.title || EDITOR_CONSTANTS.defaultTitle
-                        }}</span>
+                        <span
+                            class="doc-title"
+                            [attr.title]="document()!.title || EDITOR_CONSTANTS.defaultTitle"
+                            >{{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}</span
+                        >
                     }
                 }
                 <span class="document-context">Document workspace</span>
@@ -213,6 +218,20 @@
                         Wide
                     </button>
                 </div>
+                @if (canEdit()) {
+                    <button
+                        type="button"
+                        class="view-control mobile-formatting-toggle"
+                        [class.selected]="mobileFormatsExpanded()"
+                        aria-label="More formatting options"
+                        [attr.aria-expanded]="mobileFormatsExpanded()"
+                        aria-controls="document-formatting-toolbar"
+                        (click)="mobileFormatsExpanded.set(!mobileFormatsExpanded())"
+                    >
+                        <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                        {{ mobileFormatsExpanded() ? 'Less' : 'More' }}
+                    </button>
+                }
                 <span class="continuous-note">Continuous view</span>
             </div>
             <div class="history-controls" role="group" aria-label="Editing history">
@@ -236,7 +255,6 @@
                 >
                     <mat-icon>redo</mat-icon>
                 </button>
-                <span class="editor-keyboard-hint">Esc to toolbar</span>
             </div>
         </div>
 
@@ -244,6 +262,7 @@
             aria-label="Document workspace"
             class="editor-workspace"
             [class.wide-canvas]="wideCanvas()"
+            [class.mobile-formats-expanded]="mobileFormatsExpanded()"
             [class.is-read-only]="!canEdit()"
         >
             @if (outlineOpen()) {
@@ -303,6 +322,7 @@
             @if (pendingChanges()) {
                 <span class="pending-notice">Edits waiting for the live session</span>
             }
+            <span class="editor-keyboard-hint">Esc to toolbar</span>
             <span class="footer-note">Continuous canvas • no fixed page breaks</span>
         </footer>
 

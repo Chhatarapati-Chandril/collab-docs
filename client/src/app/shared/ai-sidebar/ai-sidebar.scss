@@ -820,3 +820,25 @@
         }
     }
 }
+
+// A landscape phone or short desktop browser is not a tall desktop viewport.
+// Do not let the former 440px minimum place close/maximize above the screen.
+@media (max-height: 560px) {
+    .gemini-floating-window {
+        bottom: 8px !important;
+        min-height: 0;
+        height: min(600px, calc(100dvh - 16px)) !important;
+        max-height: calc(100dvh - 16px);
+        transform: none !important;
+        resize: none;
+        &.maximized {
+            top: 8px !important;
+            bottom: 8px !important;
+            height: calc(100dvh - 16px) !important;
+        }
+    }
+    .window-header {
+        cursor: default;
+        touch-action: auto;
+    }
+}

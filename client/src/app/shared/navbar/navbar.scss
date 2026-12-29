@@ -9,7 +9,7 @@
     height: var(--app-navbar-height, 52px);
     min-height: var(--app-navbar-height, 52px) !important;
     max-height: var(--app-navbar-height, 52px);
-    box-shadow: 0 1px 2px var(--mat-sys-shadow, rgba(0, 0, 0, 0.08));
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--mat-sys-shadow, #000) 9%, transparent);
 }
 
 .brand {

@@ -16,6 +16,22 @@ import { Collab } from './collab';
 import { Maintenance, MAINTENANCE_HEADER } from './maintenance';
 import { Notifications } from './notifications';
 import { environment } from '../../../environments/environment';
+import { AppNotification } from '../models/notification.model';
+
+function notice(id: string, isRead = false): AppNotification {
+    return {
+        id,
+        type: 'PERMISSION_CHANGED',
+        docId: 'doc',
+        fromUserId: 'peer',
+        toUserId: 'user',
+        isRead,
+        meta: null,
+        createdAt: '2026-01-01T00:00:00Z',
+        document: { id: 'doc', title: 'Synthetic document' },
+        fromUser: { id: 'peer', displayName: 'Peer', email: 'peer@example.invalid' },
+    };
+}
 
 function token(exp: number): string {
     return `header.${btoa(JSON.stringify({ exp }))}.signature`;
@@ -567,6 +583,205 @@ describe('Socket authentication on reconnect', () => {
         late(notice);
         expect(notifications.unreadCount()).toBe(0);
         sockets[1].handlers.get('notification')!(notice);
+        expect(notifications.unreadCount()).toBe(1);
+    });
+    it('retries a transient notification token-refresh failure without requiring an app reload or new token signal', async () => {
+        vi.useFakeTimers();
+        try {
+            const existing = auth.accessToken;
+            notifications.connectSocket(existing!);
+            const socket = sockets[0];
+            socket.handshake(vi.fn());
+            http.expectOne(`${environment.apiUrl}/auth/refresh`).flush(
+                {},
+                { status: 503, statusText: 'Temporary database outage' },
+            );
+            await vi.advanceTimersByTimeAsync(0);
+            expect(auth.accessToken).toBe(existing);
+            expect(socket.connect).toHaveBeenCalledTimes(1);
+
+            await vi.advanceTimersByTimeAsync(999);
+            expect(socket.connect).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(socket.connect).toHaveBeenCalledTimes(2);
+            const next = vi.fn();
+            socket.handshake(next);
+            http.expectOne(`${environment.apiUrl}/auth/refresh`).flush(
+                {},
+                { status: 429, statusText: 'Retry later' },
+            );
+            await vi.advanceTimersByTimeAsync(0);
+            await vi.advanceTimersByTimeAsync(1999);
+            expect(socket.connect).toHaveBeenCalledTimes(2);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(socket.connect).toHaveBeenCalledTimes(3);
+
+            socket.handshake(next);
+            http.expectOne(`${environment.apiUrl}/auth/refresh`).flush({
+                data: { accessToken: fresh },
+            });
+            http.expectOne(`${environment.apiUrl}/users/me`).flush({ data: { id: 'user' } });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(next).toHaveBeenCalledExactlyOnceWith({ token: fresh });
+            socket.handlers.get('connect')!();
+            const request = http.expectOne(`${environment.apiUrl}/notifications`);
+            request.flush({ data: [notice('missed')] });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(notifications.unreadCount()).toBe(1);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('reconciles missed unread notifications after a transport reconnect', async () => {
+        notifications.connectSocket(auth.accessToken!);
+        const socket = sockets[0];
+        const initial = notifications.getNotifications();
+        http.expectOne(`${environment.apiUrl}/notifications`).flush({ data: [notice('first')] });
+        await initial;
+        expect(notifications.unreadCount()).toBe(1);
+        socket.handlers.get('connect')?.();
+        socket.handlers.get('disconnect')!('transport close');
+        socket.handlers.get('connect')?.();
+        http.expectOne(`${environment.apiUrl}/notifications`).flush({
+            data: [notice('missed'), notice('first')],
+        });
+        await turn();
+        expect(notifications.unreadCount()).toBe(2);
+    });
+
+    it('does not overwrite concurrent live or acknowledged read changes with an older unread snapshot', async () => {
+        const initial = notifications.getNotifications();
+        http.expectOne(`${environment.apiUrl}/notifications`).flush({ data: [notice('first')] });
+        await initial;
+        notifications.connectSocket(auth.accessToken!);
+        const snapshot = notifications.getNotifications();
+        const request = http.expectOne(`${environment.apiUrl}/notifications`);
+        sockets[0].handlers.get('notification')!(notice('live'));
+        const marking = notifications.markAsRead('first');
+        http.expectOne(`${environment.apiUrl}/notifications/first/read`).flush({
+            data: notice('first', true),
+        });
+        await marking;
+        request.flush({ data: [notice('first')] });
+        expect(await snapshot).toEqual([notice('live'), notice('first', true)]);
+        expect(notifications.unreadCount()).toBe(1);
+        sockets[0].handlers.get('notification')!(notice('live'));
+        expect(notifications.unreadCount()).toBe(1);
+    });
+    it('cancels a scheduled notification retry during maintenance', async () => {
+        vi.useFakeTimers();
+        try {
+            TestBed.tick();
+            notifications.connectSocket(auth.accessToken!);
+            const socket = sockets[0];
+            socket.handshake(vi.fn());
+            http.expectOne(`${environment.apiUrl}/auth/refresh`).flush(
+                {},
+                { status: 503, statusText: 'Temporary outage' },
+            );
+            await vi.advanceTimersByTimeAsync(0);
+            const maintenance = TestBed.inject(Maintenance);
+            maintenance.observeError(
+                new HttpErrorResponse({
+                    status: 503,
+                    headers: new HttpHeaders({ [MAINTENANCE_HEADER]: 'true' }),
+                }),
+            );
+            TestBed.tick();
+            await vi.advanceTimersByTimeAsync(60000);
+            expect(socket.connect).toHaveBeenCalledTimes(1);
+            expect(socket.removeAllListeners).toHaveBeenCalledTimes(1);
+            http.expectNone(`${environment.apiUrl}/auth/refresh`);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('does not retry a terminal notification refresh rejection or retain the old account badge', async () => {
+        vi.useFakeTimers();
+        try {
+            TestBed.tick();
+            notifications.connectSocket(auth.accessToken!);
+            const socket = sockets[0];
+            socket.handlers.get('notification')!(notice('old-account'));
+            expect(notifications.unreadCount()).toBe(1);
+            socket.handshake(vi.fn());
+            http.expectOne(`${environment.apiUrl}/auth/refresh`).flush(
+                {},
+                { status: 401, statusText: 'Expired refresh session' },
+            );
+            await vi.advanceTimersByTimeAsync(0);
+            TestBed.tick();
+            expect(auth.accessToken).toBeNull();
+            expect(notifications.unreadCount()).toBe(0);
+            expect(socket.removeAllListeners).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(60000);
+            expect(socket.connect).toHaveBeenCalledTimes(1);
+            http.expectNone(`${environment.apiUrl}/auth/refresh`);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('retains the previous unread badge and retries a transient reconnect snapshot on the live socket', async () => {
+        vi.useFakeTimers();
+        const recovered = vi.fn();
+        const subscription = notifications.recoveredNotifications$.subscribe(recovered);
+        try {
+            const initial = notifications.getNotifications();
+            // Two simultaneous UI requests use one authenticated snapshot.
+            expect(notifications.getNotifications()).toBe(initial);
+            http.expectOne(`${environment.apiUrl}/notifications`).flush({
+                data: [notice('first')],
+            });
+            await initial;
+            notifications.connectSocket(auth.accessToken!);
+            const socket = sockets[0];
+            socket.handlers.get('connect')!();
+            socket.handlers.get('disconnect')!('transport close');
+            socket.handlers.get('connect')!();
+            http.expectOne(`${environment.apiUrl}/notifications`).flush(
+                {},
+                { status: 503, statusText: 'Unavailable' },
+            );
+            await vi.advanceTimersByTimeAsync(0);
+            expect(notifications.unreadCount()).toBe(1);
+            expect(recovered).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(999);
+            http.expectNone(`${environment.apiUrl}/notifications`);
+            await vi.advanceTimersByTimeAsync(1);
+            const snapshot = [notice('missed'), notice('first')];
+            http.expectOne(`${environment.apiUrl}/notifications`).flush({ data: snapshot });
+            await vi.advanceTimersByTimeAsync(0);
+            expect(notifications.unreadCount()).toBe(2);
+            expect(recovered).toHaveBeenCalledExactlyOnceWith(snapshot);
+            expect(socket.connect).toHaveBeenCalledTimes(1); // transport unaffected
+        } finally {
+            subscription.unsubscribe();
+            vi.useRealTimers();
+        }
+    });
+
+    it('never publishes unread data from an in-flight list belonging to a retired account', async () => {
+        TestBed.tick();
+        const pending = notifications.getNotifications();
+        const request = http.expectOne(`${environment.apiUrl}/notifications`);
+        const rejected = expect(pending).rejects.toThrow('Session changed');
+        const login = auth.googleLogin('another-user');
+        http.expectOne(`${environment.apiUrl}/auth/google`).flush({
+            data: { accessToken: fresh, user: { id: 'replacement' } },
+        });
+        await login;
+        TestBed.tick();
+        request.flush({ data: [notice('private-previous-account')] });
+        await rejected;
+        expect(notifications.unreadCount()).toBe(0);
+        const freshList = notifications.getNotifications();
+        http.expectOne(`${environment.apiUrl}/notifications`).flush({
+            data: [notice('replacement')],
+        });
+        await freshList;
         expect(notifications.unreadCount()).toBe(1);
     });
 });

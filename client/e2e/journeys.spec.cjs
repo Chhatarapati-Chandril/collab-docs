@@ -21,8 +21,8 @@ test.afterAll(async () => {
     await pool?.end();
 });
 
-async function isolated(browser) {
-    const context = await browser.newContext({ serviceWorkers: 'block' });
+async function isolated(browser, options = {}) {
+    const context = await browser.newContext({ ...options, serviceWorkers: 'block' });
     await context.route('**/*', (route) => {
         // No Google/Gemini/Cloudinary/CDN calls can leave the browser fixture.
         if (allowed.has(new URL(route.request().url()).origin)) return route.continue();
@@ -233,7 +233,7 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
         // Fresh visitor must only probe liveness while boot is proven fenced.
         const fresh = await visitor.newPage();
         await fresh.setViewportSize({ width: 320, height: 720 });
-        await fresh.emulateMedia({ reducedMotion: "reduce" });
+        await fresh.emulateMedia({ reducedMotion: 'reduce' });
         const authTraffic = [];
         fresh.on('request', (req) => {
             if (req.url().startsWith(API + '/auth/')) authTraffic.push(req.url());
@@ -256,12 +256,26 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
             fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }),
         ).toBeVisible();
         expect(sdkRequests).toBe(1);
-        const signInBounds = await fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }).boundingBox();
+        const signInBounds = await fresh
+            .getByRole('button', { name: 'Sign in with Google (fixture)' })
+            .boundingBox();
         expect(signInBounds.x).toBeGreaterThanOrEqual(0);
         expect(signInBounds.x + signInBounds.width).toBeLessThanOrEqual(320);
         expect(signInBounds.y + signInBounds.height).toBeLessThanOrEqual(720);
         expect(await fresh.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-        expect(await fresh.locator('.cursor-1').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+        expect(
+            await fresh
+                .locator('.login-wrapper')
+                .evaluate(
+                    (el) =>
+                        el
+                            .getAnimations({ subtree: true })
+                            .filter(
+                                (animation) =>
+                                    animation.effect?.getTiming().iterations === Infinity,
+                            ).length,
+                ),
+        ).toBe(0);
         await fresh.getByRole('button', { name: 'Sign in with Google (fixture)' }).click();
         await expect(fresh).toHaveURL(/\/home$/);
         await page.bringToFront();
@@ -333,7 +347,8 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
     browser,
 }) => {
     const owner = await isolated(browser);
-    const guest = await isolated(browser);
+    const mobileOwner = await isolated(browser, { hasTouch: true });
+    const guest = await isolated(browser, { hasTouch: true });
     try {
         const ownerToken = await signIn(owner, 'browser-owner-fixture');
         const guestToken = await signIn(guest, 'browser-editor-fixture');
@@ -347,25 +362,72 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             return (await response.json()).data.id;
         };
         const id = await create('Workspace QA Zebra');
-        await create('Workspace QA Alpha');
+        const longTitle = 'Workspace QA Alpha: project architecture and implementation decisions';
+        const viewerDocId = await create(longTitle);
+        const viewerShare = await owner.request.post(API + '/share/email', {
+            headers: headers(ownerToken),
+            data: {
+                docId: viewerDocId,
+                email: 'browser-editor@example.invalid',
+                permission: 'VIEWER',
+            },
+        });
+        expect(viewerShare.status()).toBe(200);
         const request = await guest.request.post(API + '/share/request-access', {
             headers: headers(guestToken),
             data: { docId: id, permission: 'EDITOR' },
         });
         expect(request.ok()).toBe(true);
-        const page = await dashboard(owner);
-        const search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
+        let page = await dashboard(owner);
+        await page.setViewportSize({ width: 1365, height: 768 });
+        let search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
         await search.fill('Workspace QA');
         await expect(page.locator('app-doc-card')).toHaveCount(2);
         await page.getByRole('combobox', { name: 'Sort documents' }).selectOption('title');
-        await expect(page.locator('.doc-title')).toHaveText([
-            'Workspace QA Alpha',
-            'Workspace QA Zebra',
-        ]);
-        const menu = page.getByRole('button', {
+        await expect(page.locator('.doc-title')).toHaveText([longTitle, 'Workspace QA Zebra']);
+        const desktopCard = await page.locator('app-doc-card').first().boundingBox();
+        expect(desktopCard.width).toBe(256);
+        // A laptop-width toolbar must not waste a whole extra row.
+        await page.setViewportSize({ width: 1024, height: 768 });
+        const headingBounds = await page.getByRole('heading', { name: 'Documents' }).boundingBox();
+        const desktopCreateBounds = await page
+            .getByRole('button', { name: 'New document', exact: true })
+            .boundingBox();
+        expect(
+            Math.abs(
+                headingBounds.y +
+                    headingBounds.height / 2 -
+                    desktopCreateBounds.y -
+                    desktopCreateBounds.height / 2,
+            ),
+        ).toBeLessThan(3);
+        expect(headingBounds.height).toBeGreaterThanOrEqual(36);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+        await page.getByRole('radio', { name: 'List view' }).click();
+        await expect(page.locator('.doc-list')).toBeVisible();
+        await expect(page.locator('.list-title').first()).toHaveText(longTitle);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1024);
+        await page.getByRole('radio', { name: 'Grid view' }).click();
+        // Explicit and system dark theme must use the same card preview tokens.
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
+        await page.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        const preview = page.locator('.card-preview').first();
+        const darkBackground = await preview.evaluate((el) => getComputedStyle(el).backgroundImage);
+        await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
+        await page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }).click();
+        await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+        await expect
+            .poll(() => preview.evaluate((el) => getComputedStyle(el).backgroundImage))
+            .toBe(darkBackground);
+        await page.emulateMedia({ colorScheme: 'light' });
+        await page.setViewportSize({ width: 1365, height: 768 });
+        let menu = page.getByRole('button', {
             name: 'Actions for Workspace QA Zebra',
             exact: true,
         });
+        await page.bringToFront();
         await menu.focus();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
@@ -375,7 +437,15 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await search.fill('no matching fixture');
         await expect(page.getByRole('heading', { name: 'No matching documents' })).toBeVisible();
         await page.getByRole('button', { name: 'Clear search', exact: true }).first().click();
-        await search.fill('Workspace QA Zebra');
+        // Desktop keyboard focus behavior and real touch differ by input modality.
+        // Keep the original keyboard focus assertion in desktop, then use a
+        // separately authenticated touch-capable browser context for taps.
+        await signIn(mobileOwner, 'browser-owner-fixture');
+        page = await dashboard(mobileOwner);
+        search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
+        menu = page.getByRole('button', { name: 'Actions for Workspace QA Zebra', exact: true });
+        await search.fill('Workspace QA');
+        await page.getByRole('combobox', { name: 'Sort documents' }).selectOption('title');
         const noOverflow = async () => {
             await expect
                 .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -389,6 +459,45 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
             await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
             await noOverflow();
+            const cards = page.locator('app-doc-card');
+            await expect(cards).toHaveCount(2);
+            const first = await cards.nth(0).boundingBox();
+            const second = await cards.nth(1).boundingBox();
+            if (width === 390) {
+                expect(first.y).toBe(second.y);
+                expect(second.x).toBeGreaterThan(first.x);
+                expect(first.width).toBeGreaterThanOrEqual(160);
+            } else {
+                expect(first.x).toBe(second.x);
+                expect(second.y).toBeGreaterThan(first.y);
+            }
+            const create = page.getByRole('button', { name: 'New document', exact: true });
+            const createBounds = await create.boundingBox();
+            const modeBounds = await page.getByRole('radio', { name: 'Grid view' }).boundingBox();
+            expect(Math.abs(createBounds.y - modeBounds.y)).toBeLessThan(3);
+            expect(createBounds.height).toBeGreaterThanOrEqual(44);
+            expect(
+                await menu.evaluate((el) => {
+                    const r = el.getBoundingClientRect();
+                    return r.width >= 44 && r.height >= 44;
+                }),
+            ).toBe(true);
+            const title = page.locator('.doc-title').first();
+            await expect(title).toHaveText(longTitle);
+            expect(
+                await title.evaluate(
+                    (el) =>
+                        el.scrollHeight <= el.clientHeight + 1 &&
+                        getComputedStyle(el).fontSize === '16px',
+                ),
+            ).toBe(true);
+            await create.tap();
+            await expect(page.getByRole('menuitem', { name: 'Blank document' })).toBeVisible();
+            await page.keyboard.press('Escape');
+            await menu.tap();
+            await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+            await expect(page).toHaveURL(/\/home$/);
+            await page.keyboard.press('Escape');
             await page.getByRole('radio', { name: 'List view' }).click();
             await noOverflow();
             await expect(
@@ -396,6 +505,18 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             ).toBeVisible();
             await page.getByRole('radio', { name: 'Grid view' }).click();
         }
+        const viewerPage = await dashboard(guest);
+        await viewerPage.setViewportSize({ width: 390, height: 844 });
+        await viewerPage
+            .getByRole('searchbox', { name: 'Search documents by title or owner' })
+            .fill(longTitle);
+        await viewerPage
+            .getByRole('button', { name: 'Actions for ' + longTitle, exact: true })
+            .tap();
+        await expect(viewerPage.getByRole('menuitem')).toHaveCount(1);
+        await expect(viewerPage.getByRole('menuitem', { name: 'Make a copy' })).toBeVisible();
+        await viewerPage.keyboard.press('Escape');
+        await page.bringToFront();
         const open = page.getByRole('button', { name: 'Open Workspace QA Zebra' });
         await open.focus();
         await page.keyboard.press('Space');
@@ -415,7 +536,7 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await expect(row.getByText('Denied', { exact: true })).toBeVisible();
         await noOverflow();
     } finally {
-        await Promise.all([owner.close(), guest.close()]);
+        await Promise.all([owner.close(), mobileOwner.close(), guest.close()]);
     }
 });
 
@@ -696,11 +817,20 @@ test('editor canvas fits narrow screens and outline navigation never writes shar
                         }).length,
                 );
             expect(clipping).toBe(0);
+            const more = page.getByRole('button', { name: 'More formatting options' });
+            await expect(more).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+                page.getByRole('button', { name: 'Font family', exact: true }),
+            ).toHaveCount(0);
+            await more.click();
+            await expect(more).toHaveAttribute('aria-expanded', 'true');
             await page.getByRole('button', { name: 'Font family', exact: true }).click();
             await expect(
                 page.locator('.ql-font .ql-picker-item[data-value="serif"]'),
             ).toBeInViewport();
             await page.getByRole('button', { name: 'Font family', exact: true }).press('Escape');
+            await more.click();
+            await expect(more).toHaveAttribute('aria-expanded', 'false');
             expect(await page.locator('.editor-page').evaluate((el) => el.scrollWidth)).toBe(width);
             await page.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
             const assistant = page.getByRole('region', { name: 'Floating Gemini AI Assistant' });
@@ -1012,5 +1142,518 @@ test('native print preview preserves the snapshot and closes on live permission 
         await expect(b.locator('.collabdocs-preview-paper')).toHaveCount(0);
     } finally {
         await Promise.all([owner.close(), collaborator.close()]);
+    }
+});
+
+test('notification token refresh outage recovers missed durable items in a mounted page', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    const collaborator = await isolated(browser);
+    let interruption = false;
+    let refreshAttempts = 0;
+    let retryReached = false;
+    let upgradedConnection;
+    let releaseRetry;
+    const retryBarrier = new Promise((resolve) => {
+        releaseRetry = resolve;
+    });
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        await signIn(collaborator, 'browser-editor-fixture');
+        const a = await dashboard(owner);
+        const title = 'Browser notification recovery fixture';
+        await createBlank(a, title);
+
+        const b = await collaborator.newPage();
+        const socketEndpoint = (url) =>
+            url.host === new URL(API).host && url.pathname === '/socket.io/';
+        await b.routeWebSocket(socketEndpoint, (ws) => {
+            const server = ws.connectToServer();
+            ws.onMessage((message) => {
+                server.send(message);
+                if (message === '5') upgradedConnection = ws;
+            });
+        });
+        // The normal login/bootstrap and profile restore are genuine. Only
+        // the first refresh after the induced transport loss is a synthetic
+        // transient response; hold the next request as a causal barrier.
+        await b.route(API + '/auth/refresh', async (route) => {
+            if (!interruption || route.request().method() !== 'POST') {
+                await route.continue();
+                return;
+            }
+            refreshAttempts++;
+            if (refreshAttempts === 1) {
+                await route.fulfill({
+                    status: 503,
+                    contentType: 'application/json',
+                    headers: {
+                        'access-control-allow-origin': FRONT,
+                        'access-control-allow-credentials': 'true',
+                    },
+                    body: JSON.stringify({ message: 'Synthetic temporary refresh outage' }),
+                });
+                return;
+            }
+            retryReached = true;
+            await retryBarrier;
+            await route.continue();
+        });
+        await b.goto(FRONT + '/notifications');
+        await expect(b.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+        await expect(b.locator('.center-spinner')).toHaveCount(0);
+        await expect.poll(() => !!upgradedConnection).toBe(true);
+        // Advance the browser's access-token expiry check without waiting 15
+        // minutes; the actual backend clock and refresh cookie remain valid.
+        await b.evaluate(() => {
+            const actualNow = Date.now.bind(Date);
+            Date.now = () => actualNow() + 20 * 60 * 1000;
+        });
+        interruption = true;
+        await upgradedConnection.close({ code: 1001, reason: 'Synthetic network interruption' });
+        await expect.poll(() => retryReached, { timeout: 20000 }).toBe(true);
+        expect(refreshAttempts).toBeGreaterThanOrEqual(2);
+        await expect(b).toHaveURL(/\/notifications$/);
+
+        // Share while the notification namespace is awaiting refreshed
+        // credentials. The record exists in PostgreSQL but no live event can
+        // reach this client. Restore credentials without remounting the page.
+        await a.getByRole('button', { name: /Share/ }).click();
+        const panel = a.getByRole('dialog');
+        await panel.getByPlaceholder('Email address').fill('browser-editor@example.invalid');
+        const shared = a.waitForResponse(
+            (response) =>
+                response.url().endsWith('/api/v1/share/email') &&
+                response.request().method() === 'POST',
+        );
+        await panel
+            .locator('form.share-form')
+            .getByRole('button', { name: 'Share', exact: true })
+            .click();
+        expect((await shared).status()).toBe(200);
+        const recovered = b.locator('.notification-item').filter({ hasText: title });
+        await expect(recovered).toHaveCount(0);
+        releaseRetry();
+        await expect(recovered).toHaveCount(1, { timeout: 20000 });
+        await expect(recovered).toHaveClass(/unread/);
+        await expect(b).toHaveURL(/\/notifications$/);
+        // Recovery returns to the mounted, semantic notification article.
+        // Activate its actual keyboard-operable action, not the article itself.
+        await b.bringToFront();
+        const markRead = recovered.getByRole('button', { name: 'Mark as read' });
+        await markRead.focus();
+        await expect(markRead).toBeFocused();
+        const acknowledged = b.waitForResponse(
+            (response) =>
+                response.request().method() === 'PATCH' &&
+                /\/api\/v1\/notifications\/[^/]+\/read$/.test(response.url()),
+        );
+        await b.keyboard.press('Enter');
+        expect((await acknowledged).ok()).toBe(true);
+        await expect(recovered).not.toHaveClass(/unread/);
+        await expect(markRead).toHaveCount(0);
+    } finally {
+        releaseRetry();
+        await Promise.all([owner.close(), collaborator.close()]);
+    }
+});
+
+test('touch formatting and scroll work in compact view and assistant stays reachable on short screens', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const mobile = await isolated(browser, {
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 1,
+    });
+    const desktop = await isolated(browser);
+    try {
+        await signIn(mobile, 'browser-owner-fixture');
+        await signIn(desktop, 'browser-owner-fixture');
+        // Create the synthetic document through the actual desktop UI. The
+        // independent dashboard-mobile change is not part of this editor PR.
+        const laptop = await dashboard(desktop);
+        await laptop.setViewportSize({ width: 1365, height: 768 });
+        const { editor: laptopEditor, id } = await createBlank(laptop, 'Touch workspace fixture');
+        const page = await mobile.newPage();
+        page.setDefaultTimeout(15000);
+        await page.goto(FRONT + '/editor/' + id);
+        const editor = await editorReady(page);
+        const toolbar = page.getByRole('group', { name: 'Document formatting controls' });
+        const more = page.getByRole('button', { name: 'More formatting options' });
+        const bold = toolbar.getByRole('button', { name: /^Bold/ });
+        const compactHeight = (await toolbar.boundingBox()).height;
+        for (const control of [
+            bold,
+            toolbar.getByRole('button', { name: 'Heading style' }),
+            toolbar.getByRole('button', { name: 'Bulleted list' }),
+            more,
+            page.getByRole('button', { name: 'Undo your last edit' }),
+            page.getByRole('button', { name: 'Document outline', exact: true }),
+        ]) {
+            const rect = await control.boundingBox();
+            expect(rect.height).toBeGreaterThanOrEqual(44);
+            expect(rect.width).toBeGreaterThanOrEqual(44);
+        }
+        await expect(toolbar.getByRole('button', { name: 'Font family' })).toHaveCount(0);
+        await editor.tap();
+        await bold.tap();
+        await page.keyboard.insertText('Touch bold');
+        await expect(editor.locator('strong')).toHaveText('Touch bold');
+        await editor.press('Shift+Home');
+        await more.tap();
+        await expect(more).toHaveAttribute('aria-expanded', 'true');
+        await expect
+            .poll(async () => (await toolbar.boundingBox()).height)
+            .toBeGreaterThan(compactHeight);
+        await toolbar.getByRole('button', { name: 'Font family' }).tap();
+        await toolbar.locator('.ql-font .ql-picker-item[data-value="serif"]').tap();
+        await expect(editor.locator('.ql-font-serif')).toHaveText('Touch bold');
+        await more.tap();
+        await expect(more).toHaveAttribute('aria-expanded', 'false');
+        await expect.poll(async () => (await toolbar.boundingBox()).height).toBe(compactHeight);
+        await editor.press('Control+End');
+        await editor.press('Enter');
+        for (let i = 1; i <= 24; i++) {
+            await page.keyboard.insertText(
+                `Touch scroll line ${i} - long synthetic collaborative document paragraph.`,
+            );
+            await page.keyboard.press('Enter');
+        }
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Touch scroll line 24');
+        await editor.press('Control+Home');
+        const canvas = page.getByRole('region', { name: 'Scrollable document canvas' });
+        await expect.poll(() => canvas.evaluate((el) => el.scrollTop)).toBeLessThan(100);
+        // Dispatch a real touch gesture in Chromium, not a synthetic scrollTop assignment.
+        const cdp = await mobile.newCDPSession(page);
+        const box = await canvas.boundingBox();
+        const x = Math.round(box.x + box.width / 2),
+            start = Math.round(box.y + box.height - 40);
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x, y: start }],
+        });
+        for (let i = 1; i <= 8; i++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x, y: start - i * 28 }],
+            });
+            await page.waitForTimeout(20);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect.poll(() => canvas.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+        expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+        await laptop.goto(FRONT + '/editor/' + id);
+        await editorReady(laptop);
+        await expect(laptopEditor).toContainText('Touch scroll line 24');
+        await expect(laptop.getByRole('button', { name: 'More formatting options' })).toHaveCount(
+            0,
+        );
+        await expect(
+            laptop.getByRole('button', { name: 'Font family', exact: true }),
+        ).toBeVisible();
+        const laptopCanvas = laptop.getByRole('region', { name: 'Scrollable document canvas' });
+        await laptopCanvas.hover();
+        await laptop.mouse.wheel(0, 400);
+        await expect.poll(() => laptopCanvas.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+        expect(await laptop.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+        for (const [p, width, height] of [
+            [page, 844, 390],
+            [laptop, 1024, 500],
+            [page, 390, 410],
+        ]) {
+            await p.setViewportSize({ width, height });
+            await p.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
+            const assistant = p.getByRole('region', { name: 'Floating Gemini AI Assistant' });
+            await expect(assistant).toBeVisible();
+            for (const label of ['Close', 'Maximize or Restore', 'Send message']) {
+                const r = await assistant
+                    .getByRole('button', { name: label, exact: true })
+                    .boundingBox();
+                expect(r.x).toBeGreaterThanOrEqual(0);
+                expect(r.y).toBeGreaterThanOrEqual(0);
+                expect(r.x + r.width).toBeLessThanOrEqual(width + 1);
+                expect(r.y + r.height).toBeLessThanOrEqual(height + 1);
+            }
+            await assistant.getByRole('button', { name: 'Maximize or Restore' }).click();
+            await expect(assistant.getByRole('button', { name: 'Send message' })).toBeInViewport();
+            await assistant.getByRole('button', { name: 'Close', exact: true }).click();
+        }
+        await expect(laptopEditor).toContainText('Touch scroll line 24');
+        await expect(editor).toContainText('Touch scroll line 24');
+    } finally {
+        await Promise.all([mobile.close(), desktop.close()]);
+    }
+});
+
+test('desktop compact chrome preserves long titles, action order, editing and responsive fallback', async ({
+    browser,
+}) => {
+    test.setTimeout(100000);
+    const owner = await isolated(browser);
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const page = await dashboard(owner);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const title =
+            'A deliberately long collaborative document title about release planning, engineering verification, and the shared writing workspace';
+        const { editor, id } = await createBlank(page, title);
+        const root = page.locator('.editor-page');
+        const titleButton = page.locator('.doc-title');
+        await expect(titleButton).toHaveAttribute('title', 'Rename document: ' + title);
+        await expect(titleButton).toHaveText(title);
+        await editor.click();
+        await page.keyboard.insertText('Desktop density document');
+        await page.getByRole('button', { name: 'Heading style', exact: true }).click();
+        await page.locator('.ql-header .ql-picker-item[data-value="1"]').click();
+        await expect(editor.locator('h1')).toHaveText('Desktop density document');
+        await editor.press('End');
+        await editor.press('Enter');
+        await page.keyboard.insertText('Actual edit remains shared under compact chrome.');
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Actual edit remains shared');
+        // Maximize visible awareness avatars using separate actual tabs, not
+        // injected DOM. This stresses the long-title/action-width budget.
+        for (let i = 0; i < 4; i++) {
+            const peer = await owner.newPage();
+            await peer.goto(FRONT + '/editor/' + id);
+            await editorReady(peer);
+        }
+        await expect(page.locator('app-presence-bar .avatar')).toHaveCount(5);
+        await page.bringToFront();
+        const outline = page.getByRole('button', { name: 'Document outline', exact: true });
+        const share = page.getByRole('button', { name: 'Share', exact: true });
+        let lightBackground;
+        for (const scheme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: scheme });
+            if (scheme === 'light')
+                lightBackground = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+            else
+                await expect
+                    .poll(() => root.evaluate((el) => getComputedStyle(el).backgroundColor))
+                    .not.toBe(lightBackground);
+            for (const width of [1440, 1280, 1152, 1024]) {
+                await page.setViewportSize({ width, height: 900 });
+                const compact = width >= 1280;
+                await expect(root).toHaveCSS('display', compact ? 'grid' : 'flex');
+                for (const open of [false, true]) {
+                    if ((await outline.getAttribute('aria-expanded')) !== String(open))
+                        await outline.click();
+                    await expect(outline).toHaveAttribute('aria-expanded', String(open));
+                    expect(
+                        await page.locator('.editor-page').evaluate((el) => el.scrollWidth),
+                    ).toBe(width);
+                    const clipped = await page
+                        .locator(
+                            '.editor-toolbar-row button, .editor-controls button, .ql-toolbar button, .ql-toolbar .ql-picker-label',
+                        )
+                        .evaluateAll(
+                            (items) =>
+                                items.filter((item) => {
+                                    const r = item.getBoundingClientRect();
+                                    return r.width && (r.left < -1 || r.right > innerWidth + 1);
+                                }).length,
+                        );
+                    expect(clipped).toBe(0);
+                    const a = await share.boundingBox(),
+                        b = await outline.boundingBox(),
+                        t = await titleButton.boundingBox();
+                    expect(t.width).toBeGreaterThan(70);
+                    expect(a.x + a.width).toBeLessThanOrEqual(width + 1);
+                    if (compact) {
+                        expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(
+                            12,
+                        );
+                        expect(a.x + a.width).toBeLessThanOrEqual(b.x);
+                        const actionGroup = await page.locator('.editor-actions').boundingBox();
+                        expect(t.x + t.width).toBeLessThanOrEqual(actionGroup.x + 1);
+                    } else {
+                        expect(b.y).toBeGreaterThan(a.y + a.height / 2);
+                    }
+                    await expect(page.locator('.editor-footer')).toContainText('Esc to toolbar');
+                    await expect(
+                        page.getByRole('button', { name: 'Heading style', exact: true }),
+                    ).toBeVisible();
+                    await expect(editor).toContainText('Actual edit remains shared');
+                }
+            }
+        }
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await share.focus();
+        await page.keyboard.press('Tab');
+        await expect(outline).toBeFocused();
+        await editor.click();
+        await editor.press('Escape');
+        await expect(outline).toBeFocused();
+        await titleButton.click();
+        await expect(page.locator('.doc-title-input')).toHaveValue(title);
+        await page.locator('.doc-title-input').press('Escape');
+        await expect(titleButton).toHaveText(title);
+        await page.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
+        await expect(
+            page.getByRole('region', { name: 'Floating Gemini AI Assistant' }),
+        ).toBeVisible();
+        await page.getByRole('button', { name: 'Close', exact: true }).click();
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('Actual edit remains shared');
+    } finally {
+        await owner.close();
+    }
+});
+
+test('login adapts to viewport and system theme without clipping or duplicate authentication', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, { hasTouch: true });
+    try {
+        await context.route('https://accounts.google.com/gsi/client', (route) =>
+            route.fulfill({
+                contentType: 'application/javascript',
+                body: `window.google={accounts:{id:{
+                initialize(config){window.__fixtureGoogleConfig=config;window.__fixtureInit=(window.__fixtureInit||0)+1;},
+                renderButton(host, options){
+                    const b=document.createElement('button');
+                    b.textContent='Sign in with Google (fixture)';
+                    b.style.cssText='box-sizing:border-box;width:'+options.width+'px;height:40px';
+                    b.dataset.theme=options.theme;
+                    b.onclick=()=>{window.__fixtureGoogleConfig.callback({credential:'browser-editor-fixture'});window.__fixtureGoogleConfig.callback({credential:'browser-editor-fixture'});};
+                    host.replaceChildren(b);
+                },
+                disableAutoSelect(){}
+            }}}`,
+            }),
+        );
+        const page = await context.newPage();
+        const loginRequests = [];
+        page.on('request', (request) => {
+            if (request.url() === API + '/auth/google' && request.method() === 'POST')
+                loginRequests.push(request);
+        });
+        await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 1365, height: 768 });
+        await page.goto(FRONT + '/login');
+        const button = page.getByRole('button', { name: 'Sign in with Google (fixture)' });
+        const host = page.locator('#googleButtonContainer');
+        await expect(button).toHaveAttribute('data-theme', 'outline');
+        await page.setViewportSize({ width: 320, height: 720 });
+        await expect
+            .poll(
+                async () =>
+                    await host.evaluate((container) => {
+                        const child = container.querySelector('button');
+                        return (
+                            !!child && child.getBoundingClientRect().width === container.clientWidth
+                        );
+                    }),
+            )
+            .toBe(true);
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await expect(button).toHaveAttribute('data-theme', 'filled_blue');
+        await page.setViewportSize({ width: 667, height: 375 });
+        await expect
+            .poll(
+                async () =>
+                    await host.evaluate((container) => {
+                        const element = container.querySelector('button');
+                        if (!element) return false;
+                        const r = element.getBoundingClientRect();
+                        return (
+                            r.width === container.clientWidth &&
+                            r.left >= 0 &&
+                            r.right <= innerWidth &&
+                            r.top >= 0 &&
+                            r.bottom <= innerHeight &&
+                            document.documentElement.scrollWidth <= innerWidth
+                        );
+                    }),
+            )
+            .toBe(true);
+        expect(await page.evaluate(() => window.__fixtureInit)).toBe(1);
+        await button.focus();
+        await expect(button).toBeFocused();
+        await button.tap();
+        await expect(page).toHaveURL(/\/home$/);
+        expect(loginRequests).toHaveLength(1);
+    } finally {
+        await context.close();
+    }
+});
+
+test('login demo edits rich text and merges a separate local teammate replica without persistence', async ({
+    browser,
+}) => {
+    const context = await isolated(browser);
+    try {
+        const page = await context.newPage();
+        await page.setViewportSize({ width: 1365, height: 768 });
+        await page.goto(FRONT + '/login');
+        const preview = page.getByRole('complementary', { name: 'Interactive editor preview' });
+        await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();
+        await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
+        const traffic = [];
+        page.on('request', (request) => {
+            if (request.url().startsWith(API) || !allowed.has(new URL(request.url()).origin))
+                traffic.push(request.url());
+        });
+        page.on('websocket', (socket) => traffic.push(socket.url()));
+        await preview.getByRole('button', { name: 'Try editing' }).click();
+        const editor = preview.getByRole('textbox', { name: 'Sample document' });
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText('Make good ideas happen.');
+        await editor.click();
+        await editor.press('Control+a');
+        await page.keyboard.insertText('Fixture draft');
+        await expect(editor).toContainText('Fixture draft');
+        await editor.press('Home');
+        await editor.press('Shift+End');
+        await preview.getByRole('button', { name: 'Bold', exact: true }).click();
+        await expect(editor.locator('strong')).toContainText('Fixture draft');
+        await preview.getByRole('button', { name: 'Italic', exact: true }).click();
+        await expect(editor.locator('em')).toContainText('Fixture draft');
+        await preview.getByRole('button', { name: 'Try teammate edit' }).click();
+        await expect(editor).toContainText('New idea from the local teammate:');
+        await expect(editor).toContainText('Fixture draft');
+        await expect(preview.getByRole('button', { name: 'Edit merged' })).toBeDisabled();
+        await editor.focus();
+        await editor.press('End');
+        await editor.evaluate((el) => {
+            const clipboard = new DataTransfer();
+            clipboard.setData('text/plain', ' Local paste');
+            clipboard.setData('text/html', '<img src="https://external.invalid/image.png">');
+            el.dispatchEvent(
+                new ClipboardEvent('paste', {
+                    clipboardData: clipboard,
+                    bubbles: true,
+                    cancelable: true,
+                }),
+            );
+        });
+        await expect(editor).toContainText('Local paste');
+        await expect(editor.locator('img')).toHaveCount(0);
+        await editor.press('Tab');
+        await expect(editor).not.toBeFocused();
+        await preview.getByRole('button', { name: 'Reset' }).click();
+        await expect(editor).toContainText('Make good ideas happen.');
+        await expect(editor).not.toContainText('Fixture draft');
+        await expect(editor).not.toContainText('New idea from the local teammate:');
+        await expect(preview.getByRole('button', { name: 'Try teammate edit' })).toBeEnabled();
+        expect(traffic).toEqual([]);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(preview).not.toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+        await page.reload();
+        await page.setViewportSize({ width: 1365, height: 768 });
+        await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();
+        await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
+    } finally {
+        await context.close();
     }
 });

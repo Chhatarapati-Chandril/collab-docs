@@ -44,14 +44,39 @@ describe('Document workspace view helpers', () => {
     it('names generated format buttons and picker options and supports Space through native handlers', () => {
         const toolbar = document.createElement('div');
         toolbar.innerHTML = `
-            <button class="ql-bold"></button><button class="ql-list" value="bullet"></button>
+            <span class="ql-formats"><button class="ql-bold"></button><button class="ql-strike"></button></span>
+            <span class="ql-formats"><button class="ql-list" value="bullet"></button><button class="ql-list" value="ordered"></button></span>
             <span class="ql-picker ql-header"><span class="ql-picker-label"></span>
             <span class="ql-picker-options"><span class="ql-picker-item" data-value="1"></span>
             <span class="ql-picker-item"></span></span></span>
-            <span class="ql-picker ql-color"><span class="ql-picker-label"></span>
-            <span class="ql-picker-options"><span class="ql-picker-item" data-value="#ff0000"></span></span></span>`;
+            <span class="ql-formats"><span class="ql-picker ql-color"><span class="ql-picker-label"></span>
+            <span class="ql-picker-options"><span class="ql-picker-item" data-value="#ff0000"></span></span></span></span>`;
         const remove = labelFormattingControls(toolbar);
         expect(toolbar.getAttribute('aria-label')).toBe('Document formatting controls');
+        expect(toolbar.id).toBe('document-formatting-toolbar');
+        expect(
+            toolbar.querySelector('.ql-strike')?.classList.contains('secondary-format-control'),
+        ).toBe(true);
+        expect(
+            toolbar
+                .querySelector('button[value="ordered"]')
+                ?.classList.contains('secondary-format-control'),
+        ).toBe(true);
+        expect(
+            toolbar
+                .querySelector('button[value="bullet"]')
+                ?.classList.contains('secondary-format-control'),
+        ).toBe(false);
+        expect(
+            toolbar
+                .querySelector('.ql-bold')
+                ?.parentElement?.classList.contains('secondary-format-group'),
+        ).toBe(false);
+        expect(
+            toolbar
+                .querySelector('.ql-color')
+                ?.parentElement?.classList.contains('secondary-format-group'),
+        ).toBe(true);
         expect(toolbar.querySelector('.ql-bold')?.getAttribute('aria-label')).toContain('Bold');
         expect(toolbar.querySelector('.ql-list')?.getAttribute('aria-label')).toBe('Bulleted list');
         const picker = toolbar.querySelector<HTMLElement>('.ql-header .ql-picker-label')!;

@@ -1,4 +1,13 @@
-import { Component, inject, AfterViewInit, DestroyRef, effect, signal } from '@angular/core';
+import {
+    Component,
+    inject,
+    AfterViewInit,
+    DestroyRef,
+    effect,
+    signal,
+    ElementRef,
+    viewChild,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
@@ -7,15 +16,15 @@ import { Notifier } from '../../shared/services/notifier';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { environment } from '../../../environments/environment';
 import { NOTIFIER_CONSTANTS } from '../../shared/services/notifier.constants';
-import { getColorForUser } from '../../shared/utils/avatar.util';
-import { ThemeService, ThemeType } from '../../core/services/theme';
+import { ThemeService } from '../../core/services/theme';
 import { Maintenance } from '../../core/services/maintenance';
 import { GoogleIdentity } from '../../core/services/google-identity';
+import { LoginEditorPreview } from './editor-preview/editor-preview';
 
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [MatButtonToggleModule, MatIconModule],
+    imports: [MatButtonToggleModule, MatIconModule, LoginEditorPreview],
     templateUrl: './login.html',
     styleUrl: './login.scss',
 })
@@ -25,7 +34,11 @@ export class Login implements AfterViewInit {
     private notifier = inject(Notifier);
     readonly themeService = inject(ThemeService);
 
-    readonly getColorForUser = getColorForUser;
+    private readonly buttonHost = viewChild.required<ElementRef<HTMLDivElement>>('googleButton');
+    private resizeObserver?: ResizeObserver;
+    private rendered?: { width: number; theme: 'light' | 'dark' };
+    readonly googleReady = signal(false);
+    readonly signingIn = signal(false);
 
     private isGoogleInitialized = false;
     private initializing = false;
@@ -38,9 +51,10 @@ export class Login implements AfterViewInit {
     constructor() {
         inject(DestroyRef).onDestroy(() => {
             this.destroyed = true;
+            this.resizeObserver?.disconnect();
         });
         effect(() => {
-            const theme = this.themeService.themeSig();
+            const theme = this.themeService.effectiveTheme();
             if (!this.viewReady() || this.maintenance.active()) return;
             if (this.isGoogleInitialized) this.tryRenderGoogleButton(theme);
             else void this.initializeGoogle();
@@ -49,6 +63,12 @@ export class Login implements AfterViewInit {
 
     ngAfterViewInit(): void {
         this.viewReady.set(true);
+        if (typeof ResizeObserver !== 'undefined') {
+            this.resizeObserver = new ResizeObserver(() => {
+                this.tryRenderGoogleButton(this.themeService.effectiveTheme());
+            });
+            this.resizeObserver.observe(this.buttonHost().nativeElement);
+        }
     }
 
     async initializeGoogle(): Promise<void> {
@@ -64,7 +84,7 @@ export class Login implements AfterViewInit {
                     this.handleGoogleLogin(response),
             });
             this.isGoogleInitialized = true;
-            this.tryRenderGoogleButton(this.themeService.themeSig());
+            this.tryRenderGoogleButton(this.themeService.effectiveTheme());
         } catch {
             if (!this.destroyed && !this.maintenance.active()) {
                 this.googleLoadFailed.set(true);
@@ -75,35 +95,48 @@ export class Login implements AfterViewInit {
         }
     }
 
-    private tryRenderGoogleButton(theme: ThemeType): void {
-        if (!this.isGoogleInitialized) return;
+    private tryRenderGoogleButton(theme: 'light' | 'dark'): void {
+        if (
+            !this.isGoogleInitialized ||
+            this.destroyed ||
+            this.maintenance.active() ||
+            this.signingIn()
+        )
+            return;
 
-        const container = document.getElementById('googleButtonContainer');
-        if (container && typeof google !== 'undefined' && google?.accounts?.id) {
-            const isDark =
-                theme === 'dark' ||
-                (theme === 'system' &&
-                    window.matchMedia &&
-                    window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-            // Re-rendering on the same container automatically clears the previous button
+        const container = this.buttonHost().nativeElement;
+        const width = Math.min(300, container.clientWidth || 300);
+        if (this.rendered?.width === width && this.rendered.theme === theme) return;
+        if (typeof google !== 'undefined' && google.accounts?.id) {
             google.accounts.id.renderButton(container, {
-                theme: isDark ? 'filled_blue' : 'filled_black',
+                theme: theme === 'dark' ? 'filled_blue' : 'outline',
                 size: 'large',
-                width: Math.min(300, container.clientWidth || 300),
+                width,
                 type: 'standard',
             });
+            this.rendered = { width, theme };
+            this.googleReady.set(true);
         }
     }
 
     private handleGoogleLogin(response: google.accounts.id.CredentialResponse): void {
-        if (this.destroyed || this.maintenance.active()) return;
+        if (this.destroyed || this.maintenance.active() || this.signingIn()) return;
+        this.signingIn.set(true);
         this.authService
             .googleLogin(response.credential)
-            .then(() => this.router.navigate(['/home']))
+            .then(() => {
+                if (!this.destroyed) return this.router.navigate(['/home']);
+                return false;
+            })
             .catch((err: unknown) => {
                 const msg = extractErrorMessage(err);
-                this.notifier.showError(msg);
+                if (!this.destroyed) this.notifier.showError(msg);
+            })
+            .finally(() => {
+                if (!this.destroyed) {
+                    this.signingIn.set(false);
+                    this.tryRenderGoogleButton(this.themeService.effectiveTheme());
+                }
             });
     }
 }

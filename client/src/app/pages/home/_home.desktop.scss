@@ -1,0 +1,61 @@
+// Desktop hierarchy: create is the primary action; discovery controls sit on
+// quieter surfaces. Card grid geometry and mobile layout are unaffected.
+@mixin rules {
+    @media (min-width: 761px) {
+        .page-title {
+            font-size: 2.5rem;
+            line-height: 1.1;
+            letter-spacing: -0.8px;
+        }
+        .filter-group,
+        .view-mode-group {
+            background: var(--mat-sys-surface-container-lowest);
+            border-color: var(--mat-sys-outline-variant);
+
+            ::ng-deep .mat-button-toggle-checked {
+                background: var(--mat-sys-primary-container);
+                color: var(--mat-sys-on-primary-container);
+                --mat-standard-button-toggle-selected-state-text-color: var(
+                    --mat-sys-on-primary-container
+                );
+
+                .mat-button-toggle-label-content {
+                    color: var(--mat-sys-on-primary-container);
+                }
+                .mat-pseudo-checkbox-checked::after {
+                    border-color: var(--mat-sys-on-primary-container) !important;
+                }
+            }
+        }
+        .new-doc-btn {
+            box-shadow: 0 3px 10px color-mix(in srgb, var(--mat-sys-primary) 16%, transparent) !important;
+        }
+        .search-field,
+        .sort-control select {
+            background: var(--mat-sys-surface-container-lowest);
+            border-radius: 10px;
+        }
+    }
+
+    // Keep the title and actions on one line at common laptop widths, without
+    // affecting larger desktop spacing or the existing tablet/mobile wrap.
+    @media (min-width: 761px) and (max-width: 1170px) {
+        .home-toolbar,
+        .toolbar-actions {
+            gap: 16px;
+        }
+        .page-title {
+            font-size: 2.25rem;
+            line-height: 1.2;
+        }
+        .filter-group ::ng-deep .mat-button-toggle-label-content {
+            padding: 0 14px;
+        }
+        .view-mode-group ::ng-deep .mat-button-toggle-label-content {
+            padding: 0 11px;
+        }
+        .new-doc-btn {
+            padding: 0 16px;
+        }
+    }
+}

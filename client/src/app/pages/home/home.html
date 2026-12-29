@@ -31,9 +31,11 @@
                     color="primary"
                     [matMenuTriggerFor]="newDocMenu"
                     class="new-doc-btn"
+                    aria-label="New document"
                 >
                     <mat-icon>add</mat-icon>
-                    <span>New document</span>
+                    <span class="new-doc-label-full">New document</span>
+                    <span class="new-doc-label-short" aria-hidden="true">New</span>
                     <mat-icon class="dropdown-chevron">arrow_drop_down</mat-icon>
                 </button>
 

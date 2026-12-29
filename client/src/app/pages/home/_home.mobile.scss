@@ -1,0 +1,72 @@
+@mixin rules {
+    @media (max-width: 760px) {
+        .content-container {
+            padding: 24px 16px 48px;
+        }
+        .page-title {
+            font-size: 2rem;
+        }
+        .home-toolbar {
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 12px;
+            padding-bottom: 14px;
+        }
+        .toolbar-actions {
+            width: 100%;
+            gap: 10px;
+        }
+        .filter-group {
+            width: 100%;
+            flex-wrap: wrap;
+        }
+        .filter-group ::ng-deep .mat-button-toggle {
+            flex: 1 1 auto;
+        }
+        .filter-group ::ng-deep .mat-button-toggle-label-content {
+            padding: 0 6px;
+            line-height: 44px;
+        }
+        .view-mode-group ::ng-deep .mat-button-toggle-label-content {
+            line-height: 44px;
+            padding: 0 10px;
+        }
+        .new-doc-btn {
+            padding: 0 12px;
+        }
+        .search-field {
+            max-width: none;
+            flex: 1 1 100%;
+            min-height: 44px;
+        }
+        .search-field input,
+        .sort-control select {
+            min-height: 44px;
+        }
+        .doc-grid {
+            gap: 12px;
+        }
+    }
+    @media (max-width: 620px) {
+        .list-header {
+            display: none;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .new-doc-label-full {
+            display: none;
+        }
+        .new-doc-label-short {
+            display: inline;
+        }
+    }
+
+    /* A 380px viewport has room for two cards of at least 168px each.
+   A narrower portrait keeps one readable column and shortens its preview. */
+    @media (min-width: 380px) and (max-width: 620px) {
+        .doc-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+}

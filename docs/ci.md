@@ -23,14 +23,14 @@ flowchart LR
   report-validator checks, 37 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (128 required) and coverage.
+  Angular/Vitest tests (144 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
   PostgreSQL 17.12 service, and runs 30 real HTTP/WebSocket/migration-fence tests
   and 8 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All twelve browser journeys must run and pass;
+  and actual Playwright Chromium. All seventeen browser journeys must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,8 +53,8 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 203 unit/component/integration tests and twelve required real browser
-journeys give 215 product tests. The Python report validators have 19 additional
+The 219 unit/component/integration tests and seventeen required real browser
+journeys give 236 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -69,10 +69,10 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
-| Angular Vitest TS | 128 | 69.71% | 65.68% | 62.96% | 70.70% |
+| Angular Vitest TS | 144 | 73.81% | 68.50% | 67.43% | 75.19% |
 | PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
 | PostgreSQL durability compiled JS | 8 | n/a | 56.66%* | 61.52% | 60.68% |
-| Playwright real Chromium journeys | 12 | n/a | n/a | n/a | n/a |
+| Playwright real Chromium journeys | 17 | n/a | n/a | n/a | n/a |
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
 coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140
@@ -109,6 +109,17 @@ The current durability gate requires **both ≥421 covered counters and ≥421/7
 records the worst observed environment, not a skipped test or broad tolerance.
 The twelve distinct Chromium cases ran successfully against the combined runtime.
 
+The final modernization follow-ups retain every stage-one identity and layer
+notification recovery, touch-first dashboard and editor controls, compact desktop
+editor and workspace layout, and responsive login with a local interactive demo.
+The intermediate calibrated stage-one run passed all backend and PostgreSQL
+tests but failed the older workspace keyboard-focus assertion when that page
+was inactive. The final workspace journey preserves the original focus-return
+requirement in an explicit active desktop context and uses separately
+authenticated touch contexts for stronger touch and mobile assertions; this
+supersedes the obsolete intermediate case without skipping a regression.
+The final gate requires all seventeen distinct Chromium scenarios.
+
 These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
 them. Integration reports use native Node V8 coverage over all compiled backend
@@ -135,7 +146,7 @@ failing build.
 
 ### Frontend critical-path inventory
 
-The 128 Angular/Vitest cases retain all 91 prior identities and add 37 cases across realtime session lifecycle, workspace discovery, notification actions, share-dialog accessibility, contrast, editor canvas, anchor-safe AI and native print snapshot safety. See [workspace UX research](workspace-ux-research.md), [editor workspace](editor-workspace-ux.md), [realtime admission](realtime-admission.md) and [native print preview](print-preview.md).
+The 144 Angular/Vitest cases retain all 128 stage-one identities and add 16 cases across notification reconnect/state recovery, touch and short-window formatting, and safe local login demo/Google sign-in behavior. Existing workspace discovery, sharing, realtime, outline, AI and print snapshot regressions remain mandatory. See [workspace UX research](workspace-ux-research.md), [editor workspace](editor-workspace-ux.md), [realtime admission](realtime-admission.md) and [native print preview](print-preview.md).
 TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
 templates, and Yjs documents; only transport/external I/O or dialog boundaries
 are controlled. No real Google verification, Gemini request, or production data
