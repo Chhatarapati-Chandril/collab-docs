@@ -115,12 +115,14 @@ export class Collab {
 
         socket.on('access-revoked', (payload: { message: string }) => {
             this.accessRevokedSig.set(true);
+            this.roleSig.set(null);
             this.errorMessageSig.set(payload.message);
             appLogger.error(`Access revoked: ${payload.message}`);
         });
 
         socket.on('document-deleted', (payload: { message: string }) => {
             this.documentDeletedSig.set(true);
+            this.roleSig.set(null);
             this.errorMessageSig.set(payload.message);
             appLogger.error(`Document deleted: ${payload.message}`);
         });

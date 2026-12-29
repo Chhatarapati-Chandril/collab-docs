@@ -91,8 +91,12 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
             const ydoc = await this.collabService.getOrCreateDoc(docId);
             const initialState = Y.encodeStateAsUpdate(ydoc);
 
+            if (!(await this.refreshSocketAccess(client))) return;
             client.emit('sync', Buffer.from(initialState));
-            client.emit('session', { role, isAnonymous });
+            client.emit('session', {
+                role: client.data.userRole,
+                isAnonymous: client.data.isAnonymousDoc,
+            });
 
             this.logger.log(`User ${userId} successfully joined document ${docId} as ${role}`);
         } catch (error: unknown) {
@@ -130,24 +134,43 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
         }, COLLAB_CONSTANTS.DISCONNECT_GRACE_PERIOD_MS);
     }
 
-    // Instantly cuts off targeted user's socket connection upon permission revocation.
-    public async revokeDocumentAccess(userId: string, docId: string): Promise<void> {
+    // Recompute effective permissions for active sessions after any committed sharing change.
+    public async refreshDocumentAccess(docId: string, userId?: string): Promise<void> {
         const sockets = (await this.server.in(docId).fetchSockets()) as unknown as CollabSocket[];
+        await Promise.all(
+            sockets
+                .filter((socket) => !userId || socket.data.userId === userId)
+                .map((socket) => this.refreshSocketAccess(socket)),
+        );
+    }
 
-        for (const socket of sockets) {
-            if (socket.data?.userId === userId) {
-                socket.data.accessRevoked = true;
-
-                // Push access-revoked notification frame to client UI
-                socket.emit('access-revoked', {
-                    docId,
-                    message: 'Your access to this document has been revoked by the owner.',
-                });
-
-                // Instantly sever connection from server side
-                socket.disconnect(true);
-                this.logger.log(`Forcefully disconnected user ${userId} from document ${docId}`);
+    private async refreshSocketAccess(socket: CollabSocket): Promise<boolean> {
+        const { docId, userId, accessRevoked } = socket.data;
+        if (!docId || !userId || accessRevoked) return false;
+        try {
+            const { role, isAnonymous } = await this.collabService.authorizeUserForDocument(
+                userId,
+                docId,
+            );
+            if (socket.data.accessRevoked) return false;
+            if (socket.data.userRole !== role || socket.data.isAnonymousDoc !== isAnonymous) {
+                socket.data.userRole = role;
+                socket.data.isAnonymousDoc = isAnonymous;
+                socket.emit('session', { role, isAnonymous });
             }
+            return true;
+        } catch (error: unknown) {
+            // Fail closed, including if the database cannot supply a reliable permission.
+            socket.data.accessRevoked = true;
+            socket.emit('access-revoked', {
+                docId,
+                message: 'Your access to this document has been revoked or could not be verified.',
+            });
+            socket.disconnect(true);
+            this.logger.warn(
+                `Document access no longer verified for user ${userId}: ${String(error)}`,
+            );
+            return false;
         }
     }
 
@@ -191,7 +214,10 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
             return;
         }
 
-        if (userRole === Permission.VIEWER) {
+        // A write cannot rely solely on the role cached at connection time.
+        if (!(await this.refreshSocketAccess(client))) return;
+
+        if (client.data.userRole === Permission.VIEWER) {
             client.emit('error', { message: 'Viewers cannot edit this document' });
             return;
         }

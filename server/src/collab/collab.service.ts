@@ -1,3 +1,4 @@
+import { effectiveDocumentPermission } from '../common/constants/permission.constants';
 import { Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import * as Y from 'yjs';
 import { COLLAB_CONSTANTS } from '../common/constants/collab.constants';
@@ -131,8 +132,11 @@ export class CollabService {
     ): Promise<{ role: Permission; isAnonymous: boolean }> {
         const doc = await this.prisma.document.findUnique({
             where: { id: docId },
-            include: {
-                permissions: { where: { userId } },
+            select: {
+                ownerId: true,
+                publicAccess: true,
+                isAnonymous: true,
+                permissions: { where: { userId }, select: { permission: true } },
             },
         });
 
@@ -140,15 +144,12 @@ export class CollabService {
             throw new NotFoundException('Document not found');
         }
 
-        let role: Permission | null = null;
-
-        if (doc.ownerId === userId) {
-            role = Permission.OWNER;
-        } else if (doc.permissions.length > 0) {
-            role = doc.permissions[0].permission;
-        } else if (doc.publicAccess) {
-            role = doc.publicAccess;
-        }
+        const role = effectiveDocumentPermission(
+            userId,
+            doc.ownerId,
+            doc.permissions[0]?.permission,
+            doc.publicAccess,
+        );
 
         if (!role) {
             throw new UnauthorizedException('You do not have permission to access this document');

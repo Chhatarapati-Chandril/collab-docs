@@ -1,3 +1,4 @@
+import { effectiveDocumentPermission } from '../common/constants/permission.constants';
 import {
     BadRequestException,
     ForbiddenException,
@@ -92,15 +93,12 @@ export class AiService {
             throw new NotFoundException('Document not found');
         }
 
-        let role: Permission | null = null;
-
-        if (doc.ownerId === userId) {
-            role = Permission.OWNER;
-        } else if (doc.permissions.length > 0) {
-            role = doc.permissions[0].permission;
-        } else if (doc.publicAccess) {
-            role = doc.publicAccess;
-        }
+        const role = effectiveDocumentPermission(
+            userId,
+            doc.ownerId,
+            doc.permissions[0]?.permission,
+            doc.publicAccess,
+        );
 
         if (!role) {
             throw new ForbiddenException(

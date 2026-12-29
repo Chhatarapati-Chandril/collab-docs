@@ -404,3 +404,98 @@ test('real WebSocket room relays Yjs updates, rejects viewer writes, revokes liv
         disconnect(viewerSession.socket);
     }
 });
+
+test('public link roles match REST and live sessions, including restriction and explicit precedence', async () => {
+    const [owner, editor, viewer, outsider] = users;
+    const docId = await createDocument(owner, 'Public link roles');
+    const publicRole = (publicAccess) =>
+        request(server)
+            .patch(`/api/v1/share/${docId}/public-access`)
+            .set('Authorization', bearer(owner))
+            .send({ publicAccess })
+            .expect(200);
+    await publicRole('VIEWER');
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(outsider))
+        .expect(200);
+    await request(server)
+        .patch(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(outsider))
+        .send({ title: 'Rejected' })
+        .expect(403);
+    const outside = await openDocument(outsider, docId);
+    assert.equal(outside.role, 'VIEWER');
+    const upgraded = receive(outside.socket, 'session');
+    await publicRole('EDITOR');
+    assert.equal((await upgraded).role, 'EDITOR');
+    await request(server)
+        .patch(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(outsider))
+        .send({ title: 'Allowed' })
+        .expect(200);
+    await grant(owner, viewer, docId, 'VIEWER');
+    await grant(owner, editor, docId, 'EDITOR');
+    const v = await openDocument(viewer, docId);
+    const e = await openDocument(editor, docId);
+    const o = await openDocument(owner, docId);
+    assert.deepEqual([v.role, e.role, o.role], ['VIEWER', 'EDITOR', 'OWNER']);
+    await request(server)
+        .patch(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(viewer))
+        .send({ title: 'Rejected' })
+        .expect(403);
+    const revoked = receive(outside.socket, 'access-revoked');
+    const closed = receive(outside.socket, 'disconnect');
+    await publicRole(null);
+    await revoked;
+    await closed;
+    assert.equal(outside.socket.connected, false);
+    assert.equal(v.socket.connected, true);
+    assert.equal(e.socket.connected, true);
+    assert.equal(o.socket.connected, true);
+    await request(server)
+        .get(`/api/v1/docs/${docId}`)
+        .set('Authorization', bearer(outsider))
+        .expect(403);
+    for (const s of [outside, v, e, o]) disconnect(s.socket);
+});
+
+test('role downgrade immediately rejects Yjs writes; removal falls back to public viewer', async () => {
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Live downgrade');
+    await grant(owner, editor, docId, 'EDITOR');
+    const o = await openDocument(owner, docId);
+    const e = await openDocument(editor, docId);
+    const changed = receive(e.socket, 'session');
+    await grant(owner, editor, docId, 'VIEWER');
+    assert.equal((await changed).role, 'VIEWER');
+    const local = new Y.Doc();
+    try {
+        local.getText('body').insert(0, 'forbidden');
+        const rejected = receive(e.socket, 'error');
+        e.socket.emit('update', Buffer.from(Y.encodeStateAsUpdate(local)));
+        assert.match((await rejected).message, /Viewers cannot edit/);
+        assert.equal((await collab.getOrCreateDoc(docId)).getText('body').toString(), '');
+        await request(server)
+            .patch(`/api/v1/share/${docId}/public-access`)
+            .set('Authorization', bearer(owner))
+            .send({ publicAccess: 'VIEWER' })
+            .expect(200);
+        const promoted = receive(e.socket, 'session');
+        await grant(owner, editor, docId, 'EDITOR');
+        assert.equal((await promoted).role, 'EDITOR');
+        const fallback = receive(e.socket, 'session');
+        await request(server)
+            .delete(`/api/v1/share/${docId}/users/${editor.id}`)
+            .set('Authorization', bearer(owner))
+            .expect(200);
+        assert.equal((await fallback).role, 'VIEWER');
+        assert.equal(e.socket.connected, true);
+        assert.equal(o.socket.connected, true);
+    } finally {
+        local.destroy();
+        disconnect(e.socket);
+        disconnect(o.socket);
+    }
+});

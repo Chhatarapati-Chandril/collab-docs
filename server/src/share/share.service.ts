@@ -71,6 +71,8 @@ export class ShareService {
             },
         });
 
+        await this.collabGateway.refreshDocumentAccess(docId, targetUser.id);
+
         // 5. Create a notification for the target user so it shows up in their UI
         const notification = await this.prisma.notification.create({
             data: {
@@ -166,7 +168,7 @@ export class ShareService {
                 },
             });
 
-            await this.collabGateway.revokeDocumentAccess(targetUserId, docId);
+            await this.collabGateway.refreshDocumentAccess(docId, targetUserId);
 
             // Notify the user that their access was revoked
             const notification = await this.prisma.notification.create({
@@ -224,6 +226,11 @@ export class ShareService {
                 },
             });
 
+            await this.collabGateway.refreshDocumentAccess(
+                notification.docId,
+                notification.fromUserId,
+            );
+
             // Notify the requester that they were granted access
             const newNotif = await this.prisma.notification.create({
                 data: {
@@ -267,11 +274,13 @@ export class ShareService {
         }
 
         // 2. Update the setting
-        return this.prisma.document.update({
+        const updated = await this.prisma.document.update({
             where: { id: docId },
             data: { publicAccess: access },
             select: { id: true, title: true, publicAccess: true },
         });
+        await this.collabGateway.refreshDocumentAccess(docId);
+        return updated;
     }
 
     async getDocumentUsers(userId: string, docId: string) {
