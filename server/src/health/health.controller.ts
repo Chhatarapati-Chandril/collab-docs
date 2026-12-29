@@ -9,6 +9,11 @@ export class HealthController {
 
     constructor(private readonly healthService: HealthService) {}
 
+    @Get('live')
+    live() {
+        return { status: 'ok', uptimeSeconds: Math.floor(process.uptime()) };
+    }
+
     @Get()
     async check(): Promise<HealthResponse> {
         const startedAt = performance.now();

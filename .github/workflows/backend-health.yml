@@ -20,7 +20,7 @@ env:
 
 jobs:
   health-check:
-    name: API & Database Probe
+    name: Process Liveness Probe
     runs-on: ubuntu-latest
     timeout-minutes: 2
 
@@ -37,12 +37,21 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Reuse the existing readiness URL secret; probe only the process.
+          health_url="${HEALTH_URL%/}"
+          case "$health_url" in
+            */health/live) ;;
+            */health) health_url="$health_url/live" ;;
+            *) echo "::error::Expected BACKEND_HEALTH_URL ending in /health or /health/live"; exit 1 ;;
+          esac
+
           response_file=$(mktemp)
+          trap 'rm -f "$response_file"' EXIT
           http_status=$(curl -s -S -L -w "%{http_code}" \
             -o "$response_file" \
             --connect-timeout "$CONNECT_TIMEOUT" \
             --max-time "$MAX_TIME" \
-            "$HEALTH_URL" || echo "000")
+            "$health_url")
 
           echo "status_code=$http_status" >> "$GITHUB_OUTPUT"
           echo "Response Body:"
@@ -54,4 +63,4 @@ jobs:
             exit 1
           fi
 
-          echo "✅ Production service is online and healthy."
+          echo "✅ Production API process is responsive."

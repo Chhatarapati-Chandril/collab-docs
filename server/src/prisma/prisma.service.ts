@@ -1,11 +1,11 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { Injectable, OnModuleInit, OnApplicationShutdown, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
     private readonly logger = new Logger(PrismaService.name);
 
     constructor(private configService: ConfigService) {
@@ -29,7 +29,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         this.logger.log('Database connected');
     }
 
-    async onModuleDestroy(): Promise<void> {
+    async onApplicationShutdown(): Promise<void> {
         await this.$disconnect();
         this.logger.log('Database disconnected');
     }

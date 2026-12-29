@@ -54,6 +54,8 @@ jobs:
         run: npx prisma migrate deploy
       - name: Run real HTTP and WebSocket integration suite
         run: npm run test:integration
+      - name: Run PostgreSQL checkpoint and liveness regressions
+        run: node --test --test-concurrency=1 test/durability.integration.test.cjs
 
   frontend:
     name: Frontend · lint, build & component tests
