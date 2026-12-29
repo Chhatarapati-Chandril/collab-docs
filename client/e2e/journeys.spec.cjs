@@ -493,6 +493,11 @@ test('login adapts to viewport and system theme without clipping or duplicate au
                     }),
             )
             .toBe(true);
+        // The SVG is sized by its grid track, not by empty intrinsic <figure> width.
+        // A working sign-in button alone would not catch a vanished landscape demo.
+        expect(
+            await page.locator('.sculpture').evaluate((el) => el.getBoundingClientRect().width),
+        ).toBeGreaterThan(120);
         expect(await page.evaluate(() => window.__fixtureInit)).toBe(1);
         await button.focus();
         await expect(button).toBeFocused();
@@ -517,6 +522,8 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             await page.setViewportSize(size);
             await page.goto(FRONT + '/login');
             await expect(page.getByRole('link', { name: 'Explore the notebook' })).toBeVisible();
+            // The fixture blocks external GIS: verify the taller retry state too.
+            await expect(page.getByRole('button', { name: 'Retry Google sign-in' })).toBeVisible();
             await page.locator('app-splash-screen').waitFor({ state: 'detached' });
             const rects = await page.locator('.folio, .playground, .workspace').evaluateAll((els) =>
                 els.map((e) => ({

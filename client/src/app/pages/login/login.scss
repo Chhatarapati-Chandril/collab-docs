@@ -712,6 +712,24 @@ h2 em {
     .hero .login-card {
         width: 185px;
     }
+    // A failed GIS load is a real state, not an absent CTA. Keep its explanation
+    // and retry visible on one rail without increasing the scene's natural height.
+    .hero .login-card:has(.google-retry) {
+        display: flex;
+        align-items: center;
+        width: auto;
+        gap: 12px;
+    }
+    .hero .login-card:has(.google-retry) #googleButtonContainer.pending {
+        display: none;
+    }
+    .hero .login-card:has(.google-retry) .login-status {
+        max-width: 22ch;
+    }
+    .hero .google-retry {
+        flex: none;
+        white-space: nowrap;
+    }
     .hero app-fold-plate {
         display: block;
         width: clamp(376px, calc(101svh - 278px), 730px);
@@ -820,6 +838,7 @@ h2 em {
         min-height: 46px;
     }
     .hero app-fold-plate {
+        width: min(100%, 69svh);
         max-width: 69vh;
         justify-self: center;
     }
