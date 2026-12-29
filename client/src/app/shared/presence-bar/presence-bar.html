@@ -1,7 +1,14 @@
 @if (users().length > 0) {
     <div class="presence-bar">
         @for (user of visibleUsers(); track user.clientId) {
-            <div class="avatar" [style.background-color]="user.color" [title]="user.name">
+            <div
+                class="avatar"
+                [style.background-color]="user.color"
+                [style.color]="user.textColor"
+                [title]="user.name"
+                role="img"
+                [attr.aria-label]="user.name"
+            >
                 @if (user.isAnonymous && user.avatarEmoji) {
                     <span class="avatar-emoji">{{ user.avatarEmoji }}</span>
                 } @else {
@@ -10,7 +17,12 @@
             </div>
         }
         @if (overflowCount() > 0) {
-            <div class="avatar avatar--overflow" [title]="overflowTooltip()">
+            <div
+                class="avatar avatar--overflow"
+                [title]="overflowTooltip()"
+                role="img"
+                [attr.aria-label]="overflowTooltip()"
+            >
                 +{{ overflowCount() }}
             </div>
         }

@@ -23,14 +23,14 @@ flowchart LR
   report-validator checks, 31 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (91 required) and coverage.
+  Angular/Vitest tests (96 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
   PostgreSQL 17.12 service, and runs 28 real HTTP/WebSocket/migration-fence tests
   and 6 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All five browser journeys must run and pass;
+  and actual Playwright Chromium. All six browser journeys must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,8 +53,8 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 156 unit/component/integration tests and five required real browser
-journeys give 161 product tests. The Python report validators have 19 additional
+The 161 unit/component/integration tests and six required real browser
+journeys give 167 product tests. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -69,10 +69,10 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Backend Jest TS unit | 31 | 13.71% | 10.15% | 13.95% | 13.70% |
-| Angular Vitest TS | 91 | 63.63% | 59.75% | 54.58% | 64.15% |
+| Angular Vitest TS | 96 | 64.96% | 61.23% | 56.16% | 65.58% |
 | PostgreSQL HTTP/socket/fence compiled JS | 28 | n/a | 64.67%* | 88.92% | 87.77% |
 | PostgreSQL durability compiled JS | 6 | n/a | 54.44% | 60.93% | 59.97% |
-| Playwright real Chromium journeys | 5 | n/a | n/a | n/a | n/a |
+| Playwright real Chromium journeys | 6 | n/a | n/a | n/a | n/a |
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
 coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140
@@ -110,7 +110,7 @@ failing build.
 
 ### Frontend critical-path inventory
 
-The 91 Angular/Vitest cases include all 79 prior tests plus 12 cross-tab AI, handshake, dashboard/notification failure and validation-message regressions.
+The 96 Angular/Vitest cases retain all 91 prior tests, adding five accessible collaborator color, rendered presence and share-control cases.
 TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
 templates, and Yjs documents; only transport/external I/O or dialog boundaries
 are controlled. No real Google verification, Gemini request, or production data

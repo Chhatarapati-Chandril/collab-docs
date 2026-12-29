@@ -10,6 +10,8 @@ Required workflow manifest:
 
 - Workspace sends two synthetic AI responses through the real authorized SSE endpoint, appends once without an editor and once with two live editor tabs, checks both replicas, disables repeat append, and independently checks exact PostgreSQL checkpoint content.
 
+- An owner sharing at a 320 CSS-pixel viewport can reach labeled invitation and access controls without horizontal clipping, invite a viewer, see both real collaborators with readable avatars, change access to Editor live, and close the dialog with Escape returning focus to the trigger. The fixture checks browser-computed avatar contrast, actual layout bounds and real backend permissions.
+
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 
 For local reproduction, install the locked dependencies, build the backend, apply migrations to a **fresh loopback** database named `collabdocs_test` with `TEST_DATABASE_URL` and `DIRECT_URL` set to that URL. Then run in `client`:

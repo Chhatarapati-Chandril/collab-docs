@@ -7,6 +7,7 @@
 
         <form [formGroup]="shareForm" (ngSubmit)="onShareSubmit()" class="share-form">
             <mat-form-field appearance="outline" class="email-field">
+                <mat-label>Email address</mat-label>
                 <input
                     matInput
                     formControlName="email"
@@ -29,7 +30,8 @@
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="role-field">
-                <mat-select formControlName="permission">
+                <mat-label>Permission</mat-label>
+                <mat-select formControlName="permission" aria-label="Invite permission">
                     <mat-option value="EDITOR">{{ SHARE_PANEL_CONSTANTS.roles.EDITOR }}</mat-option>
                     <mat-option value="VIEWER">{{ SHARE_PANEL_CONSTANTS.roles.VIEWER }}</mat-option>
                 </mat-select>
@@ -43,7 +45,7 @@
                 class="share-button"
             >
                 @if (isSharing()) {
-                    <mat-spinner diameter="20"></mat-spinner>
+                    <mat-spinner diameter="20" aria-label="Sharing document"></mat-spinner>
                 } @else {
                     Share
                 }
@@ -51,7 +53,7 @@
         </form>
 
         @if (shareError()) {
-            <div class="error-text">{{ shareError() }}</div>
+            <div class="error-text" role="alert">{{ shareError() }}</div>
         }
 
         <div class="divider"></div>
@@ -62,16 +64,19 @@
 
         @if (isLoadingUsers()) {
             <div style="display: flex; justify-content: center; padding: 16px">
-                <mat-spinner diameter="24"></mat-spinner>
+                <mat-spinner diameter="24" aria-label="Loading people with access"></mat-spinner>
             </div>
         } @else if (usersError()) {
-            <div class="error-text">{{ usersError() }}</div>
+            <div class="error-text" role="alert">{{ usersError() }}</div>
         } @else {
             @for (docUser of documentUsers(); track docUser.id) {
                 <div class="user-row">
+                    @let avatarColors = getAvatarColors(getColorForUser(docUser.user.id));
                     <div
                         class="user-avatar"
-                        [style.background-color]="getColorForUser(docUser.user.id)"
+                        [style.background-color]="avatarColors.background"
+                        [style.color]="avatarColors.foreground"
+                        aria-hidden="true"
                     >
                         {{ getInitial(docUser.user.displayName) }}
                     </div>
@@ -82,6 +87,7 @@
                     <mat-form-field appearance="outline" class="user-role-field">
                         <mat-select
                             [value]="docUser.permission"
+                            [aria-label]="'Permission for ' + docUser.user.displayName"
                             (selectionChange)="changeUserPermission(docUser, $event.value)"
                             [disabled]="!data.isOwner"
                         >
@@ -99,6 +105,7 @@
                             class="revoke-button"
                             (click)="revokeUserAccess(docUser)"
                             title="Remove access"
+                            [attr.aria-label]="'Remove access for ' + docUser.user.displayName"
                         >
                             <mat-icon>close</mat-icon>
                         </button>
@@ -125,6 +132,7 @@
             <mat-form-field appearance="outline" class="public-access-field">
                 <mat-select
                     [value]="publicAccess() || 'RESTRICTED'"
+                    aria-label="General access"
                     (selectionChange)="onPublicAccessChange($event.value)"
                     [disabled]="isUpdatingAccess() || !data.isOwner"
                 >
@@ -145,7 +153,7 @@
             </div>
 
             @if (accessError()) {
-                <div class="error-text">{{ accessError() }}</div>
+                <div class="error-text" role="alert">{{ accessError() }}</div>
             }
         </div>
     </div>

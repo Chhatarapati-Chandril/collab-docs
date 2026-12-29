@@ -313,3 +313,109 @@ test('workspace AI append converges once with zero and two open editor tabs and 
         await owner.close();
     }
 });
+
+test('mobile sharing reflows with named controls and readable collaborator avatars', async ({
+    browser,
+}) => {
+    const owner = await isolated(browser),
+        collaborator = await isolated(browser);
+    // CSS color contrast based on actual browser-computed sRGB, not internal helper output.
+    const avatarContrasts = async (loc) =>
+        loc.evaluateAll((nodes) =>
+            nodes.map((node) => {
+                const lum = (color) => {
+                    const rgb = color
+                        .match(/\d+/g)
+                        .slice(0, 3)
+                        .map((n) => Number(n) / 255)
+                        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+                    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+                };
+                const css = getComputedStyle(node),
+                    a = lum(css.color),
+                    b = lum(css.backgroundColor);
+                return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            }),
+        );
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        await signIn(collaborator, 'browser-editor-fixture');
+        const a = await dashboard(owner),
+            b = await dashboard(collaborator);
+        const title = 'Mobile sharing accessibility fixture';
+        await createBlank(a, title);
+        await a.setViewportSize({ width: 320, height: 720 });
+        const trigger = a.getByRole('button', { name: /Share/ });
+        await trigger.click();
+        const dialog = a.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        const fitsHorizontally = async (locator) => {
+            const box = await locator.boundingBox();
+            const panel = await dialog.boundingBox();
+            expect(box).not.toBeNull();
+            expect(panel).not.toBeNull();
+            expect(box.x).toBeGreaterThanOrEqual(panel.x - 1);
+            expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+        };
+        const email = dialog.getByPlaceholder('Email address');
+        const inviteRole = dialog.getByRole('combobox', { name: 'Invite permission' });
+        const submit = dialog
+            .locator('form.share-form')
+            .getByRole('button', { name: 'Share', exact: true });
+        const general = dialog.getByRole('combobox', { name: 'General access' });
+        for (const control of [
+            email,
+            dialog.locator('.role-field mat-select'),
+            submit,
+            dialog.locator('.public-access-field mat-select'),
+            dialog.getByRole('button', { name: 'Done' }),
+        ]) {
+            await expect(control).toBeVisible();
+            await fitsHorizontally(control);
+        }
+        await expect(inviteRole).toBeVisible();
+        await expect(general).toBeVisible();
+        await email.fill('browser-editor@example.invalid');
+        await inviteRole.click();
+        await a.getByRole('option', { name: 'Viewer', exact: true }).click();
+        const shared = a.waitForResponse(
+            (r) => r.url().endsWith('/api/v1/share/email') && r.request().method() === 'POST',
+        );
+        await submit.click();
+        expect((await shared).status()).toBe(200);
+        await dialog.getByRole('button', { name: 'Done' }).click();
+        // Reload the access list from the real server and join the invited viewer.
+        await b.goto(FRONT + '/home');
+        await b.locator('app-doc-card').filter({ hasText: title }).click();
+        await expect(b.locator('.ql-editor')).toHaveAttribute('contenteditable', 'false');
+        await expect(a.locator('.presence-bar .avatar[role=img]')).toHaveCount(2);
+        for (const ratio of await avatarContrasts(a.locator('.presence-bar .avatar[role=img]')))
+            expect(ratio).toBeGreaterThanOrEqual(4.5);
+        await trigger.click();
+        const row = dialog
+            .locator('.user-row')
+            .filter({ hasText: 'browser-editor@example.invalid' });
+        await expect(row).toBeVisible();
+        const role = row.getByRole('combobox', { name: /Permission for/ });
+        const remove = row.getByRole('button', { name: /Remove access for/ });
+        await fitsHorizontally(role);
+        await fitsHorizontally(remove);
+        expect((await avatarContrasts(row.locator('.user-avatar')))[0]).toBeGreaterThanOrEqual(4.5);
+        await role.click();
+        await a.getByRole('option', { name: 'Editor', exact: true }).click();
+        await expect(b.locator('.ql-editor')).toHaveAttribute('contenteditable', 'true');
+        // Wait for the Material select overlay to close before testing the parent modal's Escape.
+        await expect(a.getByRole('listbox')).toBeHidden();
+        await a.bringToFront();
+        await dialog.getByRole('button', { name: 'Done' }).focus();
+        await a.keyboard.press('Tab');
+        await expect
+            .poll(() => dialog.evaluate((el) => el.contains(document.activeElement)))
+            .toBe(true);
+        await a.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toBeFocused();
+    } finally {
+        await Promise.all([owner.close(), collaborator.close()]);
+    }
+});
