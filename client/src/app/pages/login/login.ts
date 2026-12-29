@@ -19,11 +19,12 @@ import { NOTIFIER_CONSTANTS } from '../../shared/services/notifier.constants';
 import { ThemeService } from '../../core/services/theme';
 import { Maintenance } from '../../core/services/maintenance';
 import { GoogleIdentity } from '../../core/services/google-identity';
+import { LoginEditorPreview } from './editor-preview/editor-preview';
 
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [MatButtonToggleModule, MatIconModule],
+    imports: [MatButtonToggleModule, MatIconModule, LoginEditorPreview],
     templateUrl: './login.html',
     styleUrl: './login.scss',
 })

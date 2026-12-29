@@ -505,3 +505,74 @@ test('login adapts to viewport and system theme without clipping or duplicate au
         await context.close();
     }
 });
+
+test('login demo edits rich text and merges a separate local teammate replica without persistence', async ({
+    browser,
+}) => {
+    const context = await isolated(browser);
+    try {
+        const page = await context.newPage();
+        await page.setViewportSize({ width: 1365, height: 768 });
+        await page.goto(FRONT + '/login');
+        const preview = page.getByRole('complementary', { name: 'Interactive editor preview' });
+        await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();
+        await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
+        const traffic = [];
+        page.on('request', (request) => {
+            if (request.url().startsWith(API) || !allowed.has(new URL(request.url()).origin))
+                traffic.push(request.url());
+        });
+        page.on('websocket', (socket) => traffic.push(socket.url()));
+        await preview.getByRole('button', { name: 'Try editing' }).click();
+        const editor = preview.getByRole('textbox', { name: 'Sample document' });
+        await expect(editor).toBeVisible();
+        await expect(editor).toContainText('Make good ideas happen.');
+        await editor.click();
+        await editor.press('Control+a');
+        await page.keyboard.insertText('Fixture draft');
+        await expect(editor).toContainText('Fixture draft');
+        await editor.press('Home');
+        await editor.press('Shift+End');
+        await preview.getByRole('button', { name: 'Bold', exact: true }).click();
+        await expect(editor.locator('strong')).toContainText('Fixture draft');
+        await preview.getByRole('button', { name: 'Italic', exact: true }).click();
+        await expect(editor.locator('em')).toContainText('Fixture draft');
+        await preview.getByRole('button', { name: 'Try teammate edit' }).click();
+        await expect(editor).toContainText('New idea from the local teammate:');
+        await expect(editor).toContainText('Fixture draft');
+        await expect(preview.getByRole('button', { name: 'Edit merged' })).toBeDisabled();
+        await editor.focus();
+        await editor.press('End');
+        await editor.evaluate((el) => {
+            const clipboard = new DataTransfer();
+            clipboard.setData('text/plain', ' Local paste');
+            clipboard.setData('text/html', '<img src="https://external.invalid/image.png">');
+            el.dispatchEvent(
+                new ClipboardEvent('paste', {
+                    clipboardData: clipboard,
+                    bubbles: true,
+                    cancelable: true,
+                }),
+            );
+        });
+        await expect(editor).toContainText('Local paste');
+        await expect(editor.locator('img')).toHaveCount(0);
+        await editor.press('Tab');
+        await expect(editor).not.toBeFocused();
+        await preview.getByRole('button', { name: 'Reset' }).click();
+        await expect(editor).toContainText('Make good ideas happen.');
+        await expect(editor).not.toContainText('Fixture draft');
+        await expect(editor).not.toContainText('New idea from the local teammate:');
+        await expect(preview.getByRole('button', { name: 'Try teammate edit' })).toBeEnabled();
+        expect(traffic).toEqual([]);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(preview).not.toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+        await page.reload();
+        await page.setViewportSize({ width: 1365, height: 768 });
+        await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();
+        await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
+    } finally {
+        await context.close();
+    }
+});

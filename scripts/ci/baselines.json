@@ -206,6 +206,9 @@
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard renders the appropriate shared empty state and persists list mode",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard retains loaded documents on a failed copy refresh and retries into a successful empty result",
       "src/app/pages/home/home.spec.ts :: Rendered document dashboard searches title and owner within scope, distinguishes no matches and keeps source order immutable when sorting",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo direct teammate action activates a local editor and merges exactly one note",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo does not create an editor until asked, then merges a separate replica and resets",
+      "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo ignores late library initialization after destruction",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance does not initialize while fenced and renders Google sign-in once after recovery",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance renders a retry button when SDK load fails and renders sign-in after successful retry",
       "src/app/pages/login/login-maintenance.spec.ts :: Normal login SDK after maintenance reports loading and failed login, and ignores duplicate credentials while pending",
@@ -272,6 +275,7 @@
         "src/app/pages/gemini-workspace/gemini-workspace.ts",
         "src/app/pages/home/home.constants.ts",
         "src/app/pages/home/home.ts",
+        "src/app/pages/login/editor-preview/editor-preview.ts",
         "src/app/pages/login/login.ts",
         "src/app/pages/notifications/notifications.constants.ts",
         "src/app/pages/notifications/notifications.ts",
@@ -303,20 +307,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 1575,
-          "total": 2396
+          "covered": 1645,
+          "total": 2480
         },
         "branches": {
-          "covered": 827,
-          "total": 1320
+          "covered": 861,
+          "total": 1369
         },
         "functions": {
-          "covered": 290,
-          "total": 503
+          "covered": 301,
+          "total": 516
         },
         "lines": {
-          "covered": 1393,
-          "total": 2098
+          "covered": 1451,
+          "total": 2167
         }
       }
     },
