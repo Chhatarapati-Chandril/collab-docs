@@ -1,6 +1,6 @@
 # Test suites
 
-GitHub Actions runs backend unit and PostgreSQL integration tests alongside Angular component tests, lint and production builds. External Google Identity verification is stubbed only; application JWTs, refresh persistence, HTTP guards, NestJS, Socket.IO and Yjs run through the actual application. No external provider credentials or live database are used.
+GitHub Actions runs backend unit and PostgreSQL integration tests alongside Angular component tests, lint and production builds. External Google Identity verification and Gemini SDK responses are stubbed; application JWTs, refresh persistence, HTTP guards, NestJS, Socket.IO and Yjs run through the actual application. No external provider credentials or live database are used.
 
 ## Run locally
 
@@ -33,6 +33,32 @@ Integration tests reject absent, nonlocal, differently named or data-containing 
 
 Frontend: run `npm ci` and `npm test -- --watch=false` from `client/`.
 
-## Coverage boundary
+## Backend test inventory
 
-The baseline tests exercise token signatures and expiry, token hashing, confirmation dialog and reconnect indicator behavior, application authentication with mocked third-party Google verification, health, document CRUD and authorization, notifications and access grant/revocation, and binary Yjs updates over real sockets with PostgreSQL snapshot persistence. The durability suite uses a real PostgreSQL row lock and socket traffic to reproduce the overlapping checkpoint/eviction race, verifies unchanged snapshots, distinguishes readiness from liveness, and tests shutdown flushing. It does not claim complete coverage. Dedicated fix PRs should include failing-before/passing-after regression tests for the already reported role-downgrade/socket lifecycle (#3), REST link-access consistency, and same-second refresh-token collision; those defects are not treated as acceptable current behavior here.
+The strict CI gate (`bash scripts/ci/backend-unit.sh`, `bash scripts/ci/postgres-tests.sh` from the repository root) requires the complete test inventory, nonempty reports, no skip/failure, and measured coverage floors. Run the latter with three identical explicit local test database URLs, as described above. A passing count alone is not the contract.
+
+| Area | Behavioral coverage |
+| --- | --- |
+| Identity and sessions | JWT signature, expiry, independent sessions, same-second rotation race, one-time refresh, missing/wrong-kind credentials, expired stored session removal, logout and hashed token persistence. Google verification is the sole mocked identity boundary. |
+| Profile and sharing | Validated profile mutation, case-insensitive user search excluding self, no password disclosure, document CRUD/copy, owner-only access management, forged/elevated grant rejection, explicit versus public role precedence, access requests and concurrent single resolution, transactional rollback on failed approval, live grant/downgrade/revocation. |
+| Notification and retention | Authenticated per-user socket room delivery, cross-account notification read/marking isolation, persisted state, old resolved/read cleanup versus pending/unread/recent retention and expired versus valid token rows. Cleanup logic is called directly because the real normal Nest app currently does not register the sweeper provider ([#33](https://github.com/Chhatarapati-Chandril/collab-docs/issues/33)); no claim of automatic scheduling. |
+| Collaborative integrity | Real sockets: unauthorized handshake rejection, concurrent Yjs convergence, idempotent replay, incremental deletes persisted and rehydrated, malformed payload rejected without mutation and subsequent valid edit succeeds, cross-room awareness isolation, live deletion/disconnection and relational cascades. Real PostgreSQL lock/rejection cases prove final checkpoint serialization, reconnect retention, dirty-only writes, retry and graceful shutdown. |
+| AI backend | Pure prompt context/selection bounds and role structure; real HTTP guard/DTO checks, no provider call for unauthorized/malformed requests, unavailable provider, canonical action/chat response, fallback before output and no replay/false completion after partial SSE failure, provider quota errors. External Gemini SDK responses only are stubbed; the client-side multi-tab insertion policy remains separately tracked. |
+| Error/permission contracts | Effective-role matrix including invalid non-owner OWNER grants, exception response status/validation arrays, production unknown-error redaction, local diagnostic extraction and token/password hashing. |
+| Migration fence and readiness | Real subprocess boot and SIGTERM drain with PostgreSQL; fence denies non-health HTTP and both socket namespaces, no mutation survives, liveness survives unavailable DB while readiness fails, malformed flag refuses boot. |
+
+### Regression sensitivity evidence
+
+The following temporary mutations in a separate, disposable compiled checkout on PostgreSQL 17.12 were rejected by the new integration tests. The exact original files were restored after each attempted mutation; no intentionally broken code is committed.
+
+| Deliberate fault | Failure asserted |
+| --- | --- |
+| Removed recipient filter from notification REST query | An unrelated account could retrieve the target notification; the cross-account non-disclosure assertion failed. |
+| Broadcast awareness to the entire socket namespace rather than its document room | The unrelated room received a presence packet; its zero-event assertion failed. |
+| Dropped delete-only Yjs updates before applying server state | Peers received the edit, but the rehydrated PostgreSQL snapshot contained the old characters. The persisted-text equality assertion failed. |
+
+### Coverage scope
+
+Jest source coverage continues to cover application TypeScript files, not the specs. The production TypeScript build now excludes `*.spec.ts`; compiled Node integration coverage therefore excludes three previously unexecuted compiled spec files. This corrects artifact hygiene rather than claiming additional runtime behavior coverage: the old integration line numerator was 4,140 and durability numerator 3,088; on the same 5,259 runtime lines their baseline rates were 78.72% and 58.72% (versus 5,349 lines with test artifacts). Exact old minimum ratios were not lowered; measured repeatable new floors and all test identities are recorded in `scripts/ci/baselines.json`. Durability behavior is unchanged by the denominator correction. No production application logic was modified.
+
+Coverage remains a regression boundary, not a claim of exhaustive security, performance or browser-level end-to-end coverage. Actual Google/Gemini/Cloudinary availability and deployed behavior require isolated post-release checks; cover lifecycle and authoritative multi-tab AI insertion fixes use separate release candidates and tests ([#20](https://github.com/Chhatarapati-Chandril/collab-docs/pull/20), [#22](https://github.com/Chhatarapati-Chandril/collab-docs/pull/22)). Do not bless known bugs by asserting unintended behavior.

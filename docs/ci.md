@@ -11,28 +11,34 @@ flowchart LR
   Start --> Frontend[Frontend validation]
   Start --> Audit[Dependency advisories]
   Backend --> PG[PostgreSQL integration]
+  Backend --> Browser[Browser end-to-end]
   Backend --> Gate[Quality gate]
   Frontend --> Gate
   PG --> Gate
+  Browser --> Gate
   Audit -. informational .-> Gate
 ```
 
 - **Backend validation:** lockfile install, Prisma generation, lint, build,
-  report-validator checks, 8 existing unit tests and coverage. It uploads the
+  report-validator checks, 25 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (18 existing) and coverage.
+  Angular/Vitest tests (58 required) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
-  PostgreSQL 17.12 service, and runs 13 real HTTP/WebSocket/migration-fence tests
+  PostgreSQL 17.12 service, and runs 26 real HTTP/WebSocket/migration-fence tests
   and 6 durability tests. The database is never a production service.
+- **Browser end-to-end:** requires the exact validated backend artifact, a
+  separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
+  and actual Playwright Chromium. All three browser journeys must run and pass;
+  see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
   functional release gate. An unavailable/invalid audit response is visible as a
   failed informational job, not silently interpreted as zero vulnerabilities.
   Review actual exposure separately.
 - **Quality gate:** runs after all jobs even when a prerequisite fails or is
-  skipped. It fails unless all three functional jobs succeed. The audit outcome
+  skipped. It fails unless all four functional jobs succeed. The audit outcome
   is shown separately. A superseded run may be cancelled; it is not a pass.
 
 Independent jobs run concurrently and use npm's download cache (not cached
@@ -43,22 +49,29 @@ appearance of sequential stages.
 ## Test and coverage policy
 
 The checked-in [baseline](../scripts/ci/baselines.json) records the exact
-release revision, 45 required product test identities, every measured source
+release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-There are also five Python checks of the report validator itself.
+The 115 unit/component/integration tests and three required real browser
+journeys give 118 product tests. The Python report validators have eight
+additional infrastructure checks (five existing and three browser checks).
 
-Measured on release `8557b96d`, with Node 24.24.0 and real PostgreSQL 17.12;
-frontend and both integration measurements were repeated with identical
-coverage, backend-unit measured once:
+All product-suite coverage floors remeasured after test expansions based on
+release `87c9e9bf`, using Node 24.24.0 and real PostgreSQL 17.12. Backend and
+frontend reports were repeated twice; browser journeys have an exact scenario
+manifest rather than source coverage. The three unexecuted compiled spec files
+are now excluded from the backend production build. Original runtime coverage
+was 78.72% integration and 58.72% durability lines after accounting for that
+denominator; durability increase reflects artifact hygiene, not new behavior:
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Backend Jest TS unit | 8 | 2.71% | 2.24% | 4.69% | 2.53% |
-| Angular Vitest TS | 18 | 23.60% | 27.06% | 17.73% | 23.42% |
-| PostgreSQL HTTP/socket/fence compiled JS | 13 | n/a | 61.74% | 80.62% | 77.40% |
-| PostgreSQL durability compiled JS | 6 | n/a | 53.29% | 60.32% | 57.73% |
+| Backend Jest TS unit | 25 | 9.81% | 8.33% | 10.33% | 10.06% |
+| Angular Vitest TS | 58 | 50.95% | 47.15% | 42.32% | 50.84% |
+| PostgreSQL HTTP/socket/fence compiled JS | 26 | n/a | 64.21% | 88.57% | 87.55% |
+| PostgreSQL durability compiled JS | 6 | n/a | 53.29% | 60.32% | 58.72% |
+| Playwright real Chromium journeys | 3 | n/a | n/a | n/a | n/a |
 
 These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
@@ -69,6 +82,55 @@ Add coverage and raise the baseline when coverage improves; a source/test
 rename or deliberate scope change requires explicit reviewed baseline changes
 with measured before/after evidence. Never lower the baseline merely to pass a
 failing build.
+
+### Frontend critical-path inventory
+
+The 58 Angular/Vitest cases include the original 18 plus 40 added regressions.
+TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
+templates, and Yjs documents; only transport/external I/O or dialog boundaries
+are controlled. No real Google verification, Gemini request, or production data
+is used.
+
+- Route guards wait for bootstrap; anonymous/authenticated routes take the
+  correct paths. HTTP tests check original body/method/URL, token rotation,
+  late concurrent 401, no recursion, authorization and server/network errors.
+- Dashboard filters, sort, navigation, list preference and empty states;
+  creation failures, rename rollback, confirmed/cancelled deletion.
+- Sharing form validity, non-owner disabled role controls, invite payload,
+  permission rollback, link access transitions and confirmed revoke.
+- Access request approval/denial, resolved notifications, unread count,
+  subscription cleanup, forbidden editor access request and retry, and
+  not-found state.
+- Global profile edit validation, successful update/profile refetch, and
+  failure retaining original identity.
+- Yjs initial handshake, remote updates without echo, idempotent replay after
+  lost acknowledgement, viewer transmission denial, and terminal deletion.
+- AI auth/retry, streaming chunk boundaries (including split UTF-8), quota
+  errors, sanitized rich text and dangerous HTML/URL removal.
+
+Isolated negative controls proved sensitivity: temporarily invert the auth
+guard (two tests fail), remove the remote-origin Yjs echo guard (one fails),
+and set successful public access to null (rendered access description fails).
+The exact runtime files were restored before the passing suite and none of
+the mutations are committed. Actual failed-load/error rendering defects
+reproduced in these fixtures are tracked in [#32](https://github.com/Chhatarapati-Chandril/collab-docs/issues/32),
+not accepted as passing tests. The required browser job now tests real editing/persistence and two-user live
+collaboration; full rich-text selection/formatting, AI workspace cross-tab,
+real identity/provider calls and external cover asset handling remain separate
+checks; no claim of complete coverage.
+
+### Backend critical-path inventory
+
+25 backend JWT, authorization matrix/validation/error redaction and AI prompt
+unit cases; 26 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
+refresh/profile, owner-only permissions, notification recipient isolation,
+Yjs convergence, deletion persistence, awareness isolation, malformed update
+recovery, access revocation, AI SSE and migration-fence behavior); six checkpoint
+and durability cases. See [backend test guide](../server/test/README.md). Local
+negative controls detected a removed recipient filter, an awareness broadcast
+leaking across rooms, and dropped delete-only Yjs persistence updates. Original
+runtime files restored. Separate scheduler registration defect [#33](https://github.com/Chhatarapati-Chandril/collab-docs/issues/33)
+is not claimed fixed by direct sweeper cleanup tests.
 
 ## Reproduce locally
 
@@ -99,14 +161,16 @@ python3 scripts/ci/dependency-report.py
 PostgreSQL runner rejects anything except an explicit loopback database named
 `collabdocs_test`, nonmatching URLs, a non-17 server, or nonempty application
 tables. Use a fresh disposable database per run. Do not point these commands
-at a local tunnel to a real database.
+at a local tunnel to a real database. Reproduce the Chromium scenarios in a
+separate fresh database using the [browser guide](browser-e2e.md).
 
 ## Diagnose a failure
 
 Open the failing job and its first failing step in Actions. Download reports
 from that run's Artifacts panel (14 days): backend-unit and frontend JSON test
 results, Istanbul/V8 coverage summaries and LCOV; postgres JUnit XML and
-native LCOV for each suite; dependency audit JSON/stderr/summary. Build artifact
+native LCOV for each suite; browser JSON exact journey report (no sensitive
+traces/screenshots/storage state); dependency audit JSON/stderr/summary. Build artifact
 is retained for 7 days. Missing report uploads can occur if install/build fails;
 that job is still red. The gate's summary identifies the stage that prevented
 a pass. For coverage regression, inspect the raw coverage artifact and compare
