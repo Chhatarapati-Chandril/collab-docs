@@ -3126,16 +3126,49 @@ test('guest writing retains selection and visible keyboard focus without rectang
         await expect(first).toHaveAttribute('aria-selected', 'false');
         await expect(second).toBeFocused();
         const access = page.locator('#workspace-panel-access');
+        await expect(access).toBeVisible();
+        await expect
+            .poll(() => page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches))
+            .toBe(true);
         const reduced = await access.evaluate((e) => getComputedStyle(e).animationDuration);
         expect(reduced).toBe('0s');
+        expect(
+            await access.evaluate((e) => e.getAnimations().some((a) => a instanceof CSSAnimation)),
+        ).toBe(false);
         await second.press('Home');
         await expect(first).toBeFocused();
+        await expect(first).toHaveAttribute('aria-selected', 'true');
         await expect(access).toBeHidden();
         await page.emulateMedia({ reducedMotion: 'no-preference' });
+        // Media emulation and Angular's signal-driven hidden attribute update
+        // are separate from keyboard input. Verify both before reading styles.
+        await expect
+            .poll(() =>
+                page.evaluate(() => matchMedia('(prefers-reduced-motion: no-preference)').matches),
+            )
+            .toBe(true);
         await first.press('ArrowDown');
+        await expect(second).toHaveAttribute('aria-selected', 'true');
+        await expect(first).toHaveAttribute('aria-selected', 'false');
+        await expect(second).toBeFocused();
+        await expect(access).toBeVisible();
         const motion = await access.evaluate((e) => getComputedStyle(e).animationDuration);
         expect(motion.split(', ').some((x) => parseFloat(x) > 0)).toBe(true);
-        await expect(access).toBeVisible();
+        // The fill-both entrance animation remains observable even after it
+        // finishes; require an actual browser CSSAnimation, not only a rule.
+        expect(
+            await access.evaluate((e) =>
+                e
+                    .getAnimations()
+                    .some(
+                        (a) =>
+                            a instanceof CSSAnimation &&
+                            a.animationName.endsWith('stage-enter') &&
+                            a.effect?.target === e &&
+                            Number(a.effect.getTiming().duration) > 0,
+                    ),
+            ),
+        ).toBe(true);
     } finally {
         await context.close();
     }
