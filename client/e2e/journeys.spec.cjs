@@ -421,6 +421,32 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         await page.emulateMedia({ colorScheme: 'dark' });
         await expect.poll(palette).not.toEqual(light);
         for (const ratio of await palette()) expect(ratio).toBeGreaterThanOrEqual(4.5);
+        const inkSurfaces = await page.evaluate(() => {
+            const pixel = document.createElement('canvas');
+            pixel.width = pixel.height = 1;
+            const ctx = pixel.getContext('2d', { willReadFrequently: true });
+            return [
+                'app-shell',
+                '.app-toolbar',
+                '.doc-card-grid',
+                '.card-preview',
+                '.doc-watermark',
+            ].map((selector) => {
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.fillStyle = getComputedStyle(document.querySelector(selector)).backgroundColor;
+                ctx.fillRect(0, 0, 1, 1);
+                const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+                return { selector, color: [r, g, b], alpha: a };
+            });
+        });
+        for (const { selector, color, alpha } of inkSurfaces) {
+            expect(alpha, selector + ' opaque ink').toBe(255);
+            expect(
+                Math.max(...color) - Math.min(...color),
+                selector + ' neutral ink',
+            ).toBeLessThanOrEqual(2);
+            expect(Math.max(...color), selector + ' low luminance').toBeLessThanOrEqual(64);
+        }
         await appearance.focus();
         await page.keyboard.press('Enter');
         await expect(
@@ -1943,7 +1969,7 @@ test('login adapts to viewport and system theme without clipping or duplicate au
             )
             .toBe(true);
         await page.emulateMedia({ colorScheme: 'dark' });
-        await expect(button).toHaveAttribute('data-theme', 'filled_blue');
+        await expect(button).toHaveAttribute('data-theme', 'filled_black');
         await page.setViewportSize({ width: 667, height: 375 });
         await expect
             .poll(
@@ -2268,7 +2294,8 @@ test('guest studio preserves neutral surfaces and readable controls in both them
             await expect(page.locator('.landing')).toHaveClass(
                 mode === 'dark' ? /night/ : /^landing$/,
             );
-            const { textPairs, surfaces, presence } = await page.evaluate(inspectStudioPalette);
+            const { textPairs, surfaces, inkSurfaces, presence } =
+                await page.evaluate(inspectStudioPalette);
             for (const { ink, ratio } of textPairs)
                 expect(ratio, mode + ' ' + ink).toBeGreaterThanOrEqual(4.5);
             for (const color of surfaces)
@@ -2278,6 +2305,16 @@ test('guest studio preserves neutral surfaces and readable controls in both them
                 ).toBeLessThanOrEqual(2);
             for (const ratio of presence)
                 expect(ratio, mode + ' presence marker').toBeGreaterThanOrEqual(3);
+            if (mode === 'dark') {
+                expect(inkSurfaces).toHaveLength(8);
+                for (const { selector, color } of inkSurfaces) {
+                    expect(
+                        Math.max(...color) - Math.min(...color),
+                        selector + ' neutral ink',
+                    ).toBeLessThanOrEqual(2);
+                    expect(Math.max(...color), selector + ' low luminance').toBeLessThanOrEqual(64);
+                }
+            }
         }
         const access = page
             .locator('details')
@@ -2287,6 +2324,94 @@ test('guest studio preserves neutral surfaces and readable controls in both them
         await expect(access.locator('p')).toBeVisible();
         await access.locator('summary').press('Space');
         await expect(access.locator('p')).toBeHidden();
+    } finally {
+        await context.close();
+    }
+});
+
+test('dark workspace feature deck preserves readable chapters and authentic local notebook interaction', async ({
+    browser,
+}) => {
+    const context = await isolated(browser, {
+        colorScheme: 'dark',
+        reducedMotion: 'reduce',
+        hasTouch: true,
+    });
+    try {
+        const page = await context.newPage();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto(FRONT + '/login');
+        await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+        const cards = page.locator('#workspace .contents details');
+        const write = cards.nth(0),
+            permissions = cards.nth(1),
+            thread = cards.nth(2);
+        await expect(cards).toHaveCount(3);
+        await expect(write).toHaveAttribute('open', '');
+        await expect(write.locator('.sync-result')).toContainText('Two independent revisions');
+        for (const { width, height } of [
+            { width: 1440, height: 900 },
+            { width: 1280, height: 720 },
+            { width: 390, height: 844 },
+            { width: 320, height: 720 },
+        ]) {
+            await page.setViewportSize({ width, height });
+            const layout = await page.evaluate(() => {
+                const chapter = document.querySelector('#workspace').getBoundingClientRect();
+                const cards = [...document.querySelectorAll('#workspace details')].map((el) => {
+                    const card = el.getBoundingClientRect(),
+                        summary = el.querySelector('summary').getBoundingClientRect();
+                    return {
+                        left: card.left,
+                        right: card.right,
+                        top: card.top,
+                        width: card.width,
+                        summaryHeight: summary.height,
+                    };
+                });
+                return {
+                    chapterHeight: chapter.height,
+                    width: document.documentElement.scrollWidth,
+                    cards,
+                };
+            });
+            expect(layout.width).toBe(width);
+            for (const card of layout.cards) {
+                expect(card.left).toBeGreaterThanOrEqual(0);
+                expect(card.right).toBeLessThanOrEqual(width + 0.5);
+                expect(card.summaryHeight).toBeGreaterThanOrEqual(44);
+            }
+            if (width >= 960) {
+                expect(Math.abs(layout.chapterHeight - height)).toBeLessThanOrEqual(2);
+                expect(Math.abs(layout.cards[0].top - layout.cards[2].top)).toBeLessThanOrEqual(2);
+                expect(layout.cards[0].right).toBeLessThan(layout.cards[1].left);
+            } else {
+                expect(layout.cards[1].top).toBeGreaterThan(layout.cards[0].top);
+                expect(layout.cards[2].top).toBeGreaterThan(layout.cards[1].top);
+            }
+        }
+        // Native disclosure semantics: a true keyboard/phone action reveals
+        // the content, and the named group keeps the other answers closed.
+        await permissions.locator('summary').focus();
+        await permissions.locator('summary').press('Enter');
+        await expect(permissions.locator('p')).toBeVisible();
+        await expect(write.locator('p')).toBeHidden();
+        await thread.locator('summary').tap();
+        await expect(thread.locator('p')).toBeVisible();
+        await expect(permissions.locator('p')).toBeHidden();
+        await write.locator('summary').press('Space');
+        await expect(write.locator('p')).toBeVisible();
+        await expect(thread.locator('p')).toBeHidden();
+        await page.getByRole('link', { name: 'Open the local notebook' }).tap();
+        await expect(page).toHaveURL(/#playground$/);
+        await expect(page.getByRole('textbox', { name: 'Sample document' })).toBeVisible();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.getByRole('textbox', { name: 'Your proposed word' }).fill('quiet');
+        await page.getByRole('button', { name: 'Merge two edits' }).click();
+        await expect(page.getByRole('textbox', { name: 'Sample document' })).toContainText(
+            'Meet at the quiet station at dawn.',
+        );
+        await expect(write.locator('.sync-result')).toContainText('Merged in your notebook');
     } finally {
         await context.close();
     }

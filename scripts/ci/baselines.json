@@ -257,6 +257,7 @@
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo does not create an editor until asked, then merges a separate replica and resets",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo ignores late library initialization after destruction",
       "src/app/pages/login/editor-preview/editor-preview.spec.ts :: Ephemeral login editor demo renames local document metadata without loading the editor or treating a blank name as saved text",
+      "src/app/pages/login/feature-deck/feature-deck.spec.ts :: Login feature deck reflects the real local revision state and opens the notebook on request",
       "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate can close and reopen instantly when reduced motion is requested",
       "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate opens a single binding into distinct pages with finite coordinates and an inked cover",
       "src/app/pages/login/fold-plate/fold-plate.spec.ts :: Fold plate responds to native slider input without recreating the leaves",
@@ -353,6 +354,7 @@
         "src/app/pages/home/home.ts",
         "src/app/pages/login/editor-preview/editor-preview.ts",
         "src/app/pages/login/editor-preview/sample-document.ts",
+        "src/app/pages/login/feature-deck/feature-deck.ts",
         "src/app/pages/login/fold-plate/fold-plate.ts",
         "src/app/pages/login/fold-plate/paper-geometry.ts",
         "src/app/pages/login/login.ts",
@@ -389,20 +391,20 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 2660,
-          "total": 3398
+          "covered": 2669,
+          "total": 3407
         },
         "branches": {
-          "covered": 1406,
-          "total": 1953
+          "covered": 1416,
+          "total": 1963
         },
         "functions": {
-          "covered": 507,
-          "total": 676
+          "covered": 508,
+          "total": 677
         },
         "lines": {
-          "covered": 2339,
-          "total": 2931
+          "covered": 2344,
+          "total": 2936
         }
       }
     },
@@ -894,5 +896,29 @@
       }
     },
     "observation": "The source fix captures the real Material panel before closure, retains pending state until it disconnects, and disconnects its observer on that condition. It preserves actual server acknowledgement, Material animations, all previous test identities and stricter measured coverage floors. One lifecycle unit and a strengthened existing real Chromium journey require panel detachment before the control becomes enabled."
+  },
+  "inkDarkWorkspaceMeasurement": {
+    "base": "b3a90320db1d843f7275497f36e1fee57ac08d73",
+    "frontendTests": 167,
+    "browserWorkflows": 29,
+    "frontendCoverage": {
+      "statements": {
+        "covered": 2669,
+        "total": 3407
+      },
+      "branches": {
+        "covered": 1416,
+        "total": 1963
+      },
+      "functions": {
+        "covered": 508,
+        "total": 677
+      },
+      "lines": {
+        "covered": 2344,
+        "total": 2936
+      }
+    },
+    "observation": "Complete local optimized Angular build, lint and 167/167 strict rendered/unit suite at the unchanged existing timeouts, including new real feature-deck component coverage. Each floor was raised from the actual V8 raw counters; all prior required identities and measured source files are retained. New Chromium feature-deck scenario verifies dark chapter geometry, native keyboard/touch exclusive disclosures and activation of the same real local notebook; existing guest and authenticated palette journeys now assert neutral dark surfaces and official Google sign-in styling. 13 affected checked-in real Chromium journeys also passed locally. No backend, dependency, editor canvas, or existing light geometry changes."
   }
 }

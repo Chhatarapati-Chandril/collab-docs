@@ -252,3 +252,29 @@ app-login-editor-preview .demo-editor .ql-editor:focus {
         animation-duration: 0s;
     }
 }
+
+// Only the guest studio's own peer highlight and appearance overlay adopt
+// this new ink palette. The authenticated editor's Material palette is untouched.
+app-login .landing.night app-login-editor-preview ::highlight(collabdocs-local-peer-edit) {
+    background: #f5d6df;
+    color: #5c1d34;
+}
+@mixin guest-ink-menu {
+    .login-appearance-menu.mat-mdc-menu-panel {
+        --mat-menu-container-color: var(--cd-ui-surface);
+        --mat-menu-item-label-text-color: var(--cd-ui-ink);
+        --mat-menu-item-icon-color: var(--cd-ui-muted);
+        --mat-menu-item-hover-state-layer-color: var(--cd-ui-hover);
+        --mat-menu-item-focus-state-layer-color: var(--cd-ui-selected);
+        border: 1px solid var(--cd-ui-control-border);
+        box-shadow: var(--cd-ui-shadow);
+    }
+}
+html[data-theme='dark'] {
+    @include guest-ink-menu;
+}
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme='light']) {
+        @include guest-ink-menu;
+    }
+}

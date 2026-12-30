@@ -101,7 +101,7 @@ describe('Normal login SDK after maintenance', () => {
         fixture.detectChanges();
         expect(renderButton).toHaveBeenLastCalledWith(
             expect.anything(),
-            expect.objectContaining({ theme: 'filled_blue' }),
+            expect.objectContaining({ theme: 'filled_black' }),
         );
         expect(renderButton.mock.calls.length).toBe(count + 1);
         expect(initialize).toHaveBeenCalledTimes(1);

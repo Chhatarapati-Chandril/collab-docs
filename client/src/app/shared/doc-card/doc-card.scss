@@ -70,12 +70,12 @@ article {
     aspect-ratio: 16 / 9;
     overflow: hidden;
     // A muted tint remains stable per document; no artificial content preview.
-    background-color: color-mix(in srgb, var(--cd-doc-tint) 42%, var(--cd-ui-subtle));
-    background-image: linear-gradient(
-        145deg,
-        color-mix(in srgb, var(--cd-ui-surface) 45%, transparent),
-        transparent
+    background-color: color-mix(
+        in srgb,
+        var(--cd-doc-tint) var(--cd-ui-card-tint),
+        var(--cd-ui-subtle)
     );
+    background-image: var(--cd-ui-card-material);
     border-bottom: 1px solid var(--cd-ui-rule);
 }
 .doc-cover-image {
@@ -166,7 +166,7 @@ article {
     place-items: center;
     border-radius: var(--cd-ui-radius-sm);
     overflow: hidden;
-    background: color-mix(in srgb, var(--cd-doc-tint) 42%, var(--cd-ui-subtle));
+    background: color-mix(in srgb, var(--cd-doc-tint) var(--cd-ui-card-tint), var(--cd-ui-subtle));
     color: var(--cd-ui-muted);
     img {
         width: 100%;

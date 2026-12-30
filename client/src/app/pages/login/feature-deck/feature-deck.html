@@ -1,0 +1,80 @@
+<div class="contents">
+    <details name="workspace-topics" open>
+        <summary>
+            <b>01</b><span class="topic-title">Write together</span>
+            <span class="topic-visual sync-visual" aria-hidden="true">
+                <span class="visual-kicker">Local collaboration</span>
+                <span class="sync-edits">
+                    <span class="sync-draft"
+                        ><small>YOUR EDIT</small><strong>{{ term().trim() || '…' }}</strong></span
+                    >
+                    <span class="sync-join">+</span>
+                    <span class="sync-draft peer-draft"
+                        ><small>COAUTHOR</small><strong>at dawn</strong></span
+                    >
+                </span>
+                <span class="sync-result"
+                    ><i></i
+                    >{{ merged() ? 'Merged in your notebook' : 'Two independent revisions' }}</span
+                >
+            </span>
+        </summary>
+        <p>Work on the same document and see changes as your teammates type.</p>
+        <a class="feature-action" href="/login#playground" (click)="openNotebook.emit()"
+            >Open the local notebook <span aria-hidden="true">↗</span></a
+        >
+    </details>
+    <details name="workspace-topics">
+        <summary>
+            <b>02</b><span class="topic-title">Choose who edits</span>
+            <span class="topic-visual roles-visual" aria-hidden="true">
+                <span class="visual-kicker">Document permissions</span>
+                <span class="role-row"
+                    ><svg viewBox="0 0 20 20">
+                        <path d="M10 2 3.5 5v4c0 4 3 6.7 6.5 9 3.5-2.3 6.5-5 6.5-9V5L10 2Z" />
+                        <path d="m7 9.5 2 2 4-4" /></svg
+                    ><strong>Owner</strong><small>Manage access</small></span
+                >
+                <span class="role-row"
+                    ><svg viewBox="0 0 20 20">
+                        <path d="m4 13 8-8 3 3-8 8H4v-3Zm7-7 3 3M3 18h14" /></svg
+                    ><strong>Editor</strong><small>Write and edit</small></span
+                >
+                <span class="role-row"
+                    ><svg viewBox="0 0 20 20">
+                        <path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5Z" />
+                        <circle cx="10" cy="10" r="2" /></svg
+                    ><strong>Viewer</strong><small>Read only</small></span
+                >
+            </span>
+        </summary>
+        <p>Invite someone to read or edit. Change their access as the work moves on.</p>
+        <a class="feature-action" href="/login#top"
+            >Sign in to manage access <span aria-hidden="true">↗</span></a
+        >
+    </details>
+    <details name="workspace-topics">
+        <summary>
+            <b>03</b><span class="topic-title">Pick up the thread</span>
+            <span class="topic-visual return-visual" aria-hidden="true">
+                <span class="visual-kicker">Workspace map</span>
+                <span class="document-mini"
+                    ><svg viewBox="0 0 26 34">
+                        <path d="M3 2h13l7 7v23H3Z" />
+                        <path d="M16 2v8h7M7 16h12M7 21h12M7 26h8" /></svg
+                    ><span
+                        ><strong>{{ documentName() }}</strong
+                        ><small>Local sample document</small></span
+                    ></span
+                >
+                <span class="workspace-route"
+                    ><span>Documents</span><span>Sharing requests</span></span
+                >
+            </span>
+        </summary>
+        <p>Return to your workspace to find your documents and sharing requests.</p>
+        <a class="feature-action" href="/login#top"
+            >Go to sign in <span aria-hidden="true">↗</span></a
+        >
+    </details>
+</div>

@@ -502,3 +502,47 @@ figcaption {
         min-height: 44px;
     }
 }
+
+// Personal ink stays graphite, the real coauthor insertion gets the single
+// rose signal. Existing light artwork and text remain unchanged.
+:host-context(.night) {
+    .sculpture {
+        filter: drop-shadow(0 14px 22px rgb(0 0 0 / 52%));
+    }
+    .page-copy {
+        color: #181818;
+    }
+    .page-copy .subtitle,
+    .body-copy,
+    .pending-copy label,
+    .pending-copy p:not(.edit-tag) {
+        color: #434343;
+    }
+    .pending-copy .edit-tag,
+    .proof-line small {
+        color: #702941;
+    }
+    .mark-b {
+        background: #f5dce4;
+        color: #70243e;
+        border-color: #913c58;
+    }
+    .mark-a {
+        background: #dddddd;
+        color: #242424;
+        border-color: #555555;
+    }
+    .word,
+    .mobile-render-word {
+        color: #242424;
+        border-color: #555555;
+        caret-color: #242424;
+    }
+    .word:focus-visible {
+        outline-color: #454545;
+        background: #eeeeee;
+    }
+    .author-b span {
+        color: var(--cd-ui-signal);
+    }
+}

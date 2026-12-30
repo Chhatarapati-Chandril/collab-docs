@@ -16,14 +16,6 @@
     border: 1px solid #6b707c;
     overflow: hidden;
 }
-:host-context(.night) .demo-frame {
-    --paper: #22252b;
-    --paper-ink: #f8f9fc;
-    --paper-muted: #c0c5ce;
-    --paper-rule: #495061;
-    --dot: #e5e9f1;
-    --peer: #a6bbff;
-}
 .demo-header,
 .demo-brand,
 .demo-footer,
@@ -345,4 +337,44 @@ button:focus-visible {
 }
 .notebook-name:focus-visible {
     outline: 2px solid #a4b9ff;
+}
+
+// Dark guest notebook is neutral paper and blackened chrome; the rose square
+// identifies only the actual separate local peer, not the entire interface.
+:host-context(.night) {
+    .demo-frame {
+        --paper: #1b1b1b;
+        --paper-ink: #f4f4f4;
+        --paper-muted: #bdbdbd;
+        --paper-rule: #434343;
+        --dot: #e6e6e6;
+        --peer: var(--cd-ui-signal);
+        border-color: #545454;
+        border-radius: 4px;
+    }
+    .demo-header {
+        background: #282828;
+        border-bottom: 1px solid #3e3e3e;
+    }
+    .demo-bar,
+    .demo-collab {
+        background: #222222;
+    }
+    .file-mark {
+        color: #f0f0f0;
+        border-color: #bcbcbc;
+    }
+    .demo-badge {
+        color: #cccccc;
+        border-color: #686868;
+    }
+    .demo-start,
+    .demo-reset {
+        background: #eeeeee;
+        color: #171717;
+    }
+    button:focus-visible,
+    .notebook-name:focus-visible {
+        outline-color: var(--focus);
+    }
 }

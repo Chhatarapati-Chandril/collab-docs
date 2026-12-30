@@ -24,11 +24,19 @@ import { FoldPlate } from './fold-plate/fold-plate';
 import { BrandMark } from '../../shared/brand-mark/brand-mark';
 import { restoreMenuFocusAfterClose } from '../../shared/utils/menu-focus.util';
 import { LoginEditorPreview } from './editor-preview/editor-preview';
+import { LoginFeatureDeck } from './feature-deck/feature-deck';
 
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [MatMenuModule, NgTemplateOutlet, LoginEditorPreview, FoldPlate, BrandMark],
+    imports: [
+        MatMenuModule,
+        NgTemplateOutlet,
+        LoginEditorPreview,
+        FoldPlate,
+        BrandMark,
+        LoginFeatureDeck,
+    ],
     templateUrl: './login.html',
     styleUrl: './login.scss',
 })
@@ -129,7 +137,7 @@ export class Login implements AfterViewInit {
         if (this.rendered?.width === width && this.rendered.theme === theme) return;
         if (typeof google !== 'undefined' && google.accounts?.id) {
             google.accounts.id.renderButton(container, {
-                theme: theme === 'dark' ? 'filled_blue' : 'outline',
+                theme: theme === 'dark' ? 'filled_black' : 'outline',
                 size: 'large',
                 width,
                 type: 'standard',

@@ -7,6 +7,7 @@ EXPECTED = {
     "a real transport interruption retains local edits and resumes authorized convergence",
     "assistant replacement follows concurrent prefix edits and rejects a modified selection",
     "collaborative undo and redo preserve peer changes and hydrated history",
+    "dark workspace feature deck preserves readable chapters and authentic local notebook interaction",
     "deleting a linked document closes an active drafting desk and removes its conversation",
     "desktop chapters follow native wheel and anchor navigation without trapping short windows",
     "desktop compact chrome preserves long titles, action order, editing and responsive fallback",

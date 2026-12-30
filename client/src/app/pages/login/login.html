@@ -163,21 +163,17 @@
             <div>
                 <span class="eyebrow"><i></i> Your workspace</span>
                 <h2 id="workspace-title">Built for<br /><em>shared work.</em></h2>
+                <span class="workspace-intro"
+                    >From an independent thought to an agreed draft. Open each card to see how
+                    CollabDocs connects the work.</span
+                >
             </div>
-            <div class="contents">
-                <details name="workspace-topics" open>
-                    <summary><b>01</b> Write together</summary>
-                    <p>Work on the same document and see changes as your teammates type.</p>
-                </details>
-                <details name="workspace-topics">
-                    <summary><b>02</b> Choose who edits</summary>
-                    <p>Invite someone to read or edit. Change their access as the work moves on.</p>
-                </details>
-                <details name="workspace-topics">
-                    <summary><b>03</b> Pick up the thread</summary>
-                    <p>Return to your workspace to find your documents and sharing requests.</p>
-                </details>
-            </div>
+            <app-login-feature-deck
+                [term]="demo.term()"
+                [documentName]="demo.documentName()"
+                [merged]="demo.proof() === demo.expected()"
+                (openNotebook)="demo.activate(false)"
+            />
         </div>
         <footer><span>CollabDocs</span><a href="/login#top">Back to top</a></footer>
     </section>

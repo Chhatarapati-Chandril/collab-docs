@@ -1,6 +1,6 @@
 # Workspace design system
 
-The authenticated workspace uses the graphite and cobalt identity established by the public landing. Its design is intentionally quieter than the landing: documents and work are the focal point.
+The authenticated workspace follows the public landing’s restrained, product-first identity. Light retains its existing cobalt action color; Dark uses near-black canvas, graphite surfaces and neutral white or gray controls, without a blue or purple background cast. Documents and work are the focal point.
 
 ## Foundation
 
@@ -18,7 +18,7 @@ The authenticated workspace uses the graphite and cobalt identity established by
 
 Import from the shared stylesheet using the appropriate relative path and the `ui` namespace; use these primitives instead of redefining component-specific colors. Material menus, selects, autocompletes and dialogs opt into the shared overlay treatment with `cd-ui-menu`, `cd-ui-select`, `cd-ui-autocomplete`, and `cd-ui-dialog` respectively. Do not modify globally applied Angular Material styles to restyle a single page. The owned workspace action-menu buttons opt into `appStableMenuFocus` for rapid keyboard dismissal; the public open/close lifecycle makes only the closing panel inert until reopening, preventing Material’s deferred initial focus from claiming the next control. Recovery targets the exact panel and never deliberately changes Tab or outside focus.
 
-The root tokens follow the existing `ThemeService` and use the browser color scheme for System mode. Focus rings are visible on keyboard controls and motion respects reduced-motion settings. The existing `@lucide/angular` standalone SVG components provide lightweight, locally rendered icons in the workspace; decorative icons remain hidden from screen readers, while icon-only actions keep explicit accessible names. The original stacked-page `BrandMark` serves both the guest and authenticated workspace.
+The root tokens follow the existing `ThemeService` and use the browser color scheme for System mode. In Dark, the principal canvas, surface and raised surface are #101010, #191919 and #242424, with distinct ink, muted and rule tokens. Selection and focus are neutral and legible; a small rose signal on the guest studio distinguishes actual local coauthor edits, not online presence. The card preview tint token preserves the existing light rendering and removes color tint in Dark; user-selected cover artwork remains document content, never recolored as theme chrome. Focus rings are visible on keyboard controls and motion respects reduced-motion settings. The existing `@lucide/angular` standalone SVG components provide lightweight, locally rendered icons in the workspace; decorative icons remain hidden from screen readers, while icon-only actions keep explicit accessible names. The original stacked-page `BrandMark` serves both the guest and authenticated workspace.
 
 ## Layout boundaries
 
@@ -31,4 +31,4 @@ The root tokens follow the existing `ThemeService` and use the browser color sch
 
 ## Verification
 
-The required Chromium journey checks the actual rendered contrast of workspace text and controls, fixed desktop card/header geometry, local SVG visibility, narrow viewport reflow, keyboard action menu dismissal, explicit and System colors, and separation from the protected editor canvas. Existing real sharing and dashboard journeys remain part of the same fail-closed pipeline.
+The required Chromium journey checks actual achromatic dark surfaces on the dashboard, rendered contrast of workspace text and controls, fixed desktop card/header geometry, local SVG visibility, narrow viewport reflow, keyboard action menu dismissal, explicit and System colors, and separation from the protected editor canvas. Existing real sharing and dashboard journeys remain part of the same fail-closed pipeline.

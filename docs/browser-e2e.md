@@ -14,7 +14,7 @@ Required workflow manifest:
 
 - Workspace title/owner discovery and sorting, long-title laptop reflow, keyboard document action isolation and focus return, explicit/system theme consistency, touch-first 390px light/320px dark grid and list reflow, native Space to open, and actual notification read/pending/deny flows.
 
-- The shared workspace foundation verifies rendered light/dark contrast, the approved desktop card footprint and 52px navbar, 44px grid/list controls, rapid keyboard Escape dismissal and focus restoration on the appearance, create and list/grid card action menus, and isolation of the protected editor canvas. A deliberately early close followed by focus on the List radio reproduces the previous stale focus boundary; an actual ArrowLeft must switch back to Grid while preserving the expected focus destination.
+- The shared workspace foundation verifies rendered light/dark contrast, achromatic Canvas/Surface/Ink controls and card placeholders in dark mode, the approved desktop card footprint and 52px navbar, 44px grid/list controls, rapid keyboard Escape dismissal and focus restoration on the appearance, create and list/grid card action menus, and isolation of the protected editor canvas. A deliberately early close followed by focus on the List radio reproduces the previous stale focus boundary; an actual ArrowLeft must switch back to Grid while preserving the expected focus destination.
 
 - Profile keyboard editing preserves validation, saves one acknowledged identity change and restores focus; the inbox tests role/decision buttons remain reachable and share controls use acknowledged real permissions.
 
@@ -33,6 +33,8 @@ Required workflow manifest:
 - Login reflows across desktop and touch viewports, follows system theme and reduced motion, keeps the Google button within its bounds, and suppresses duplicate authentication callbacks.
 - The interactive login demonstration uses two local Yjs replicas: actual rich text edits converge, reset clears the local demo, and no document persistence or WebSocket request is made.
 - The guest studio uses continuous native wheel/anchor/keyboard navigation in both full/short windows, incremental wheel deltas and stable lazy notebook geometry, actual bounded fold animation and reduced-motion handling, neutral readable surfaces in both themes, and two genuine lazy local manuscript edits converging into the editable notebook. The appearance menu supports keyboard dismissal, exclusive choices and system preference. Writing preserves selection and visible keyboard focus without rectangular pointer outlines.
+
+- The dark workspace feature deck verifies actual detailed revision cards and local merge evidence at 1360/1280 desktop and 390/320 narrow widths; native Enter and touch switch the exclusive details, the complete desktop chapter fits, and the notebook link opens the same real local editor. Guest studio palette checks verify neutral opaque dark surfaces, contrast and the official Google button dark styling; the editor canvas remains outside this palette change.
 
 The JSON report gate rejects any missing, skipped, failed or retried scenario. The quality gate requires browser job success; installation or startup failure fails CI rather than silently skipping. Screenshots/traces/storage-state files are not uploaded (synthetic credentials/cookies are still sensitive).
 

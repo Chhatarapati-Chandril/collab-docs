@@ -38,6 +38,20 @@ function inspectStudioPalette() {
             ratio: contrast(lightness(rgb(ink, 'color')), lightness(rgb(paper, 'backgroundColor'))),
         })),
         surfaces: ['.playground', '.demo-header'].map((s) => rgb(s, 'backgroundColor')),
+        // The user's dark theme is an actual neutral ink hierarchy, not
+        // visually blue/colored surfaces hidden behind a token name.
+        inkSurfaces: document.querySelector('.landing').classList.contains('night')
+            ? [
+                  '.landing',
+                  '.folio',
+                  '.masthead-shell',
+                  '.playground',
+                  '.demo-frame',
+                  '.demo-header',
+                  '.demo-collab',
+                  '.contents details',
+              ].map((selector) => ({ selector, color: rgb(selector, 'backgroundColor') }))
+            : [],
         presence: ['.demo-replica i', '.demo-replica.teammate i'].map((s) =>
             contrast(
                 lightness(rgb(s, 'backgroundColor')),

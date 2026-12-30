@@ -18,26 +18,36 @@
     --cd-ui-hover: #e9edf3;
     --cd-ui-danger: #a52332;
     --cd-ui-shadow: 0 8px 28px rgb(22 26 35 / 9%);
-    --cd-ui-card-tint: 92%;
+    --cd-ui-card-tint: 42%;
+    --cd-ui-signal: #174abb;
+    --cd-ui-card-material: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--cd-ui-surface) 45%, transparent),
+        transparent
+    );
 }
 
 @mixin dark-palette {
-    --cd-ui-canvas: #101318;
-    --cd-ui-surface: #181d24;
-    --cd-ui-subtle: #212730;
-    --cd-ui-ink: #f5f7fb;
-    --cd-ui-muted: #b9c2d1;
-    --cd-ui-rule: #343c48;
-    --cd-ui-control-border: #748096;
-    --cd-ui-accent: #a8bbff;
-    --cd-ui-accent-ink: #11234d;
-    --cd-ui-selected: #2b395b;
-    --cd-ui-selected-ink: #d5dfff;
-    --cd-ui-focus: #a8bbff;
-    --cd-ui-hover: #272f3a;
-    --cd-ui-danger: #f8a9af;
-    --cd-ui-shadow: 0 8px 28px rgb(0 0 0 / 28%);
-    --cd-ui-card-tint: 22%;
+    // Ink, not navy: an achromatic value hierarchy, with a warm collaboration
+    // signal reserved for real local peer activity. No color-washed surfaces.
+    --cd-ui-canvas: #101010;
+    --cd-ui-surface: #191919;
+    --cd-ui-subtle: #242424;
+    --cd-ui-ink: #f5f5f5;
+    --cd-ui-muted: #bcbcbc;
+    --cd-ui-rule: #363636;
+    --cd-ui-control-border: #777777;
+    --cd-ui-accent: #eeeeee;
+    --cd-ui-accent-ink: #111111;
+    --cd-ui-selected: #303030;
+    --cd-ui-selected-ink: #f5f5f5;
+    --cd-ui-focus: #ededed;
+    --cd-ui-hover: #292929;
+    --cd-ui-danger: #ffacb7;
+    --cd-ui-signal: #f0a8bd;
+    --cd-ui-shadow: 0 8px 28px rgb(0 0 0 / 36%);
+    --cd-ui-card-tint: 0%;
+    --cd-ui-card-material: linear-gradient(145deg, #2b2b2b, #1d1d1d 68%, #252525);
 }
 
 @mixin root-tokens {
