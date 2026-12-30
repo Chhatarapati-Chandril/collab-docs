@@ -52,5 +52,11 @@
         .doc-watermark {
             font-size: 24px;
         }
+        // Keep the edited date aligned across short and long titles in a row.
+        // Do not clamp titles: touch users can read the complete document name.
+        .doc-card-grid .doc-meta {
+            margin-block-start: auto;
+            min-block-size: 2lh;
+        }
     }
 }

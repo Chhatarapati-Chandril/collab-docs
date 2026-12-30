@@ -308,7 +308,11 @@
       "src/app/shared/utils/avatar.util.spec.ts :: Accessible avatar foregrounds preserves every deterministic palette color and chooses at least 4.5 to 1 contrast",
       "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery does not steal focus after reopening or destroying the trigger before rendering",
       "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery preserves a deliberate Tab destination and focus on an unrelated control",
-      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery restores focus from a closing menu or the document after deferred item focus"
+      "src/app/shared/utils/menu-focus.util.spec.ts :: Safe Material menu focus recovery restores focus from a closing menu or the document after deferred item focus",
+      "src/app/pages/editor/editor-departure.spec.ts :: Editor deliberate document departure navigates immediately when there are no pending local edits",
+      "src/app/pages/editor/editor-departure.spec.ts :: Editor deliberate document departure keeps the document open until pending local edits are accepted, even with repeated clicks",
+      "src/app/pages/editor/editor-departure.spec.ts :: Editor deliberate document departure stays in the editor on a bounded wait timeout without discarding pending changes",
+      "src/app/pages/editor/editor-departure.spec.ts :: Editor deliberate document departure warns on browser unload only while local edits remain pending"
     ],
     "coverage": {
       "files": [

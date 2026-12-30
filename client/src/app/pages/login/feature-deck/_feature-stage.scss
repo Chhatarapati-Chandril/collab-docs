@@ -1,0 +1,230 @@
+@mixin rules {
+    .access-preview,
+    .return-preview {
+        display: grid;
+        gap: 12px;
+    }
+    fieldset.role-picker {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        min-width: 0;
+    }
+    .role-picker legend {
+        margin-bottom: 5px;
+    }
+    .role-choice {
+        flex: 1 1 82px;
+        position: relative;
+        min-width: 0;
+        cursor: pointer;
+    }
+    .role-choice input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        z-index: 1;
+        cursor: pointer;
+    }
+    .role-choice span {
+        min-height: 44px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        color: var(--muted);
+        background: var(--stage-surface);
+        border: 1px solid var(--stage-line);
+        border-radius: 2px;
+        font: 600 0.84rem/1 var(--display);
+        transition:
+            background-color var(--cd-ui-motion),
+            border-color var(--cd-ui-motion);
+    }
+    .role-choice input:checked + span {
+        color: var(--cd-ui-accent-ink);
+        background: var(--cd-ui-accent);
+        border-color: var(--cd-ui-accent);
+    }
+    .permission-document {
+        background: var(--paper-surface);
+        color: var(--paper-ink);
+        border: 1px solid var(--paper-rule);
+        box-shadow: 4px 4px 0 var(--stage-paper-edge);
+        min-width: 0;
+        padding: 11px 14px;
+        display: grid;
+        gap: 7px;
+        border-radius: 3px;
+    }
+    .permission-header {
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        padding-bottom: 7px;
+        border-bottom: 1px solid var(--paper-rule);
+        font: 600 0.82rem/1.4 var(--display);
+    }
+    .mode-label,
+    .permission-document .visual-kicker,
+    .document-record .visual-kicker {
+        color: var(--paper-muted);
+    }
+    .mode-label {
+        font: 500 0.65rem/1.35 var(--mono);
+        text-transform: uppercase;
+    }
+    .permission-document textarea,
+    .record-info input {
+        color: var(--paper-ink);
+        background: #ffffff;
+        font: 500 clamp(0.98rem, 1.6vw, 1.24rem)/1.4 var(--display);
+        border: 1px solid #777777;
+        border-radius: 2px;
+        padding: 8px 10px;
+        min-width: 0;
+        box-sizing: border-box;
+        resize: none;
+        width: 100%;
+    }
+    .permission-document textarea:focus-visible,
+    .record-info input:focus-visible {
+        outline: 2px solid #444444;
+        outline-offset: 2px;
+    }
+    .permission-document textarea[readonly] {
+        color: var(--paper-muted);
+        background: transparent;
+        border-color: var(--paper-rule);
+    }
+    .capability-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font: 500 0.73rem/1.3 var(--display);
+        color: var(--paper-muted);
+    }
+    .capability-strip span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .capability-strip span:first-child,
+    .capability-strip .available {
+        color: var(--paper-ink);
+    }
+    .capability-strip b {
+        font-weight: 600;
+    }
+    .role-description {
+        color: var(--muted);
+        font: 400 0.75rem/1.3 var(--display);
+        margin: 0;
+    }
+    .document-record {
+        display: grid;
+        grid-template-columns: 62px minmax(0, 1fr);
+        gap: 18px;
+        padding: 15px;
+        align-items: center;
+        border: 1px solid var(--paper-rule);
+        background: var(--paper-surface);
+        box-shadow: 4px 4px 0 var(--stage-paper-edge);
+        border-radius: 3px;
+    }
+    .paper-icon {
+        display: grid;
+        place-items: center;
+        background: linear-gradient(145deg, #f9f9f9, #dddddd);
+        color: #303030;
+        border: 1px solid #aaaaaa;
+        box-shadow: 4px 4px 0 var(--stage-paper-edge);
+        width: 54px;
+        height: 72px;
+    }
+    .paper-icon svg {
+        width: 35px;
+        height: 44px;
+    }
+    .record-info {
+        display: grid;
+        gap: 5px;
+        min-width: 0;
+    }
+    .record-info input {
+        display: block;
+        font-size: clamp(1rem, 1.6vw, 1.35rem);
+        font-weight: 550;
+        min-height: 44px;
+    }
+    .record-info > span {
+        font: 400 0.73rem/1.4 var(--display);
+        color: var(--paper-muted);
+    }
+    .record-status {
+        margin: 0;
+        display: grid;
+    }
+    .record-status > div {
+        display: grid;
+        grid-template-columns: minmax(70px, 0.65fr) minmax(0, 1fr);
+        gap: 10px;
+        align-items: baseline;
+        border-bottom: 1px solid var(--stage-line);
+        padding: 7px 0;
+        min-width: 0;
+    }
+    .record-status dt {
+        color: var(--muted);
+        font: 500 0.75rem/1.4 var(--display);
+    }
+    .record-status dd {
+        margin: 0;
+        color: var(--ink);
+        font: 500 0.84rem/1.4 var(--display);
+    }
+    @media (max-width: 760px) {
+        .document-record {
+            grid-template-columns: 42px minmax(0, 1fr);
+            gap: 10px;
+            padding: 10px;
+        }
+        .paper-icon {
+            width: 35px;
+            height: 49px;
+        }
+        .paper-icon svg {
+            width: 25px;
+        }
+        .capability-strip {
+            gap: 6px 10px;
+        }
+    }
+    @media (min-width: 761px) and (max-height: 819px) {
+        .access-preview,
+        .return-preview {
+            gap: 8px;
+        }
+        .permission-document {
+            padding: 8px 12px;
+            gap: 5px;
+        }
+        .permission-document textarea {
+            font-size: 0.96rem;
+            padding-block: 5px;
+        }
+        .document-record {
+            padding: 10px;
+        }
+        .record-status > div {
+            padding: 5px 0;
+        }
+    }
+}

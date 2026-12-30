@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import {
     Component,
+    DestroyRef,
     ElementRef,
     OnDestroy,
     OnInit,
@@ -11,6 +12,8 @@ import {
     signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { filter, firstValueFrom, map, of, take, timeout } from 'rxjs';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -79,6 +82,7 @@ Quill.register('modules/cursors', QuillCursors);
     ],
     templateUrl: './editor.html',
     styleUrl: './editor.scss',
+    host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
 })
 export class Editor implements OnInit, OnDestroy {
     @ViewChild('titleInput') private titleInputRef?: ElementRef<HTMLInputElement>;
@@ -86,6 +90,7 @@ export class Editor implements OnInit, OnDestroy {
 
     private route = inject(ActivatedRoute);
     private router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
     private docsService = inject(Docs);
     private collabService = inject(Collab);
 
@@ -109,6 +114,7 @@ export class Editor implements OnInit, OnDestroy {
     readonly redoAvailable = signal(false);
     readonly wordCount = computed(() => documentWordCount(this.documentContent()));
     readonly pendingChanges = this.collabService.hasPendingChanges;
+    readonly leavingEditor = signal(false);
     readonly connectionLabel = computed(() =>
         this.connectionStatus() === 'connected'
             ? this.pendingChanges()
@@ -133,6 +139,10 @@ export class Editor implements OnInit, OnDestroy {
     titleControl = new FormControl('', { nonNullable: true });
 
     connectionStatus = this.collabService.status;
+    private readonly exitAccepted = computed(
+        () => !this.pendingChanges() && this.connectionStatus() === 'connected',
+    );
+    private readonly exitAccepted$ = toObservable(this.exitAccepted);
     role = this.collabService.role;
     canEdit = computed(() => this.collabService.canEdit());
 
@@ -649,6 +659,41 @@ export class Editor implements OnInit, OnDestroy {
         this.quillInstance.setSelection(caret, 0, 'user');
         this.rememberSelection({ index: caret, length: 0 });
         this.quillInstance.focus();
+    }
+
+    // Only the deliberate Back to documents action waits for pending local edits.
+    // Existing forced lifecycle transitions remain unchanged.
+    async returnToDocuments(): Promise<void> {
+        if (this.leavingEditor() || this.destroyed) return;
+        this.leavingEditor.set(true);
+        try {
+            if (this.pendingChanges()) {
+                const accepted = await firstValueFrom(
+                    this.exitAccepted$.pipe(
+                        filter(() => this.exitAccepted()),
+                        map(() => true),
+                        take(1),
+                        timeout({ first: EDITOR_CONSTANTS.leaveWaitMs, with: () => of(false) }),
+                        takeUntilDestroyed(this.destroyRef),
+                    ),
+                    { defaultValue: false },
+                );
+                if (this.destroyed) return;
+                if (!accepted || this.pendingChanges()) {
+                    this.notifier.showError(EDITOR_CONSTANTS.leavePendingError);
+                    return;
+                }
+            }
+            await this.router.navigate(['/home']);
+        } finally {
+            if (!this.destroyed) this.leavingEditor.set(false);
+        }
+    }
+
+    warnBeforeUnload(event: BeforeUnloadEvent): void {
+        if (!this.pendingChanges()) return;
+        event.preventDefault();
+        event.returnValue = true;
     }
 
     openGeminiWorkspace(): void {

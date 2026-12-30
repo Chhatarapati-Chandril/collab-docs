@@ -1,4 +1,5 @@
 @use './login-dark' as dark;
+@use './login-chapter-scenes' as scenes;
 @use '../../shared/styles/workspace-ui' as ui;
 
 :host {
@@ -275,20 +276,20 @@ h2 {
 }
 .workspace h2 {
     margin: 0;
-    font-size: clamp(2.45rem, 5vw, 4.8rem);
-    font-weight: 600;
+    font-size: clamp(2.3rem, 4.65vw, 4.65rem);
+    font-weight: 500;
     letter-spacing: -0.045em;
 }
 .workspace h2 br {
     display: none;
 }
 .workspace h2 em {
-    color: var(--accent);
+    color: var(--ink);
     font-weight: inherit;
     letter-spacing: inherit;
 }
 .workspace h2 em::before {
-    content: ' ';
+    content: none;
 }
 .workspace-intro {
     display: block;
@@ -913,3 +914,56 @@ h2 em {
 }
 
 @include dark.ink-studio;
+
+// The last chapter is an editorial index and an actual working stage, not
+// a decorative card grid. Its end action is grounded in the real project.
+.workspace-end nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    align-items: center;
+}
+.workspace-end nav a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding-block: 0;
+}
+.workspace-end nav a svg {
+    color: var(--accent);
+}
+// Keep the full-height chapter usable on shorter laptop screens without
+// scaling down controls or clipping an interactive stage. Intrinsic height
+// may still take precedence at enlarged fonts.
+@media (min-width: 960px) and (max-height: 819px) {
+    .workspace {
+        padding-block-start: calc(var(--masthead-height) + 10px);
+        padding-block-end: 14px;
+    }
+    .workspace .guide {
+        gap: 20px;
+    }
+    .workspace h2 {
+        font-size: clamp(2.3rem, 4.2vw, 3.75rem);
+    }
+    .workspace .workspace-end {
+        margin-top: 14px;
+        padding-top: 8px;
+    }
+}
+
+@include scenes.editorial-rhythm;
+
+// The numbered product story ends here; the unnumbered guide is an appendix.
+.workspace .workspace-continuation {
+    flex-direction: row;
+    align-items: center;
+    font: 500 0.65rem/1.4 var(--mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.workspace .workspace-continuation nav a {
+    font: inherit;
+    letter-spacing: inherit;
+}

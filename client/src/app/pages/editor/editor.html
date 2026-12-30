@@ -3,7 +3,8 @@
         <div class="document-identity">
             <button
                 mat-icon-button
-                routerLink="/home"
+                (click)="returnToDocuments()"
+                [disabled]="leavingEditor()"
                 aria-label="Back to documents"
                 title="Back to documents"
             >

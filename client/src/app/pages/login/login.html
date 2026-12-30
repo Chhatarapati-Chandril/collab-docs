@@ -149,32 +149,67 @@
                     document.
                 </p>
                 <small><span aria-hidden="true">●</span> Local demo · No account needed</small>
-                <a class="next-chapter" href="/login#workspace"
-                    >Explore the workspace <span aria-hidden="true">↓</span></a
-                >
+                <div class="notebook-annotation" aria-hidden="true">
+                    <span>Current notebook</span>
+                    <strong>{{ demo.documentName().trim() || 'Untitled document' }}</strong>
+                </div>
             </div>
-            <aside aria-label="Interactive editor preview">
+            <aside class="notebook-stage" aria-label="Interactive editor preview">
+                <div class="notebook-stage-rail" aria-hidden="true">
+                    <span>02 / Live notebook</span>
+                    <span class="notebook-stage-state">
+                        @if (demo.proof() === demo.expected()) {
+                            Revisions reconciled
+                        } @else if (demo.state() === 'ready') {
+                            Notebook open
+                        } @else if (demo.state() === 'loading') {
+                            Opening notebook
+                        } @else if (demo.state() === 'error') {
+                            Notebook unavailable
+                        } @else {
+                            Two local drafts
+                        }
+                    </span>
+                </div>
                 <app-login-editor-preview #demo />
             </aside>
+        </div>
+        <div class="chapter-edge notebook-edge">
+            <span>02&nbsp; / &nbsp;03</span>
+            <a href="/login#workspace">Explore the workspace <span aria-hidden="true">↓</span></a>
         </div>
     </section>
     <section id="workspace" class="workspace" aria-labelledby="workspace-title" tabindex="-1">
         <div class="guide">
             <div>
-                <span class="eyebrow"><i></i> Your workspace</span>
-                <h2 id="workspace-title">Built for<br /><em>shared work.</em></h2>
+                <span class="eyebrow"><i></i> 03 / Your workspace</span>
+                <h2 id="workspace-title">From draft to <em>agreement.</em></h2>
                 <span class="workspace-intro"
-                    >From an independent thought to an agreed draft. Open each card to see how
-                    CollabDocs connects the work.</span
+                    >Write together, choose access and return to the same notebook. Try each part of
+                    the workflow here, without signing in.</span
                 >
             </div>
             <app-login-feature-deck
                 [term]="demo.term()"
                 [documentName]="demo.documentName()"
                 [merged]="demo.proof() === demo.expected()"
+                [proof]="demo.proof()"
+                [mergePending]="demo.proofBusy()"
+                [notebookState]="demo.state()"
                 (openNotebook)="demo.activate(false)"
+                (mergeRevisions)="demo.mergeScene()"
+                (renameNotebook)="demo.rename($event)"
             />
         </div>
-        <footer><span>CollabDocs</span><a href="/login#top">Back to top</a></footer>
+        <footer class="workspace-end workspace-continuation">
+            <span>03&nbsp; / &nbsp;03</span>
+            <nav aria-label="Continue exploring">
+                <a href="/login#questions">
+                    Questions &amp; answers
+                    <svg lucideArrowDown [size]="14" aria-hidden="true" />
+                </a>
+            </nav>
+        </footer>
     </section>
+    <app-login-product-guide />
 </main>

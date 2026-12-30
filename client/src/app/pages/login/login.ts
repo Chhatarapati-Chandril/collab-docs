@@ -10,6 +10,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { LucideArrowDown } from '@lucide/angular';
 import { MatMenuModule, MatMenuTrigger, MenuCloseReason } from '@angular/material/menu';
 import { NgTemplateOutlet } from '@angular/common';
 import { Auth } from '../../core/services/auth';
@@ -25,6 +26,7 @@ import { BrandMark } from '../../shared/brand-mark/brand-mark';
 import { restoreMenuFocusAfterClose } from '../../shared/utils/menu-focus.util';
 import { LoginEditorPreview } from './editor-preview/editor-preview';
 import { LoginFeatureDeck } from './feature-deck/feature-deck';
+import { LoginProductGuide } from './product-guide/product-guide';
 
 @Component({
     selector: 'app-login',
@@ -36,6 +38,8 @@ import { LoginFeatureDeck } from './feature-deck/feature-deck';
         FoldPlate,
         BrandMark,
         LoginFeatureDeck,
+        LucideArrowDown,
+        LoginProductGuide,
     ],
     templateUrl: './login.html',
     styleUrl: './login.scss',

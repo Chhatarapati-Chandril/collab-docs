@@ -12,4 +12,6 @@ export const EDITOR_CONSTANTS = {
     pdfSuccess: 'PDF downloaded successfully',
     pdfError: 'Failed to generate PDF',
     pdfMarginPt: [40, 40, 40, 40], // top, right, bottom, left
+    leaveWaitMs: 6000,
+    leavePendingError: 'Your latest edits are still sending. Stay in the editor and try again.',
 } as const;

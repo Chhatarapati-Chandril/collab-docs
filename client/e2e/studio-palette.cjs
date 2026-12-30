@@ -26,11 +26,14 @@ function inspectStudioPalette() {
         ['.hero .eyebrow', '.folio'],
         ['h1 em', '.folio'],
         ['.margin-note p', '.playground'],
+        ['.notebook-edge a', '.playground'],
+        ['.notebook-annotation strong', '.playground'],
         ['.demo-badge', '.demo-header'],
         ['.demo-start', '.demo-start'],
         ['.preview-kicker', '.demo-frame'],
         ['.demo-teammate', '.demo-collab'],
         ['.demo-footer', '.demo-frame'],
+        ['.guide-action', '.guide-action'],
     ];
     return {
         textPairs: textPairs.map(([ink, paper]) => ({
@@ -49,7 +52,8 @@ function inspectStudioPalette() {
                   '.demo-frame',
                   '.demo-header',
                   '.demo-collab',
-                  '.contents details',
+                  '.feature-stage',
+                  '.product-guide',
               ].map((selector) => ({ selector, color: rgb(selector, 'backgroundColor') }))
             : [],
         presence: ['.demo-replica i', '.demo-replica.teammate i'].map((s) =>

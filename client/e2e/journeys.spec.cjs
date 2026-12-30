@@ -104,6 +104,11 @@ test('owner creates, edits, checkpoints and reopens a document', async ({ browse
         await editor.click();
         await page.keyboard.type(marker);
         await expect(editor).toContainText(marker);
+        // The local writing surface is not a transport acknowledgement. An
+        // intentional hard navigation follows actual acceptance, and the real
+        // database checkpoint still has to retain the entire marker.
+        await expect(page.locator('.status-connected')).toContainText('Live');
+        await expect(page.locator('.pending-notice')).toHaveCount(0);
         await page.goto(FRONT + '/home');
         await expect.poll(() => persistedText(id), { timeout: 20000 }).toContain(marker);
         await page.close();
@@ -112,6 +117,79 @@ test('owner creates, edits, checkpoints and reopens a document', async ({ browse
         await expect(reopened).toHaveURL(new RegExp('/editor/' + id + '$'));
         await expect(await editorReady(reopened)).toContainText(marker);
     } finally {
+        await context.close();
+    }
+});
+
+test('editor Back waits for pending local changes before reopening the complete draft', async ({
+    browser,
+}) => {
+    const context = await isolated(browser);
+    let holdResponses = false;
+    let connectedWebSocketObserved = false;
+    const heldResponses = [];
+    try {
+        await signIn(context, 'browser-owner-fixture');
+        const page = await context.newPage();
+        // The isolated local service and its real update handlers are unchanged.
+        // Temporarily retain ordinary inbound messages, then forward them unchanged
+        // in original order. This makes the pending state deterministic.
+        await page.routeWebSocket(
+            (url) => url.host === '127.0.0.1:3000' && url.pathname === '/socket.io/',
+            (ws) => {
+                const server = ws.connectToServer();
+                const isDirectWebSocket = !new URL(ws.url()).searchParams.has('sid');
+                if (isDirectWebSocket) connectedWebSocketObserved = true;
+                ws.onMessage((message) => {
+                    server.send(message);
+                    if (message === '5') connectedWebSocketObserved = true;
+                });
+                server.onMessage((message) => {
+                    if (holdResponses) heldResponses.push({ ws, message });
+                    else ws.send(message);
+                });
+            },
+        );
+
+        // Install the route before dashboard startup so an existing shared
+        // transport cannot escape the local synthetic delay.
+        await page.goto(FRONT + '/home');
+        await expect(page).toHaveURL(/\/home$/);
+        await expect(page.getByRole('button', { name: /New document/ })).toBeVisible();
+        const title = 'Browser pending navigation fixture';
+        const { editor, id } = await createBlank(page, title);
+        await expect.poll(() => connectedWebSocketObserved).toBe(true);
+        holdResponses = true;
+        const marker = 'Complete pending navigation marker';
+        await editor.click();
+        await page.keyboard.type(marker);
+        await expect(editor).toContainText(marker);
+        await expect(page.locator('.pending-notice')).toBeVisible();
+        await expect.poll(() => heldResponses.length).toBeGreaterThan(0);
+
+        const editorUrl = page.url();
+        const back = page.getByRole('button', { name: 'Back to documents', exact: true });
+        await back.click();
+        await expect(page).toHaveURL(editorUrl);
+        await expect(back).toBeDisabled();
+        await expect(editor).toContainText(marker);
+
+        holdResponses = false;
+        for (const { ws, message } of heldResponses.splice(0)) ws.send(message);
+        await expect(page).toHaveURL(/\/home$/);
+        await expect.poll(() => persistedText(id), { timeout: 20000 }).toContain(marker);
+        await page.getByRole('button', { name: 'Open ' + title, exact: true }).click();
+        await expect(page).toHaveURL(new RegExp('/editor/' + id + '$'));
+        await expect(await editorReady(page)).toContainText(marker);
+    } finally {
+        holdResponses = false;
+        for (const { ws, message } of heldResponses.splice(0)) {
+            try {
+                ws.send(message);
+            } catch {
+                // The synthetic socket may have closed during a failed assertion.
+            }
+        }
         await context.close();
     }
 });
@@ -933,6 +1011,9 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
                 expect(first.y).toBe(second.y);
                 expect(second.x).toBeGreaterThan(first.x);
                 expect(first.width).toBeGreaterThanOrEqual(160);
+                const firstEdited = await cards.nth(0).locator('.doc-meta').boundingBox();
+                const secondEdited = await cards.nth(1).locator('.doc-meta').boundingBox();
+                expect(Math.abs(firstEdited.y - secondEdited.y)).toBeLessThan(1);
             } else {
                 expect(first.x).toBe(second.x);
                 expect(second.y).toBeGreaterThan(first.y);
@@ -2156,17 +2237,57 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
 }) => {
     const context = await isolated(browser, { reducedMotion: 'no-preference' });
     try {
-        const page = await context.newPage();
+        let page;
+        let settledNavigationId = 0;
+        // Native fragments can update the URL before Angular's deferred popstate
+        // synchronization and smooth scrolling have completed. Require both the
+        // matching history entry and three stable destination frames before
+        // chaining another navigation. No page-side scroll or arbitrary sleep.
+        const settleDestination = async (target, historyChanged = true) => {
+            if (historyChanged) {
+                await expect
+                    .poll(() => page.evaluate(() => history.state?.navigationId ?? 0))
+                    .toBeGreaterThan(settledNavigationId);
+            }
+            await expect
+                .poll(() =>
+                    page.evaluate(async (target) => {
+                        const distances = [];
+                        for (let i = 0; i < 3; i++) {
+                            await new Promise(requestAnimationFrame);
+                            distances.push(
+                                typeof target === 'number'
+                                    ? scrollY - target
+                                    : document.querySelector(target).getBoundingClientRect().top,
+                            );
+                        }
+                        return {
+                            destinationReached: distances.every(
+                                (distance) => Math.abs(distance) < 3,
+                            ),
+                            stable: Math.max(...distances) - Math.min(...distances) <= 1,
+                        };
+                    }, target),
+                )
+                .toEqual({ destinationReached: true, stable: true });
+            settledNavigationId = await page.evaluate(() => history.state?.navigationId ?? 0);
+        };
         for (const size of [
             { width: 1440, height: 900 },
             { width: 1280, height: 720 },
         ]) {
+            // A new ordinary guest page per viewport isolates browser history
+            // from earlier chapter entries measured under another viewport size.
+            await page?.close();
+            page = await context.newPage();
+            settledNavigationId = 0;
             await page.setViewportSize(size);
             await page.goto(FRONT + '/login');
             await expect(page.getByRole('link', { name: 'Explore the notebook' })).toBeVisible();
             // The fixture blocks external GIS: verify the taller retry state too.
             await expect(page.getByRole('button', { name: 'Retry Google sign-in' })).toBeVisible();
             await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+            await settleDestination(0);
             const rects = await page.locator('.folio, .playground, .workspace').evaluateAll((els) =>
                 els.map((e) => ({
                     top: e.getBoundingClientRect().top,
@@ -2226,6 +2347,7 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             await expect(heading).toBeInViewport();
             await page.keyboard.press('Home');
             await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            await settleDestination(0, false);
             await page.getByRole('link', { name: 'Explore the notebook' }).press('Enter');
             await expect(page).toHaveURL(/#playground$/);
             await expect
@@ -2235,8 +2357,72 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                         .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
                 )
                 .toBeLessThan(3);
+            await settleDestination('#playground');
             await page.goBack();
             await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            await settleDestination(0);
+            await page.getByRole('link', { name: 'Explore the notebook' }).press('Enter');
+            await expect(page).toHaveURL(/#playground$/);
+            await expect
+                .poll(() =>
+                    page
+                        .locator('#playground')
+                        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+                )
+                .toBeLessThan(3);
+            await settleDestination('#playground');
+            const continuation = page.getByRole('link', {
+                name: 'Explore the workspace',
+                exact: true,
+            });
+            await expect(continuation).toBeInViewport();
+            await continuation.press('Enter');
+            await expect(page).toHaveURL(/#workspace$/);
+            await expect
+                .poll(() =>
+                    page
+                        .locator('#workspace')
+                        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+                )
+                .toBeLessThan(3);
+            await settleDestination('#workspace');
+            await page.goBack();
+            await expect(page).toHaveURL(/#playground$/);
+            await expect
+                .poll(() =>
+                    page
+                        .locator('#playground')
+                        .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
+                )
+                .toBeLessThan(3);
+            await settleDestination('#playground');
+
+            // A hash is a destination on entry, not a permanent scroll snap.
+            // Follow a different chapter after a natural wheel offset, then
+            // traverse real browser history and restore that exact prior offset.
+            expect(await page.evaluate(() => history.scrollRestoration)).toBe('auto');
+            const playgroundStart = await page.evaluate(() => scrollY);
+            await page.mouse.move(35, size.height / 2);
+            await page.mouse.wheel(0, 100);
+            await settleDestination(playgroundStart + 100, false);
+            const visitedOffset = await page.evaluate(() => scrollY);
+            expect(Math.abs(visitedOffset - playgroundStart - 100)).toBeLessThanOrEqual(2);
+            await page.getByRole('link', { name: 'Workspace', exact: true }).click();
+            await expect(page).toHaveURL(/#workspace$/);
+            await settleDestination('#workspace');
+            await page.goBack();
+            await expect(page).toHaveURL(/#playground$/);
+            await settleDestination(visitedOffset);
+            expect(
+                Math.abs((await page.evaluate(() => scrollY)) - visitedOffset),
+            ).toBeLessThanOrEqual(2);
+            await page.goForward();
+            await expect(page).toHaveURL(/#workspace$/);
+            await settleDestination('#workspace');
+
+            await page.getByRole('link', { name: 'CollabDocs home' }).click();
+            await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            await settleDestination(0);
             await page.getByRole('link', { name: 'Workspace', exact: true }).click();
             await expect(page).toHaveURL(/#workspace$/);
             await expect
@@ -2246,8 +2432,46 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                         .evaluate((e) => Math.abs(e.getBoundingClientRect().top)),
                 )
                 .toBeLessThan(3);
-            await page.getByRole('link', { name: 'Back to top' }).press('Enter');
+            await settleDestination('#workspace');
+            const questionsLink = page.getByRole('link', { name: 'Questions & answers' });
+            await expect(questionsLink).toBeInViewport();
+            await questionsLink.press('Enter');
+            await expect(page).toHaveURL(/#questions$/);
+            const questions = page.locator('#questions');
+            await expect
+                .poll(() => questions.evaluate((el) => Math.abs(el.getBoundingClientRect().top)))
+                .toBeLessThan(3);
+            await settleDestination('#questions');
+            const entries = questions.locator('details');
+            await expect(entries).toHaveCount(4);
+            await expect(entries.nth(0)).toHaveAttribute('open', '');
+            const privacyQuestion = entries.nth(1).locator('summary');
+            await privacyQuestion.focus();
+            await expect(privacyQuestion).toBeFocused();
+            expect(await privacyQuestion.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe(
+                'solid',
+            );
+            await privacyQuestion.press('Enter');
+            await expect(entries.nth(1)).toHaveAttribute('open', '');
+            await expect(entries.nth(0)).not.toHaveAttribute('open', '');
+            await expect(entries.nth(1).locator('.answer')).toContainText('stay in memory');
+            await privacyQuestion.press('Space');
+            await expect(entries.nth(1)).not.toHaveAttribute('open', '');
+            await entries.nth(3).locator('summary').press('Enter');
+            await expect(entries.nth(3)).toHaveAttribute('open', '');
+            await expect(entries.nth(3).locator('.answer')).toContainText('Gemini');
+            // Even the longest answer fits a normal desktop chapter.
+            expect(
+                await questions.evaluate((el) => el.getBoundingClientRect().height),
+            ).toBeLessThanOrEqual(size.height + 2);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+                size.width,
+            );
+            const returnToSignIn = page.getByRole('link', { name: 'Back to sign in' });
+            await expect(returnToSignIn).toHaveAttribute('href', '/login#top');
+            await returnToSignIn.press('Enter');
             await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            await settleDestination(0);
         }
         await page.emulateMedia({ reducedMotion: 'reduce' });
         expect(
@@ -2270,6 +2494,18 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             await expect(page.getByRole('link', { name: 'Explore the notebook' })).toBeHidden();
         }
         await page.setViewportSize({ width: 320, height: 720 });
+        await page.goto(FRONT + '/login#questions');
+        await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+        const mobileQuestions = page.locator('#questions details');
+        await mobileQuestions.nth(2).locator('summary').click();
+        await expect(mobileQuestions.nth(2)).toHaveAttribute('open', '');
+        await expect(mobileQuestions.nth(0)).not.toHaveAttribute('open', '');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        expect(
+            await mobileQuestions
+                .nth(2)
+                .evaluate((el) => getComputedStyle(el, '::details-content').transitionDuration),
+        ).toBe('0s');
         await page.addStyleTag({ content: 'html { font-size: 125% !important; }' });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
     } finally {
@@ -2452,7 +2688,8 @@ test('guest studio preserves neutral surfaces and readable controls in both them
             for (const ratio of presence)
                 expect(ratio, mode + ' presence marker').toBeGreaterThanOrEqual(3);
             if (mode === 'dark') {
-                expect(inkSurfaces).toHaveLength(8);
+                expect(inkSurfaces).toHaveLength(9);
+                expect(inkSurfaces.map(({ selector }) => selector)).toContain('.product-guide');
                 for (const { selector, color } of inkSurfaces) {
                     expect(
                         Math.max(...color) - Math.min(...color),
@@ -2462,22 +2699,27 @@ test('guest studio preserves neutral surfaces and readable controls in both them
                 }
             }
         }
-        const access = page
-            .locator('details')
-            .filter({ has: page.locator('summary', { hasText: 'Choose who edits' }) });
-        await access.locator('summary').focus();
-        await access.locator('summary').press('Enter');
-        await expect(access.locator('p')).toBeVisible();
-        await access.locator('summary').press('Space');
-        await expect(access.locator('p')).toBeHidden();
+        const tabs = page.getByRole('tablist', { name: 'Explore the workspace' });
+        const write = tabs.getByRole('tab', { name: /Write together/ });
+        const access = tabs.getByRole('tab', { name: /Choose who edits/ });
+        await write.focus();
+        await write.press('ArrowDown');
+        await expect(access).toBeFocused();
+        await expect(access).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('tabpanel', { name: /Choose who edits/ })).toBeVisible();
+        await access.press('ArrowUp');
+        await expect(write).toBeFocused();
+        await expect(page.locator('#workspace-panel-access')).toBeHidden();
     } finally {
         await context.close();
     }
 });
 
+// Retain the required browser manifest identity; this is the expanded original journey.
 test('dark workspace feature deck preserves readable chapters and authentic local notebook interaction', async ({
     browser,
 }) => {
+    test.setTimeout(120000);
     const context = await isolated(browser, {
         colorScheme: 'dark',
         reducedMotion: 'reduce',
@@ -2488,131 +2730,204 @@ test('dark workspace feature deck preserves readable chapters and authentic loca
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(FRONT + '/login');
         await page.locator('app-splash-screen').waitFor({ state: 'detached' });
-        const cards = page.locator('#workspace .contents details');
-        const write = cards.nth(0),
-            permissions = cards.nth(1),
-            thread = cards.nth(2);
-        await expect(cards).toHaveCount(3);
-        await expect(write).toHaveAttribute('open', '');
+        const tabs = page.getByRole('tablist', { name: 'Explore the workspace' }).getByRole('tab');
+        const write = page.locator('#workspace-panel-write');
+        const access = page.locator('#workspace-panel-access');
+        const thread = page.locator('#workspace-panel-return');
+        const panels = [write, access, thread];
+        await expect(tabs).toHaveCount(3);
+        await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true');
         await expect(write.locator('.sync-result')).toContainText('Two independent revisions');
+
         for (const theme of ['light', 'dark']) {
             await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
             await expect(page.locator('.landing')).toHaveClass(
                 theme === 'dark' ? /night/ : /^landing$/,
             );
-            await expect(write.locator('.topic-visual')).toBeVisible();
-            const ratios = await page.evaluate(() => {
-                const c = document.createElement('canvas');
-                c.width = c.height = 1;
-                const ctx = c.getContext('2d', { willReadFrequently: true });
+            const featureContrast = await page.evaluate(() => {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
                 const luminance = (color) => {
                     ctx.clearRect(0, 0, 1, 1);
                     ctx.fillStyle = color;
                     ctx.fillRect(0, 0, 1, 1);
-                    const [r, g, b, alpha] = ctx.getImageData(0, 0, 1, 1).data;
-                    if (alpha !== 255) throw new Error('Expected opaque surface: ' + color);
+                    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+                    if (a !== 255) throw Error('Expected opaque contrast reference: ' + color);
                     return [r, g, b]
                         .map((v) => v / 255)
                         .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
                         .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
                 };
                 return [
-                    ['.topic-title', '.contents details'],
-                    ['.visual-kicker', '.contents details'],
+                    ['.topic-tab[aria-selected="false"] .topic-title', '.landing'],
+                    ['.stage-head h3', '.feature-stage'],
+                    ['.write-pane .visual-kicker', '.feature-stage'],
                     ['.sync-draft strong', '.sync-draft'],
                     ['.peer-draft strong', '.peer-draft'],
-                    ['.role-row strong', '.contents details:nth-child(2)'],
-                    ['.document-mini strong', '.document-mini'],
-                ].map(([ink, surface]) => {
+                    ['.permission-header', '.permission-document'],
+                    ['.permission-document textarea', '.permission-document textarea'],
+                    ['.record-info label', '.document-record'],
+                    ['.record-info input', '.record-info input'],
+                ].map(([ink, background]) => {
                     const text = luminance(getComputedStyle(document.querySelector(ink)).color);
-                    const panel = getComputedStyle(document.querySelector(surface));
-                    const stops = panel.backgroundImage.match(
+                    const panel = getComputedStyle(document.querySelector(background));
+                    const colors = panel.backgroundImage.match(
                         /rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)/g,
-                    );
-                    if (!stops?.length) throw Error('Missing actual gradient stops ' + surface);
-                    return Math.min(
-                        ...stops.map((color) => {
-                            const background = luminance(color);
-                            return (
-                                (Math.max(text, background) + 0.05) /
-                                (Math.min(text, background) + 0.05)
-                            );
-                        }),
-                    );
+                    ) ?? [panel.backgroundColor];
+                    return {
+                        ink,
+                        ratio: Math.min(
+                            ...colors.map((color) => {
+                                const l = luminance(color);
+                                return (Math.max(text, l) + 0.05) / (Math.min(text, l) + 0.05);
+                            }),
+                        ),
+                    };
                 });
             });
-            for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+            for (const { ink, ratio } of featureContrast)
+                expect(ratio, theme + ' ' + ink).toBeGreaterThanOrEqual(4.5);
             for (const { width, height } of [
+                { width: 1363, height: 936 },
                 { width: 1440, height: 900 },
                 { width: 1280, height: 720 },
                 { width: 390, height: 844 },
                 { width: 320, height: 720 },
             ]) {
                 await page.setViewportSize({ width, height });
-                const layout = await page.evaluate(() => {
-                    const chapter = document.querySelector('#workspace').getBoundingClientRect();
-                    const cards = [...document.querySelectorAll('#workspace details')].map((el) => {
-                        const card = el.getBoundingClientRect(),
-                            summary = el.querySelector('summary').getBoundingClientRect();
+                let reference;
+                for (let i = 0; i < panels.length; i++) {
+                    await tabs.nth(i).click();
+                    await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true');
+                    await expect(panels[i]).toBeVisible();
+                    for (let j = 0; j < panels.length; j++)
+                        if (j !== i) {
+                            await expect(panels[j]).toBeHidden();
+                            await expect(panels[j]).toHaveAttribute('inert', '');
+                        }
+                    const geometry = await page.evaluate(() => {
+                        const box = (el) => {
+                            const r = el.getBoundingClientRect();
+                            return { x: r.x, y: r.y + scrollY, w: r.width, h: r.height };
+                        };
                         return {
-                            left: card.left,
-                            right: card.right,
-                            top: card.top,
-                            width: card.width,
-                            summaryHeight: summary.height,
+                            width: document.documentElement.scrollWidth,
+                            chapter: document.querySelector('#workspace').getBoundingClientRect()
+                                .height,
+                            stage: box(document.querySelector('.feature-stage')),
+                            tabs: [...document.querySelectorAll('.topic-tab')].map(box),
                         };
                     });
-                    return {
-                        chapterHeight: chapter.height,
-                        width: document.documentElement.scrollWidth,
-                        cards,
-                    };
-                });
-                expect(layout.width).toBe(width);
-                for (const card of layout.cards) {
-                    expect(card.left).toBeGreaterThanOrEqual(0);
-                    expect(card.right).toBeLessThanOrEqual(width + 0.5);
-                    expect(card.summaryHeight).toBeGreaterThanOrEqual(44);
-                }
-                if (width >= 960) {
-                    expect(Math.abs(layout.chapterHeight - height)).toBeLessThanOrEqual(2);
-                    expect(Math.abs(layout.cards[0].top - layout.cards[2].top)).toBeLessThanOrEqual(
-                        2,
-                    );
-                    expect(layout.cards[0].right).toBeLessThan(layout.cards[1].left);
-                } else {
-                    expect(layout.cards[1].top).toBeGreaterThan(layout.cards[0].top);
-                    expect(layout.cards[2].top).toBeGreaterThan(layout.cards[1].top);
+                    expect(geometry.width).toBe(width);
+                    expect(geometry.stage.x).toBeGreaterThanOrEqual(0);
+                    expect(geometry.stage.x + geometry.stage.w).toBeLessThanOrEqual(width + 1);
+                    for (const tab of geometry.tabs) {
+                        expect(tab.h).toBeGreaterThanOrEqual(44);
+                        expect(tab.x).toBeGreaterThanOrEqual(0);
+                        expect(tab.x + tab.w).toBeLessThanOrEqual(width + 1);
+                    }
+                    if (width >= 960) {
+                        expect(Math.abs(geometry.chapter - height)).toBeLessThanOrEqual(2);
+                        expect(geometry.tabs[0].x + geometry.tabs[0].w).toBeLessThan(
+                            geometry.stage.x,
+                        );
+                        if (reference) {
+                            expect(geometry.stage.w).toBe(reference.stage.w);
+                            expect(
+                                Math.abs(geometry.stage.h - reference.stage.h),
+                            ).toBeLessThanOrEqual(2);
+                            for (let j = 0; j < 3; j++)
+                                expect(geometry.tabs[j].y).toBeCloseTo(reference.tabs[j].y, 0);
+                        } else reference = geometry;
+                    } else {
+                        expect(geometry.tabs[1].y).toBeGreaterThan(geometry.tabs[0].y);
+                        expect(geometry.tabs[2].y).toBeGreaterThan(geometry.tabs[1].y);
+                    }
                 }
             }
         }
+        // Original disclosure flow, now expressed through native tab buttons:
+        // keyboard/phone activation is exclusive in both themes.
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-        await permissions.locator('summary').press('Enter');
-        await expect(permissions.locator('.roles-visual')).toBeVisible();
-        await expect(permissions.locator('p')).toBeVisible();
-        await expect(write.locator('p')).toBeHidden();
-        await write.locator('summary').press('Enter');
-        await expect(write.locator('p')).toBeVisible();
+        await tabs.nth(0).focus();
+        await tabs.nth(0).press('ArrowDown');
+        await expect(access).toBeVisible();
+        await expect(write).toBeHidden();
+        await tabs.nth(1).press('ArrowUp');
+        await expect(write).toBeVisible();
+        await expect(access).toBeHidden();
         await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
         await expect(page.locator('.landing')).toHaveClass(/night/);
-        // Native disclosure semantics: a true keyboard/phone action reveals
-        // the content, and the named group keeps the other answers closed.
-        await permissions.locator('summary').focus();
-        await permissions.locator('summary').press('Enter');
-        await expect(permissions.locator('p')).toBeVisible();
-        await expect(write.locator('p')).toBeHidden();
-        await thread.locator('summary').tap();
-        await expect(thread.locator('p')).toBeVisible();
-        await expect(permissions.locator('p')).toBeHidden();
-        await write.locator('summary').press('Space');
-        await expect(write.locator('p')).toBeVisible();
-        await expect(thread.locator('p')).toBeHidden();
-        await page.getByRole('link', { name: 'Open the local notebook' }).tap();
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await tabs.nth(0).focus();
+        await tabs.nth(0).press('ArrowDown');
+        await expect(tabs.nth(1)).toBeFocused();
+        await expect(access).toBeVisible();
+        const sample = access.getByRole('textbox', { name: 'Sample document text' });
+        await expect(sample).toBeEditable();
+        await access.getByRole('radio', { name: 'Editor' }).check();
+        await sample.fill('A local role exercise.');
+        await access.getByRole('radio', { name: 'Viewer' }).check();
+        await expect(sample).not.toBeEditable();
+        await expect(sample).toHaveValue('A local role exercise.');
+        await expect(access.locator('.role-description')).toContainText('without editing');
+        await access.getByRole('radio', { name: 'Owner' }).check();
+        await expect(sample).toBeEditable();
+        await expect(access.locator('.role-description')).toContainText('manage access');
+
+        await tabs.nth(2).tap();
+        await expect(thread).toBeVisible();
+        const name = thread.getByRole('textbox', { name: 'Name your notebook' });
+        await name.fill('Field research');
+        await expect(page.getByRole('textbox', { name: 'Name your draft' })).toHaveValue(
+            'Field research',
+        );
+        await expect(thread.locator('.record-status')).toContainText('never saved');
+        await thread.getByRole('link', { name: 'Open this notebook' }).tap();
         await expect(page).toHaveURL(/#playground$/);
         await expect(page.getByRole('textbox', { name: 'Sample document' })).toBeVisible();
-        await page.setViewportSize({ width: 1440, height: 900 });
+        await expect(thread.locator('.record-status')).toContainText('Notebook open');
+        await expect(page.getByRole('textbox', { name: 'Name your draft' })).toHaveValue(
+            'Field research',
+        );
+        await tabs.nth(0).focus();
+        await tabs.nth(0).press('Space');
+        await expect(write).toBeVisible();
+        await expect(thread).toBeHidden();
+        await write.getByRole('link', { name: 'Open the local notebook' }).tap();
+        await expect(page).toHaveURL(/#playground$/);
+        await expect(page.getByRole('textbox', { name: 'Sample document' })).toBeVisible();
         await page.getByRole('textbox', { name: 'Your proposed word' }).fill('quiet');
-        await page.getByRole('button', { name: 'Merge two edits' }).click();
+        await tabs.nth(0).click();
+        await write.getByRole('button', { name: 'Merge these revisions' }).click();
+        await expect(page.getByRole('textbox', { name: 'Sample document' })).toContainText(
+            'Meet at the quiet station at dawn.',
+        );
+        await expect(write.locator('.sync-proof-sheet')).toContainText(
+            'Meet at the quiet station at dawn.',
+        );
+        await expect(write.locator('.sync-result')).toContainText('Merged in your notebook');
+        await expect(write.getByRole('button', { name: 'Revisions merged' })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Two edits merged' })).toBeDisabled();
+        await tabs.nth(2).click();
+        await expect(thread.locator('.record-status')).toContainText('Merged locally');
+        for (const viewport of [
+            { width: 1440, height: 900 },
+            { width: 1280, height: 720 },
+        ]) {
+            await page.setViewportSize(viewport);
+            const chapterHeight = await page
+                .locator('#workspace')
+                .evaluate((el) => el.getBoundingClientRect().height);
+            expect(Math.abs(chapterHeight - viewport.height)).toBeLessThanOrEqual(2);
+        }
+        // Preserve the earlier hero-origin merge route as well as the new
+        // workspace action, using a clean local reset and the same notebook.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.getByRole('button', { name: 'Reset', exact: true }).click();
+        await page.getByRole('textbox', { name: 'Your proposed word' }).fill('quiet');
+        await page.getByRole('button', { name: 'Merge two edits', exact: true }).click();
         await expect(page.getByRole('textbox', { name: 'Sample document' })).toContainText(
             'Meet at the quiet station at dawn.',
         );
@@ -2802,26 +3117,25 @@ test('guest writing retains selection and visible keyboard focus without rectang
         const guide = page.getByRole('link', { name: 'Workspace', exact: true });
         await expect(guide).toBeInViewport();
         await guide.click();
-        const first = page.locator('.contents details').nth(0);
-        const second = page.locator('.contents details').nth(1);
-        const summary = second.locator('summary');
-        await summary.press('Enter');
-        await expect(second).toHaveAttribute('open', '');
-        await expect(first).not.toHaveAttribute('open', '');
-        await expect(summary).toBeFocused();
-        const reduced = await second.evaluate(
-            (e) => getComputedStyle(e, '::details-content').transitionDuration,
-        );
+        const tabs = page.getByRole('tablist', { name: 'Explore the workspace' }).getByRole('tab');
+        const first = tabs.nth(0),
+            second = tabs.nth(1);
+        await first.focus();
+        await first.press('ArrowDown');
+        await expect(second).toHaveAttribute('aria-selected', 'true');
+        await expect(first).toHaveAttribute('aria-selected', 'false');
+        await expect(second).toBeFocused();
+        const access = page.locator('#workspace-panel-access');
+        const reduced = await access.evaluate((e) => getComputedStyle(e).animationDuration);
         expect(reduced).toBe('0s');
-        await summary.press('Space');
-        await expect(second.locator('p')).toBeHidden();
+        await second.press('Home');
+        await expect(first).toBeFocused();
+        await expect(access).toBeHidden();
         await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await summary.click();
-        const motion = await second.evaluate(
-            (e) => getComputedStyle(e, '::details-content').transitionDuration,
-        );
+        await first.press('ArrowDown');
+        const motion = await access.evaluate((e) => getComputedStyle(e).animationDuration);
         expect(motion.split(', ').some((x) => parseFloat(x) > 0)).toBe(true);
-        await expect(second.locator('p')).toBeVisible();
+        await expect(access).toBeVisible();
     } finally {
         await context.close();
     }
