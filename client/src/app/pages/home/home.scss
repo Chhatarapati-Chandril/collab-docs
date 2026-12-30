@@ -25,10 +25,8 @@
 }
 .filter-group,
 .view-mode-group {
-    @include ui.toggle-group;
+    @include ui.segmented-toggle-group;
     max-width: 100%;
-    background: var(--cd-ui-surface);
-    border: 1px solid var(--cd-ui-control-border);
     // Material v22 token API handles state colors and density.
     // Button label padding alone preserves the existing desktop geometry.
     ::ng-deep .mat-button-toggle-label-content {
@@ -47,10 +45,18 @@
 .new-doc-btn {
     @include ui.primary-button;
     padding: 0 18px;
-}
-.new-doc-content {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    ::ng-deep .mdc-button__label {
+        display: flex;
+        align-items: center;
+    }
+}
+.new-doc-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     gap: var(--cd-ui-space-2);
     .dropdown-chevron {
         margin-left: 2px;
@@ -117,10 +123,23 @@
     min-width: 0;
     color: var(--cd-ui-muted);
     font: var(--cd-ui-label);
+    .sort-select {
+        position: relative;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        svg {
+            position: absolute;
+            inset-inline-end: 10px;
+            pointer-events: none;
+            color: var(--cd-ui-muted);
+        }
+    }
     select {
         @include ui.control;
+        appearance: none;
         max-width: 100%;
-        padding: 0 8px;
+        padding: 0 29px 0 10px;
         font: var(--cd-ui-body);
     }
 }

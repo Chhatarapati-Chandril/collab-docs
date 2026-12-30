@@ -1,4 +1,18 @@
-import { Component, computed, inject, OnInit } from '@angular/core';
+import {
+    afterNextRender,
+    Component,
+    computed,
+    ElementRef,
+    inject,
+    Injector,
+    OnInit,
+    signal,
+    viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { map } from 'rxjs';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import {
@@ -7,10 +21,10 @@ import {
     LucideMonitor,
     LucideCheck,
     LucideBell,
-    LucideCircleUserRound,
     LucideUserRound,
     LucideLogOut,
-    LucideChevronDown,
+    LucideChevronRight,
+    LucideArrowLeft,
 } from '@lucide/angular';
 import { BrandMark } from '../brand-mark/brand-mark';
 import { MatButtonModule } from '@angular/material/button';
@@ -39,10 +53,11 @@ import { StableMenuFocus } from '../directives/stable-menu-focus';
         LucideMonitor,
         LucideCheck,
         LucideBell,
-        LucideCircleUserRound,
         LucideUserRound,
         LucideLogOut,
-        LucideChevronDown,
+        LucideChevronRight,
+        LucideArrowLeft,
+        NgTemplateOutlet,
         MatButtonModule,
         MatMenuModule,
         StableMenuFocus,
@@ -59,6 +74,46 @@ export class Navbar implements OnInit {
     private router = inject(Router);
     private dialog = inject(MatDialog);
     readonly themeService = inject(ThemeService);
+    readonly themeChoices = [
+        { value: 'light', label: 'Light' },
+        { value: 'dark', label: 'Dark' },
+        { value: 'system', label: 'System / Automatic' },
+    ] as const;
+
+    private readonly injector = inject(Injector);
+    private readonly breakpoints = inject(BreakpointObserver);
+    private readonly compactQueries = ['(hover: none)', '(pointer: coarse)', '(max-width: 480px)'];
+    readonly compactAppearance = toSignal(
+        this.breakpoints.observe(this.compactQueries).pipe(map((state) => state.matches)),
+        { initialValue: this.breakpoints.isMatched(this.compactQueries) },
+    );
+    readonly touchAppearanceOpen = signal(false);
+    private readonly appearanceBack = viewChild('appearanceBack', {
+        read: ElementRef<HTMLButtonElement>,
+    });
+    private readonly appearanceTouch = viewChild('appearanceTouch', {
+        read: ElementRef<HTMLButtonElement>,
+    });
+
+    showTouchAppearance(event: Event): void {
+        event.stopPropagation();
+        this.touchAppearanceOpen.set(true);
+        afterNextRender(() => this.appearanceBack()?.nativeElement.focus(), {
+            injector: this.injector,
+        });
+    }
+
+    backFromTouchAppearance(event: Event): void {
+        event.stopPropagation();
+        this.touchAppearanceOpen.set(false);
+        afterNextRender(() => this.appearanceTouch()?.nativeElement.focus(), {
+            injector: this.injector,
+        });
+    }
+
+    resetTouchAppearance(): void {
+        this.touchAppearanceOpen.set(false);
+    }
 
     readonly user = this.authService.user;
     readonly userDisplayName = computed(() => this.user()?.displayName ?? '');

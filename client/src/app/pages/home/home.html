@@ -60,15 +60,18 @@
         <div class="view-controls">
             <label class="sort-control"
                 >Sort
-                <select
-                    aria-label="Sort documents"
-                    [value]="sort()"
-                    (change)="sort.set($any($event.target).value)"
-                >
-                    <option value="updated">Recently edited</option>
-                    <option value="created">Newest created</option>
-                    <option value="title">Title A–Z</option>
-                </select>
+                <span class="sort-select">
+                    <select
+                        aria-label="Sort documents"
+                        [value]="sort()"
+                        (change)="sort.set($any($event.target).value)"
+                    >
+                        <option value="updated">Recently edited</option>
+                        <option value="created">Newest created</option>
+                        <option value="title">Title A–Z</option>
+                    </select>
+                    <svg lucideChevronDown [size]="16" aria-hidden="true" />
+                </span>
             </label>
             <mat-button-toggle-group
                 aria-label="Document view"
