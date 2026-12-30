@@ -290,7 +290,8 @@ test('real maintenance boot overlays active editor and blocks fresh bootstrap un
         await expect
             .poll(() => persistedText(id), { timeout: 20000 })
             .toContain('Preserve this draft');
-        await page.getByRole('button', { name: 'Print preview', exact: true }).click();
+        await page.getByRole('button', { name: 'Document actions', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Print preview', exact: true }).click();
         const printPreview = page.getByRole('dialog', { name: 'Print preview' });
         await expect(printPreview.locator('.ql-editor')).toContainText('Preserve this draft');
         fenced = true;
@@ -458,7 +459,7 @@ test('workspace foundation keeps readable controls, approved cards and editor is
                     const r = el.getBoundingClientRect();
                     const content = [
                         ...el.querySelectorAll(
-                            ':scope > :is(svg,.appearance-label,.notification-label)',
+                            ':scope > :is(svg,.trigger-avatar,.notification-label)',
                         ),
                     ]
                         .filter((child) => getComputedStyle(child).display !== 'none')
@@ -522,12 +523,81 @@ test('workspace foundation keeps readable controls, approved cards and editor is
                     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
                 });
             });
-        const appearance = page.getByRole('button', { name: /Theme:.*Choose theme/ });
+        const appearance = page.getByRole('button', { name: 'Account menu' });
+        await expect(page.getByRole('button', { name: /Theme:.*Choose theme/ })).toHaveCount(0);
+        await appearance.hover();
+        expect(
+            await appearance.evaluate((el) => {
+                const ripple = el.querySelector('.mat-mdc-button-persistent-ripple');
+                return ripple ? Number(getComputedStyle(ripple, '::before').opacity) : 0;
+            }),
+        ).toBe(0);
+        await appearance.focus();
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Shift+Tab');
+        await expect(appearance).toBeFocused();
+        expect(await appearance.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+        await appearance.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Manage profile' })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+        const appearanceRow = page.getByRole('menuitem', { name: 'Appearance', exact: true });
+        await expect(appearanceRow).toBeVisible();
+        await expect(page.getByRole('menuitemradio')).toHaveCount(0);
+        await expect(page.getByRole('menuitem', { name: 'Manage profile' })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(appearanceRow).toBeFocused();
+        await page.keyboard.press('ArrowRight');
+        const flyout = page.getByRole('menu', { name: 'Appearance', exact: true });
+        await expect(flyout).toBeVisible();
+        await expect(flyout.getByRole('menuitemradio')).toHaveCount(3);
+        await expect(
+            flyout.getByRole('menuitemradio', { name: 'Light', exact: true }),
+        ).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(flyout).toBeHidden();
+        await expect(appearanceRow).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(appearance).toBeFocused();
+        await appearance.click();
+        await appearanceRow.hover();
+        await expect(flyout).toBeVisible();
+        const rowBounds = await appearanceRow.boundingBox();
+        const flyoutBounds = await flyout.boundingBox();
+        expect(flyoutBounds.x + flyoutBounds.width).toBeLessThanOrEqual(rowBounds.x + 10);
+        await flyout.getByRole('menuitemradio', { name: 'Light', exact: true }).hover();
+        await expect(flyout).toBeVisible();
+        await page.keyboard.press('Escape');
+        // Pointer-opened submenus can return focus to the parent row.
+        await expect(flyout).toBeHidden();
+        if (await appearanceRow.isVisible()) await page.keyboard.press('Escape');
+        await expect(appearance).toBeFocused();
         const primaryAction = page.getByRole('button', { name: 'New document', exact: true });
         const background = () =>
             primaryAction.evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(
+            await primaryAction.evaluate((el) => {
+                const box = el.getBoundingClientRect();
+                const label = el.querySelector('.new-doc-content').getBoundingClientRect();
+                return Math.abs(box.top + box.height / 2 - label.top - label.height / 2);
+            }),
+        ).toBeLessThan(2);
+        expect(
+            await page.locator('.sort-control').evaluate((el) => {
+                const select = el.querySelector('select');
+                const arrow = el.querySelector('svg');
+                const a = arrow.getBoundingClientRect(),
+                    b = select.getBoundingClientRect();
+                return (
+                    getComputedStyle(select).appearance === 'none' &&
+                    Math.abs(a.top + a.height / 2 - b.top - b.height / 2) < 2 &&
+                    b.right - a.right >= 8 &&
+                    b.right - a.right <= 12
+                );
+            }),
+        ).toBe(true);
         for (const theme of ['Light', 'Dark']) {
             await appearance.click();
+            await appearanceRow.hover();
             await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
             await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
             for (const ratio of await palette()) expect(ratio).toBeGreaterThanOrEqual(4.5);
@@ -549,6 +619,7 @@ test('workspace foundation keeps readable controls, approved cards and editor is
             await page.mouse.up();
         }
         await appearance.click();
+        await appearanceRow.hover();
         await page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }).click();
         await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
         const light = await palette();
@@ -583,9 +654,19 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         }
         await appearance.focus();
         await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Manage profile' })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(appearanceRow).toBeFocused();
+        await page.keyboard.press('Enter');
         await expect(
             page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }),
         ).toHaveAttribute('aria-checked', 'true');
+        await expect(
+            flyout.getByRole('menuitemradio', { name: 'Light', exact: true }),
+        ).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(flyout).toBeHidden();
+        await expect(appearanceRow).toBeFocused();
         await page.keyboard.press('Escape');
         await expect(appearance).toBeFocused();
         // A fast Escape can arrive before Material's deferred initial menu
@@ -936,12 +1017,14 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await page.getByRole('radio', { name: 'Grid view' }).click();
         // Explicit and system dark theme must use the same card preview tokens.
         await page.emulateMedia({ colorScheme: 'dark' });
-        await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
+        await page.getByRole('button', { name: 'Account menu' }).click();
+        await page.getByRole('menuitem', { name: 'Appearance', exact: true }).hover();
         await page.getByRole('menuitemradio', { name: 'Dark', exact: true }).click();
         await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
         const preview = page.locator('.card-preview').first();
         const darkBackground = await preview.evaluate((el) => getComputedStyle(el).backgroundImage);
-        await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
+        await page.getByRole('button', { name: 'Account menu' }).click();
+        await page.getByRole('menuitem', { name: 'Appearance', exact: true }).hover();
         await page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }).click();
         await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
         await expect
@@ -976,6 +1059,8 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         // separately authenticated touch-capable browser context for taps.
         await signIn(mobileOwner, 'browser-owner-fixture');
         page = await dashboard(mobileOwner);
+        const mobilePageErrors = [];
+        page.on('pageerror', (error) => mobilePageErrors.push(error.message));
         search = page.getByRole('searchbox', { name: 'Search documents by title or owner' });
         menu = page.getByRole('button', { name: 'Actions for Workspace QA Zebra', exact: true });
         await search.fill('Workspace QA');
@@ -990,8 +1075,23 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             [320, 'Dark'],
         ]) {
             await page.setViewportSize({ width, height: 844 });
-            await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
-            await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
+            await page.getByRole('button', { name: 'Account menu' }).tap();
+            const themeRow = page.getByRole('menuitem', { name: 'Appearance', exact: true });
+            await themeRow.tap();
+            const back = page.getByRole('menuitem', { name: 'Back to account' });
+            await expect(back).toBeVisible();
+            await expect(back).toBeFocused();
+            await back.tap();
+            await expect(themeRow).toBeFocused();
+            await themeRow.tap();
+            await expect(back).toBeFocused();
+            expect(mobilePageErrors).toEqual([]);
+            const themeFlyout = page.getByRole('menu', { name: 'Appearance', exact: true });
+            await expect(themeFlyout).toBeVisible();
+            const flyoutRect = await themeFlyout.boundingBox();
+            expect(flyoutRect.x).toBeGreaterThanOrEqual(0);
+            expect(flyoutRect.x + flyoutRect.width).toBeLessThanOrEqual(width);
+            await themeFlyout.getByRole('menuitemradio', { name: theme, exact: true }).tap();
             await noOverflow();
             const badge = page
                 .getByRole('link', { name: /Notifications, .* unread/ })
@@ -1619,7 +1719,8 @@ test('native print preview preserves the snapshot and closes on live permission 
         const title = 'Native print snapshot fixture';
         const { editor: editorA, id } = await createBlank(a, title);
         const openPreview = async (page) => {
-            await page.getByRole('button', { name: 'Print preview', exact: true }).click();
+            await page.getByRole('button', { name: 'Document actions', exact: true }).click();
+            await page.getByRole('menuitem', { name: 'Print preview', exact: true }).click();
             const dialog = page.getByRole('dialog', { name: 'Print preview' });
             await expect(dialog).toBeVisible();
             await expect(
@@ -1720,7 +1821,9 @@ test('native print preview preserves the snapshot and closes on live permission 
         await a.keyboard.press('Escape');
         await expect(printDialog).toHaveCount(0);
         await expect(a.locator('style[data-collabdocs-preview-page]')).toHaveCount(0);
-        await expect(a.getByRole('button', { name: 'Print preview', exact: true })).toBeFocused();
+        await expect(
+            a.getByRole('button', { name: 'Document actions', exact: true }),
+        ).toBeFocused();
         await expect(a.locator('.quill-container .ql-editor')).toContainText('PRINT_FINAL_MARKER');
         expect(await persistedSnapshot()).toBe(before);
         expect(previewExternal).toEqual([]);
@@ -1778,7 +1881,11 @@ test('native print preview preserves the snapshot and closes on live permission 
         await expect(a.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
         await a.getByRole('button', { name: 'Revoke', exact: true }).click();
         await expect(viewerPreview).toHaveCount(0);
-        await expect(b.getByRole('button', { name: 'Print preview', exact: true })).toBeDisabled();
+        await b.getByRole('button', { name: 'Document actions', exact: true }).click();
+        await expect(
+            b.getByRole('menuitem', { name: 'Print preview', exact: true }),
+        ).toBeDisabled();
+        await b.keyboard.press('Escape');
         await expect(b.locator('.collabdocs-preview-paper')).toHaveCount(0);
     } finally {
         await Promise.all([owner.close(), collaborator.close()]);
@@ -2070,9 +2177,54 @@ test('desktop compact chrome preserves long titles, action order, editing and re
         await page.bringToFront();
         const outline = page.getByRole('button', { name: 'Document outline', exact: true });
         const share = page.getByRole('button', { name: 'Share', exact: true });
+        for (const name of [
+            'Back to documents',
+            'Document actions',
+            'Toggle Gemini AI Assistant',
+            'Share',
+            'Document outline',
+            'Undo your last edit',
+            'Redo your last undo',
+        ]) {
+            const svg = page.getByRole('button', { name, exact: true }).locator('svg');
+            await expect(svg).toBeVisible();
+            expect(
+                await svg.evaluate((el) => el.getBoundingClientRect().width),
+            ).toBeGreaterThanOrEqual(18);
+        }
+        await expect(page.locator('.document-title-line .status-connected')).toContainText('Live');
+        await expect(
+            page.locator('.document-title-line .status-connected .status-visually-hidden'),
+        ).toHaveText('Live');
+        const actions = page.getByRole('button', { name: 'Document actions', exact: true });
+        await actions.focus();
+        await actions.press('Enter');
+        for (const name of ['Document cover', 'Print preview', 'Download as PDF']) {
+            const action = page.getByRole('menuitem', { name, exact: true });
+            await expect(action).toBeVisible();
+            await expect(action.locator('svg')).toBeVisible();
+        }
+        await page.keyboard.press('Escape');
+        await expect(actions).toBeFocused();
         let lightBackground;
         for (const scheme of ['light', 'dark']) {
             await page.emulateMedia({ colorScheme: scheme });
+            const paper = page.getByRole('button', { name: 'Paper', exact: true });
+            const wide = page.getByRole('button', { name: 'Wide', exact: true });
+            const activeFill = () =>
+                page
+                    .locator('.view-switch button[aria-pressed="true"]')
+                    .evaluate((e) => getComputedStyle(e).backgroundColor);
+            const trackFill = () =>
+                page.locator('.view-switch').evaluate((e) => getComputedStyle(e).backgroundColor);
+            await expect(paper).toHaveAttribute('aria-pressed', 'true');
+            await expect.poll(activeFill).not.toBe(await trackFill());
+            await wide.click();
+            await expect(wide).toHaveAttribute('aria-pressed', 'true');
+            await expect(paper).toHaveAttribute('aria-pressed', 'false');
+            await expect.poll(activeFill).not.toBe(await trackFill());
+            await paper.click();
+            await expect(paper).toHaveAttribute('aria-pressed', 'true');
             if (scheme === 'light')
                 lightBackground = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
             else

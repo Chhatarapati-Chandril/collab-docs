@@ -8,41 +8,65 @@
                 aria-label="Back to documents"
                 title="Back to documents"
             >
-                <mat-icon>arrow_back</mat-icon>
+                <svg lucideArrowLeft [size]="20" aria-hidden="true" />
             </button>
             <div class="document-title-group">
-                @if (isEditingTitle()) {
-                    <input
-                        #titleInput
-                        class="doc-title-input"
-                        [formControl]="titleControl"
-                        [placeholder]="EDITOR_CONSTANTS.titlePlaceholder"
-                        [attr.aria-label]="EDITOR_CONSTANTS.titleAriaLabel"
-                        (blur)="commitTitleEdit()"
-                        (keyup.enter)="commitTitleEdit()"
-                        (keyup.escape)="cancelTitleEdit()"
-                    />
-                } @else if (document()) {
-                    @if (role() === 'OWNER') {
-                        <button
-                            type="button"
-                            class="doc-title editable"
-                            [attr.title]="
-                                'Rename document: ' +
-                                (document()!.title || EDITOR_CONSTANTS.defaultTitle)
-                            "
-                            (click)="startTitleEdit()"
-                        >
-                            {{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}
-                        </button>
-                    } @else {
-                        <span
-                            class="doc-title"
-                            [attr.title]="document()!.title || EDITOR_CONSTANTS.defaultTitle"
-                            >{{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}</span
-                        >
+                <div class="document-title-line">
+                    @if (isEditingTitle()) {
+                        <input
+                            #titleInput
+                            class="doc-title-input"
+                            [formControl]="titleControl"
+                            [placeholder]="EDITOR_CONSTANTS.titlePlaceholder"
+                            [attr.aria-label]="EDITOR_CONSTANTS.titleAriaLabel"
+                            (blur)="commitTitleEdit()"
+                            (keyup.enter)="commitTitleEdit()"
+                            (keyup.escape)="cancelTitleEdit()"
+                        />
+                    } @else if (document()) {
+                        @if (role() === 'OWNER') {
+                            <button
+                                type="button"
+                                class="doc-title editable"
+                                [attr.title]="
+                                    'Rename document: ' +
+                                    (document()!.title || EDITOR_CONSTANTS.defaultTitle)
+                                "
+                                (click)="startTitleEdit()"
+                            >
+                                {{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}
+                            </button>
+                        } @else {
+                            <span
+                                class="doc-title"
+                                [attr.title]="document()!.title || EDITOR_CONSTANTS.defaultTitle"
+                                >{{ document()!.title || EDITOR_CONSTANTS.defaultTitle }}</span
+                            >
+                        }
                     }
-                }
+                    <span
+                        class="connection-indicator"
+                        [class]="'connection-indicator status-' + connectionStatus()"
+                        [class.connection-quiet]="
+                            connectionStatus() === 'connected' && !pendingChanges()
+                        "
+                        role="status"
+                        [attr.title]="
+                            connectionStatus() === 'connected' && !pendingChanges()
+                                ? 'Live collaboration connection; not a durable save confirmation'
+                                : connectionLabel()
+                        "
+                    >
+                        <span class="status-dot" aria-hidden="true"></span>
+                        <span
+                            [class.status-visually-hidden]="
+                                connectionStatus() === 'connected' && !pendingChanges()
+                            "
+                        >
+                            {{ connectionLabel() }}
+                        </span>
+                    </span>
+                </div>
                 <span class="document-context">Document workspace</span>
             </div>
         </div>
@@ -50,63 +74,76 @@
         <div class="editor-actions">
             <div class="session-meta">
                 <app-presence-bar />
-                <mat-chip
-                    [class]="'status-' + connectionStatus()"
-                    role="status"
-                    [attr.title]="
-                        connectionStatus() === 'connected'
-                            ? 'Live collaboration connection; not a durable save confirmation'
-                            : connectionLabel()
-                    "
-                >
-                    <span class="status-dot" aria-hidden="true"></span>
-                    {{ connectionLabel() }}
-                </mat-chip>
                 @if (role() && role() !== 'OWNER') {
                     <mat-chip>{{ role() }}</mat-chip>
                 }
             </div>
             <div class="document-actions">
                 <button
+                    #documentActionsButton
                     mat-icon-button
                     type="button"
-                    (click)="downloadPdf()"
-                    [disabled]="isDownloadingPdf() || !document()"
-                    title="Download as PDF"
-                    aria-label="Download as PDF"
+                    aria-label="Document actions"
+                    [title]="
+                        isDownloadingPdf()
+                            ? 'Document actions — downloading PDF'
+                            : 'Document actions'
+                    "
+                    appStableMenuFocus
+                    [matMenuTriggerFor]="documentActionsMenu"
                 >
                     @if (isDownloadingPdf()) {
-                        <mat-spinner diameter="20"></mat-spinner>
+                        <mat-spinner diameter="20" aria-hidden="true"></mat-spinner>
                     } @else {
-                        <mat-icon>picture_as_pdf</mat-icon>
+                        <svg lucideEllipsis [size]="20" aria-hidden="true" />
                     }
                 </button>
-                <button
-                    mat-icon-button
-                    type="button"
-                    (click)="openPrintPreview()"
-                    [disabled]="!canPreviewPrint()"
-                    title="Print preview"
-                    aria-label="Print preview"
+                <mat-menu
+                    #documentActionsMenu="matMenu"
+                    class="cd-ui-menu"
+                    xPosition="before"
+                    aria-label="Document actions"
                 >
-                    <mat-icon>print</mat-icon>
-                </button>
-                @if (canEdit()) {
+                    @if (canEdit()) {
+                        <button
+                            mat-menu-item
+                            (click)="openCoverDialog()"
+                            aria-label="Document cover"
+                            [title]="
+                                document()?.coverImageUrl
+                                    ? 'Change document cover'
+                                    : 'Add document cover'
+                            "
+                        >
+                            <svg lucideImage class="menu-icon" [size]="18" aria-hidden="true" />
+                            <span>{{
+                                document()?.coverImageUrl
+                                    ? 'Change document cover'
+                                    : 'Add document cover'
+                            }}</span>
+                        </button>
+                    }
                     <button
-                        mat-icon-button
-                        type="button"
-                        (click)="openCoverDialog()"
-                        [title]="
-                            document()?.coverImageUrl
-                                ? 'Change document cover'
-                                : 'Add document cover'
-                        "
-                        aria-label="Document cover"
-                        [class.has-cover]="document()?.coverImageUrl"
+                        mat-menu-item
+                        (click)="openPrintPreview()"
+                        [disabled]="!canPreviewPrint()"
+                        aria-label="Print preview"
                     >
-                        <mat-icon>image</mat-icon>
+                        <svg lucidePrinter class="menu-icon" [size]="18" aria-hidden="true" />
+                        <span>Print preview</span>
                     </button>
-                }
+                    <button
+                        mat-menu-item
+                        (click)="downloadPdf()"
+                        [disabled]="isDownloadingPdf() || !document()"
+                        aria-label="Download as PDF"
+                    >
+                        <svg lucideFileDown class="menu-icon" [size]="18" aria-hidden="true" />
+                        <span>{{
+                            isDownloadingPdf() ? 'Downloading PDF…' : 'Download as PDF'
+                        }}</span>
+                    </button>
+                </mat-menu>
                 <button
                     mat-icon-button
                     type="button"
@@ -118,7 +155,7 @@
                     aria-label="Toggle Gemini AI Assistant"
                     [attr.aria-pressed]="isAiSidebarOpen()"
                 >
-                    <mat-icon>auto_awesome</mat-icon>
+                    <svg lucideSparkles [size]="20" aria-hidden="true" />
                 </button>
                 @if (role() === 'OWNER') {
                     <button
@@ -128,7 +165,7 @@
                         class="share-action"
                         (click)="openShareDialog()"
                     >
-                        <mat-icon>person_add</mat-icon>
+                        <svg lucideUserPlus [size]="18" aria-hidden="true" />
                         Share
                     </button>
                 }
@@ -196,7 +233,7 @@
                     (click)="toggleOutline()"
                     title="Document outline"
                 >
-                    <mat-icon>format_list_bulleted</mat-icon>
+                    <svg lucideList [size]="18" aria-hidden="true" />
                     <span>Outline</span>
                 </button>
                 <div class="view-switch" role="group" aria-label="Canvas width">
@@ -229,7 +266,7 @@
                         aria-controls="document-formatting-toolbar"
                         (click)="mobileFormatsExpanded.set(!mobileFormatsExpanded())"
                     >
-                        <mat-icon aria-hidden="true">more_horiz</mat-icon>
+                        <svg lucideEllipsis [size]="18" aria-hidden="true" />
                         {{ mobileFormatsExpanded() ? 'Less' : 'More' }}
                     </button>
                 }
@@ -244,7 +281,7 @@
                     title="Undo your last edit (Ctrl/⌘+Z)"
                     aria-label="Undo your last edit"
                 >
-                    <mat-icon>undo</mat-icon>
+                    <svg lucideUndo2 [size]="18" aria-hidden="true" />
                 </button>
                 <button
                     type="button"
@@ -254,7 +291,7 @@
                     title="Redo your last undo (Ctrl/⌘+Shift+Z)"
                     aria-label="Redo your last undo"
                 >
-                    <mat-icon>redo</mat-icon>
+                    <svg lucideRedo2 [size]="18" aria-hidden="true" />
                 </button>
             </div>
         </div>
@@ -277,7 +314,7 @@
                             class="history-button"
                             (click)="toggleOutline(); outlineToggle.focus()"
                         >
-                            <mat-icon>close</mat-icon>
+                            <svg lucideX [size]="18" aria-hidden="true" />
                         </button>
                     </div>
                     @if (outlineEntries().length === 0) {

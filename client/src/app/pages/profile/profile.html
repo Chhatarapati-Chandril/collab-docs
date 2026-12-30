@@ -9,8 +9,10 @@
             <div class="avatar-header">
                 <div
                     class="large-avatar"
-                    [style.background-color]="avatarColors.background"
-                    [style.color]="avatarColors.foreground"
+                    [style.background-color]="
+                        'var(--cd-ui-avatar-bg, ' + avatarColors.background + ')'
+                    "
+                    [style.color]="'var(--cd-ui-avatar-ink, ' + avatarColors.foreground + ')'"
                     aria-hidden="true"
                 >
                     {{ getInitial(u.displayName) }}
