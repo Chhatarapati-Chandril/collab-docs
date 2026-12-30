@@ -12,16 +12,10 @@
             /></a>
         </header>
         <div class="question-index">
-            <p class="index-caption"><span>Questions &amp; answers</span><span>01–04</span></p>
-            @for (
-                question of questions;
-                track question.title;
-                let first = $first;
-                let idx = $index
-            ) {
+            <p class="index-caption">Questions &amp; answers</p>
+            @for (question of questions; track question.title; let first = $first) {
                 <details name="collabdocs-product-questions" [open]="first">
                     <summary>
-                        <span class="question-number" aria-hidden="true">0{{ idx + 1 }}</span>
                         <span>{{ question.title }}</span>
                         <span class="disclosure-mark" aria-hidden="true"></span>
                     </summary>

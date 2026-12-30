@@ -11,6 +11,7 @@ import { environment } from '../../../environments/environment';
 import { Login } from './login';
 import { ThemeService } from '../../core/services/theme';
 import { Auth } from '../../core/services/auth';
+import { AppBootstrap } from '../../core/services/app-bootstrap';
 import { Router } from '@angular/router';
 
 describe('Normal login SDK after maintenance', () => {
@@ -45,6 +46,11 @@ describe('Normal login SDK after maintenance', () => {
     it('does not initialize while fenced and renders Google sign-in once after recovery', async () => {
         const fixture = TestBed.createComponent(Login);
         fixture.detectChanges();
+        const landing = (fixture.nativeElement as HTMLElement).querySelector('.landing')!;
+        expect(landing.classList.contains('arrived')).toBe(false);
+        TestBed.inject(AppBootstrap).setReady();
+        fixture.detectChanges();
+        expect(landing.classList.contains('arrived')).toBe(true);
         expect(load).not.toHaveBeenCalled();
         expect(initialize).not.toHaveBeenCalled();
         active.set(false);
@@ -94,14 +100,14 @@ describe('Normal login SDK after maintenance', () => {
         fixture.detectChanges();
         expect(renderButton).toHaveBeenLastCalledWith(
             expect.anything(),
-            expect.objectContaining({ theme: 'outline' }),
+            expect.objectContaining({ theme: 'filled_black' }),
         );
         const count = renderButton.mock.calls.length;
         theme.setTheme('dark');
         fixture.detectChanges();
         expect(renderButton).toHaveBeenLastCalledWith(
             expect.anything(),
-            expect.objectContaining({ theme: 'filled_black' }),
+            expect.objectContaining({ theme: 'outline' }),
         );
         expect(renderButton.mock.calls.length).toBe(count + 1);
         expect(initialize).toHaveBeenCalledTimes(1);

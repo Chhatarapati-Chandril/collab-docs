@@ -281,7 +281,6 @@ h2 {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-top: 1px solid var(--rule);
     padding-top: 12px;
     margin-top: 48px;
     color: var(--muted);
@@ -393,13 +392,10 @@ h2 {
     .chapter-edge {
         margin-block: 0 12px;
         display: flex;
-        justify-content: space-between;
+        justify-content: flex-end;
         align-items: center;
-        border-top: 1px solid var(--rule);
         color: var(--muted);
-        font: 500 0.65rem/1.4 var(--mono);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
+        font: 500 0.82rem/1.4 var(--display);
     }
     .chapter-edge a {
         display: inline-flex;
@@ -469,11 +465,6 @@ h2 {
     text-transform: uppercase;
     color: var(--hero-muted);
 }
-.hero .eyebrow i {
-    width: 8px;
-    height: 8px;
-    background: var(--hero-ink);
-}
 .hero h1 {
     color: var(--hero-ink);
     font:
@@ -515,9 +506,7 @@ app-fold-plate {
     margin: -1.5vw -3.5vw 0 -3vw;
 }
 .chapter-edge {
-    border-color: color-mix(in srgb, var(--hero-rule) 55%, transparent);
     color: var(--hero-muted);
-    font-family: var(--mono);
     margin-bottom: 12px;
 }
 .chapter-edge a span {
@@ -713,6 +702,7 @@ h2 em {
 // One shared, persistent masthead, occupying exactly the same space as before.
 // A negative flow offset keeps the first chapter's top at scroll origin.
 .landing {
+    --masthead-top-gap: 12px;
     --masthead-height: 76px;
     --masthead-inset: max(5.5vw, calc((100vw - 1570px) / 2));
 }
@@ -780,7 +770,8 @@ h2 em {
 
 @media (min-width: 960px) and (min-height: 620px) {
     .landing {
-        --masthead-height: clamp(54px, 7svh, 76px);
+        --masthead-top-gap: clamp(22px, 2.7svh, 28px);
+        --masthead-height: calc(clamp(54px, 7svh, 72px) + var(--masthead-top-gap) + 4px);
     }
     .spread {
         padding-block-start: max(var(--masthead-height), clamp(36px, 4.1vw, 64px));
@@ -796,6 +787,7 @@ h2 em {
 }
 @media (max-width: 959px), (max-height: 619px) {
     .landing {
+        --masthead-top-gap: 10px;
         --masthead-height: 65px;
         --masthead-inset: 4vw;
     }
@@ -809,7 +801,8 @@ h2 em {
 }
 @media (max-width: 650px) {
     .landing {
-        --masthead-height: 55px;
+        --masthead-top-gap: 8px;
+        --masthead-height: 60px;
         --masthead-inset: 5.5vw;
     }
     .appearance-label {
@@ -818,7 +811,8 @@ h2 em {
 }
 @media (max-height: 600px) and (min-width: 651px) {
     .landing {
-        --masthead-height: 46px;
+        --masthead-top-gap: 6px;
+        --masthead-height: 54px;
     }
 }
 
@@ -851,14 +845,14 @@ h2 em {
         padding-block-end: 14px;
     }
     .workspace .guide {
-        gap: 20px;
+        gap: 14px;
     }
     .workspace h2 {
         font-size: clamp(2.3rem, 4.2vw, 3.75rem);
     }
     .workspace .workspace-end {
-        margin-top: 14px;
-        padding-top: 8px;
+        margin-top: 8px;
+        padding-top: 4px;
     }
 }
 
@@ -868,9 +862,8 @@ h2 em {
 .workspace .workspace-continuation {
     flex-direction: row;
     align-items: center;
-    font: 500 0.65rem/1.4 var(--mono);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    justify-content: flex-end;
+    font: 500 0.82rem/1.4 var(--display);
 }
 .workspace .workspace-continuation nav a {
     font: inherit;

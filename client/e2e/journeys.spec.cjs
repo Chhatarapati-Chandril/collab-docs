@@ -2182,7 +2182,7 @@ test('login adapts to viewport and system theme without clipping or duplicate au
         await page.goto(FRONT + '/login');
         const button = page.getByRole('button', { name: 'Sign in with Google (fixture)' });
         const host = page.locator('#googleButtonContainer');
-        await expect(button).toHaveAttribute('data-theme', 'outline');
+        await expect(button).toHaveAttribute('data-theme', 'filled_black');
         await page.setViewportSize({ width: 320, height: 720 });
         await expect
             .poll(
@@ -2196,7 +2196,7 @@ test('login adapts to viewport and system theme without clipping or duplicate au
             )
             .toBe(true);
         await page.emulateMedia({ colorScheme: 'dark' });
-        await expect(button).toHaveAttribute('data-theme', 'filled_black');
+        await expect(button).toHaveAttribute('data-theme', 'outline');
         await page.setViewportSize({ width: 667, height: 375 });
         await expect
             .poll(
@@ -2288,6 +2288,49 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             await expect(page.getByRole('button', { name: 'Retry Google sign-in' })).toBeVisible();
             await page.locator('app-splash-screen').waitFor({ state: 'detached' });
             await settleDestination(0);
+            // The entrance must be an actual finite browser animation and never
+            // alter layout or replay at each chapter. Verify its real keyframes.
+            await expect(page.locator('.landing')).toHaveClass(/arrived/);
+            const entrance = await page.locator('#hero-title').evaluate((el) => {
+                const animation = el
+                    .getAnimations()
+                    .find(
+                        (a) =>
+                            a instanceof CSSAnimation && a.animationName.endsWith('landing-arrive'),
+                    );
+                return (
+                    animation && {
+                        duration: Number(animation.effect.getTiming().duration),
+                        frames: animation.effect
+                            .getKeyframes()
+                            .map(({ transform, filter, opacity }) => ({
+                                transform,
+                                filter,
+                                opacity,
+                            })),
+                    }
+                );
+            });
+            expect(entrance?.duration).toBeGreaterThan(0);
+            expect(entrance?.frames[0].filter).toContain('blur(3px)');
+            expect(entrance?.frames[0].transform).toContain('-14px');
+            expect(Number(entrance?.frames[0].opacity)).toBeGreaterThan(0);
+            expect(entrance?.frames.at(-1).filter).toContain('blur(0px)');
+            expect(Number(entrance?.frames.at(-1).opacity)).toBe(1);
+            const rail = await page.locator('.masthead').boundingBox();
+            expect(rail.y).toBeGreaterThanOrEqual(20);
+            expect(rail.y).toBeLessThanOrEqual(32);
+            expect(
+                await page
+                    .locator('.masthead-shell')
+                    .evaluate((el) => getComputedStyle(el, '::before').backdropFilter),
+            ).toContain('blur(');
+            const plainNavigation = await page.locator('.chapter-navigation a').allTextContents();
+            expect(plainNavigation.map((text) => text.trim())).toEqual([
+                'Playground',
+                'Workspace',
+                'Questions',
+            ]);
             const rects = await page.locator('.folio, .playground, .workspace').evaluateAll((els) =>
                 els.map((e) => ({
                     top: e.getBoundingClientRect().top,
@@ -2511,6 +2554,19 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
         expect(
             await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
         ).toBe('auto');
+        expect(
+            await page
+                .locator('#hero-title')
+                .evaluate((el) =>
+                    el
+                        .getAnimations()
+                        .some(
+                            (a) =>
+                                a instanceof CSSAnimation &&
+                                a.animationName.endsWith('landing-arrive'),
+                        ),
+                ),
+        ).toBe(false);
         await page.emulateMedia({ reducedMotion: 'no-preference' });
         for (const size of [
             { width: 667, height: 375 },
@@ -2799,7 +2855,7 @@ test('guest studio preserves neutral surfaces and readable controls in both them
         for (const mode of ['light', 'dark']) {
             await page.emulateMedia({ colorScheme: mode, reducedMotion: 'reduce' });
             await expect(page.locator('.landing')).toHaveClass(
-                mode === 'dark' ? /night/ : /^landing$/,
+                mode === 'dark' ? /night/ : /^landing(?: arrived)?$/,
             );
             const { textPairs, surfaces, inkSurfaces, presence } =
                 await page.evaluate(inspectStudioPalette);
@@ -2867,7 +2923,7 @@ test('dark workspace feature deck preserves readable chapters and authentic loca
         for (const theme of ['light', 'dark']) {
             await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
             await expect(page.locator('.landing')).toHaveClass(
-                theme === 'dark' ? /night/ : /^landing$/,
+                theme === 'dark' ? /night/ : /^landing(?: arrived)?$/,
             );
             const featureContrast = await page.evaluate(() => {
                 const canvas = document.createElement('canvas');
@@ -3458,12 +3514,96 @@ test('guest anchor and lazy notebook keep stable layout with native scroll momen
                     .evaluate((e) => e.getBoundingClientRect().height);
                 expect(Math.abs(height - positions.at(-1).frameHeight)).toBeLessThanOrEqual(2);
                 await scrollport.evaluate((e) => (e.scrollTop = e.scrollHeight));
+                // Confirm the compositor has settled at the true scroll edge
+                // before testing native wheel chaining, not just the assignment.
+                await expect
+                    .poll(() =>
+                        scrollport.evaluate(async (e) => {
+                            const distances = [];
+                            for (let i = 0; i < 3; i++) {
+                                await new Promise(requestAnimationFrame);
+                                distances.push(e.scrollHeight - e.clientHeight - e.scrollTop);
+                            }
+                            return distances.every((distance) => Math.abs(distance) <= 1);
+                        }),
+                    )
+                    .toBe(true);
                 const r = await scrollport.boundingBox();
                 await page.mouse.move(r.x + 20, r.y + 20);
+                const edge = await scrollport.evaluate((e) => {
+                    const bounds = e.getBoundingClientRect();
+                    const hit = document.elementFromPoint(bounds.x + 20, bounds.y + 20);
+                    return {
+                        hitInsideScrollport: e.contains(hit),
+                        scrollTop: e.scrollTop,
+                        scrollHeight: e.scrollHeight,
+                        clientHeight: e.clientHeight,
+                        overscroll: getComputedStyle(e).overscrollBehaviorY,
+                    };
+                });
+                expect(edge.hitInsideScrollport).toBe(true);
+                expect(edge.overscroll).toBe('auto');
+                const beforePulse = await page.evaluate(() => scrollY);
+                await scrollport.evaluate((e) => {
+                    window.__nativeWheelTrace = [];
+                    window.addEventListener(
+                        'wheel',
+                        (event) => {
+                            window.__nativeWheelTrace.push({
+                                trusted: event.isTrusted,
+                                deltaY: event.deltaY,
+                                targetInside: e.contains(event.target),
+                                top: e.scrollTop,
+                                scrollY,
+                            });
+                        },
+                        { capture: true, passive: true },
+                    );
+                });
+                // Chromium can report the rounded DOM scrollTop at maximum
+                // while its compositor is still one physical pixel shy.
+                // A tiny native pulse reaches the physical edge without
+                // manufacturing any material movement in the surrounding page.
+                await page.mouse.wheel(0, 2);
+                await expect
+                    .poll(() =>
+                        scrollport.evaluate(async (e) => {
+                            const points = [];
+                            for (let i = 0; i < 3; i++) {
+                                await new Promise(requestAnimationFrame);
+                                points.push({
+                                    distance: e.scrollHeight - e.clientHeight - e.scrollTop,
+                                    y: scrollY,
+                                });
+                            }
+                            return points.every(
+                                (point) => Math.abs(point.distance) <= 1 && point.y === points[0].y,
+                            );
+                        }),
+                    )
+                    .toBe(true);
                 const before = await page.evaluate(() => scrollY);
+                expect(Math.abs(before - beforePulse)).toBeLessThanOrEqual(2);
                 await page.mouse.wheel(0, 200);
-                // Scroll chains to the surrounding page at the writing area's edge.
-                await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
+                try {
+                    // Scroll chains to the surrounding page at the writing area's edge.
+                    await expect
+                        .poll(() => page.evaluate(() => scrollY))
+                        .toBeGreaterThan(before + 100);
+                } finally {
+                    await test.info().attach('native-wheel-at-edge', {
+                        contentType: 'application/json',
+                        body: JSON.stringify({
+                            edge,
+                            beforePulse,
+                            before,
+                            after: await page.evaluate(() => ({
+                                scrollY,
+                                events: window.__nativeWheelTrace,
+                            })),
+                        }),
+                    });
+                }
             }
         }
     } finally {

@@ -14,19 +14,16 @@ import { normalWord, PROOF } from '../editor-preview/merge-copy';
 const TOPICS = [
     {
         id: 'write',
-        number: '01',
         title: 'Write together',
         summary: 'Two independent edits, one result',
     },
     {
         id: 'access',
-        number: '02',
         title: 'Choose who edits',
         summary: 'See the three access levels',
     },
     {
         id: 'return',
-        number: '03',
         title: 'Pick up the thread',
         summary: 'Return to the same draft',
     },

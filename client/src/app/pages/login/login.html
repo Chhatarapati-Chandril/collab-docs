@@ -1,4 +1,8 @@
-<main class="landing" [class.night]="themeService.effectiveTheme() === 'dark'">
+<main
+    class="landing"
+    [class.night]="themeService.effectiveTheme() === 'dark'"
+    [class.arrived]="entranceReady()"
+>
     <header class="masthead-shell">
         <div class="masthead">
             <a
@@ -15,9 +19,6 @@
                         [href]="'/login#' + item.id"
                         [attr.aria-current]="activeChapter() === item.id ? 'location' : null"
                     >
-                        @if (item.index) {
-                            <span class="nav-index" aria-hidden="true">{{ item.index }}</span>
-                        }
                         <span>{{ item.label }}</span>
                     </a>
                 }
@@ -51,9 +52,6 @@
                             [attr.aria-current]="activeChapter() === item.id ? 'location' : null"
                         >
                             <span class="chapter-menu-label">{{ item.label }}</span>
-                            @if (item.index) {
-                                <span class="nav-index" aria-hidden="true">{{ item.index }}</span>
-                            }
                         </a>
                     }
                 </mat-menu>
@@ -142,9 +140,7 @@
     <div class="folio" id="top">
         <section class="hero" aria-labelledby="hero-title">
             <div class="intro">
-                <span class="eyebrow"
-                    ><i aria-hidden="true"></i> Collaborative document editor</span
-                >
+                <span class="eyebrow">Collaborative document editor</span>
                 <h1 id="hero-title">Write <br />as <em>one.</em></h1>
                 <p class="dek">A real-time document editor for writing together.</p>
                 <div class="actions">
@@ -196,14 +192,13 @@
             />
         </section>
         <div class="chapter-edge">
-            <span>01&nbsp; / &nbsp;03</span>
             <a href="/login#playground">Explore the notebook <span aria-hidden="true">↓</span></a>
         </div>
     </div>
     <section class="playground" aria-labelledby="playground-title" id="playground" tabindex="-1">
         <div class="spread">
             <div class="margin-note">
-                <span class="eyebrow"><i></i> Live playground</span>
+                <span class="eyebrow">Live playground</span>
                 <h2 id="playground-title">The working<br /><em>document.</em></h2>
                 <p>
                     Type a line. Add a teammate’s edit. Watch the two come together in one working
@@ -217,7 +212,7 @@
             </div>
             <aside class="notebook-stage" aria-label="Interactive editor preview">
                 <div class="notebook-stage-rail" aria-hidden="true">
-                    <span>02 / Live notebook</span>
+                    <span>Live notebook</span>
                     <span class="notebook-stage-state">
                         @if (demo.proof() === demo.expected()) {
                             Revisions reconciled
@@ -236,14 +231,13 @@
             </aside>
         </div>
         <div class="chapter-edge notebook-edge">
-            <span>02&nbsp; / &nbsp;03</span>
             <a href="/login#workspace">Explore the workspace <span aria-hidden="true">↓</span></a>
         </div>
     </section>
     <section id="workspace" class="workspace" aria-labelledby="workspace-title" tabindex="-1">
         <div class="guide">
             <div>
-                <span class="eyebrow"><i></i> 03 / Your workspace</span>
+                <span class="eyebrow">Your workspace</span>
                 <h2 id="workspace-title">From draft to <em>agreement.</em></h2>
                 <span class="workspace-intro"
                     >Write together, choose access and return to the same notebook. Try each part of
@@ -263,7 +257,6 @@
             />
         </div>
         <footer class="workspace-end workspace-continuation">
-            <span>03&nbsp; / &nbsp;03</span>
             <nav aria-label="Continue exploring">
                 <a href="/login#questions">
                     Questions &amp; answers

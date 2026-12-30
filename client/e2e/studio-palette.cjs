@@ -36,7 +36,7 @@ function inspectStudioPalette() {
         ['.guide-action', '.guide-action'],
         ['.masthead .wordmark', '.masthead'],
         ['.chapter-navigation a', '.masthead'],
-        ['.masthead .nav-index', '.masthead'],
+        ['.chapter-navigation a:nth-child(2)', '.masthead'],
         ['.appearance', '.masthead'],
         ['.masthead-sign-in', '.masthead-sign-in'],
     ];

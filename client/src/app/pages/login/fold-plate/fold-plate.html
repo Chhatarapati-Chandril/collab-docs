@@ -6,12 +6,6 @@
     aria-label="A working document: A walk without a map"
 >
     <div class="frame">
-        <div class="revision-annotation author-a" aria-hidden="true">
-            <small>01 / Your revision</small><span>+ {{ term().trim() || '…' }}</span>
-        </div>
-        <div class="revision-annotation author-b" aria-hidden="true">
-            <small>02 / Coauthor’s revision</small><span>+ at dawn</span>
-        </div>
         <svg
             class="sculpture"
             viewBox="0 0 891 730"
@@ -65,7 +59,6 @@
                                                 station.
                                             </p>
                                         </div>
-                                        <footer>Draft A</footer>
                                     </article>
                                 </foreignObject>
                             </g>
@@ -82,7 +75,7 @@
                                                 proof() === expected()
                                                     ? 'Merged document'
                                                     : 'Coauthor’s draft'
-                                            }}<span class="folio-number">01</span>
+                                            }}
                                         </header>
                                         <p class="folio-kicker">Field notes</p>
                                         <h3>A walk without<br />a map.</h3>

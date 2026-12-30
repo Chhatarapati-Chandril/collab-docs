@@ -38,15 +38,12 @@
 .index-caption,
 .visual-kicker {
     color: var(--muted);
-    font: 500 0.68rem/1.35 var(--mono);
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    font: 500 0.76rem/1.35 var(--display);
 }
 .index-caption {
     display: flex;
     justify-content: space-between;
     gap: 10px;
-    border-bottom: 1px solid var(--rule);
     padding: 0 0 14px;
 }
 .topic-tabs {
@@ -54,15 +51,15 @@
 }
 .topic-tab {
     display: grid;
-    grid-template-columns: 25px minmax(0, 1fr) 21px;
+    grid-template-columns: minmax(0, 1fr) 21px;
     align-items: center;
     text-align: start;
     gap: 10px;
     min-width: 0;
     min-height: 88px;
-    padding: 13px 10px 13px 0;
+    padding: 13px 10px 13px 12px;
     border: 0;
-    border-bottom: 1px solid var(--rule);
+    border-radius: 6px;
     background: transparent;
     color: var(--muted);
     cursor: pointer;
@@ -78,7 +75,7 @@
 .topic-tab[aria-selected='true']::before {
     content: '';
     position: absolute;
-    inset-inline-start: -8px;
+    inset-inline-start: 0;
     inset-block: 12px;
     width: 2px;
     background: var(--accent);
@@ -97,9 +94,6 @@
     .topic-tab:hover {
         background: color-mix(in srgb, var(--cd-ui-hover) 40%, transparent);
     }
-}
-.topic-number {
-    font: 500 0.68rem var(--mono);
 }
 .topic-label {
     display: grid;
@@ -178,9 +172,7 @@
 }
 .stage-tag {
     color: var(--muted);
-    font: 500 0.63rem/1.45 var(--mono);
-    text-transform: uppercase;
-    letter-spacing: 0.045em;
+    font: 500 0.74rem/1.45 var(--display);
     border: 1px solid var(--stage-line);
     border-radius: 2px;
     padding: 6px 8px;
@@ -275,7 +267,7 @@
     }
     .topic-tab {
         min-height: 52px;
-        padding: 8px 4px 8px 0;
+        padding: 8px 4px 8px 10px;
     }
     .topic-label small,
     .index-note {

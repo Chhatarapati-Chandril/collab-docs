@@ -14,6 +14,7 @@ import { LucideArrowDown } from '@lucide/angular';
 import { MatMenuModule, MatMenuTrigger, MenuCloseReason } from '@angular/material/menu';
 import { NgTemplateOutlet } from '@angular/common';
 import { Auth } from '../../core/services/auth';
+import { AppBootstrap } from '../../core/services/app-bootstrap';
 import { Notifier } from '../../shared/services/notifier';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { environment } from '../../../environments/environment';
@@ -48,10 +49,11 @@ export class Login implements AfterViewInit {
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
+    readonly entranceReady = inject(AppBootstrap).isReady;
     readonly chapterNavigation = [
-        { id: 'playground', label: 'Playground', index: '02' },
-        { id: 'workspace', label: 'Workspace', index: '03' },
-        { id: 'questions', label: 'Questions', index: '' },
+        { id: 'playground', label: 'Playground' },
+        { id: 'workspace', label: 'Workspace' },
+        { id: 'questions', label: 'Questions' },
     ] as const;
     readonly activeChapter = signal<'top' | (typeof this.chapterNavigation)[number]['id']>('top');
     private authService = inject(Auth);
@@ -205,7 +207,8 @@ export class Login implements AfterViewInit {
         if (this.rendered?.width === width && this.rendered.theme === theme) return;
         if (typeof google !== 'undefined' && google.accounts?.id) {
             google.accounts.id.renderButton(container, {
-                theme: theme === 'dark' ? 'filled_black' : 'outline',
+                // Use Google's standard contrast variants, not a simulated sign-in action.
+                theme: theme === 'dark' ? 'outline' : 'filled_black',
                 size: 'large',
                 width,
                 type: 'standard',
