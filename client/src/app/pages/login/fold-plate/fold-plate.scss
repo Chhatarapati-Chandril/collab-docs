@@ -1,3 +1,5 @@
+@use '../../../shared/styles/workspace-ui' as ui;
+
 :host {
     display: block;
     min-width: 0;
@@ -194,13 +196,14 @@ figure {
     border: 0;
     padding: 0;
     color: var(--hero-ink);
-}
-.fold-action svg {
-    width: 19px;
-    height: 19px;
-}
-.fold-action:hover {
-    background: color-mix(in srgb, var(--hero-ink) 7%, transparent);
+    @include ui.interaction-background(
+        color-mix(in srgb, var(--hero-ink) 7%, transparent),
+        color-mix(in srgb, var(--hero-ink) 12%, transparent)
+    );
+    svg {
+        width: 19px;
+        height: 19px;
+    }
 }
 button:focus-visible,
 input:focus-visible {
@@ -223,22 +226,30 @@ figcaption {
     flex-wrap: wrap;
 }
 .merge {
-    color: var(--hero-ink);
+    color: var(--hero-bg);
     font:
         600 0.85rem/1.3 Arial,
         sans-serif;
-    padding: 0;
+    padding: 0 15px;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    min-height: 44px;
-    border: 0;
-    background: transparent;
+    min-height: var(--cd-ui-control-height);
+    border: 1px solid var(--hero-ink);
+    background: var(--hero-ink);
     cursor: pointer;
     white-space: nowrap;
-}
-.merge:disabled {
-    cursor: default;
+    @include ui.interaction-background(
+        color-mix(in srgb, var(--hero-ink) 86%, var(--hero-bg)),
+        color-mix(in srgb, var(--hero-ink) 76%, var(--hero-bg))
+    );
+    &:disabled {
+        color: var(--hero-muted);
+        border-color: var(--hero-rule);
+        background: transparent;
+        cursor: default;
+    }
 }
 .merge-sign {
     width: 16px;
@@ -459,23 +470,6 @@ figcaption {
     .mobile-render-word {
         display: inline;
     }
-}
-.merge {
-    min-height: 44px;
-    border: 1px solid var(--hero-ink);
-    padding: 0 15px;
-    color: var(--hero-bg);
-    background: var(--hero-ink);
-    justify-content: center;
-}
-.merge:not(:disabled):hover {
-    color: var(--hero-ink);
-    background: transparent;
-}
-.merge:disabled {
-    color: var(--hero-muted);
-    border-color: var(--hero-rule);
-    background: transparent;
 }
 figcaption {
     padding-block: 8px 0;

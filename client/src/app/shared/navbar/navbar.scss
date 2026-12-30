@@ -94,20 +94,14 @@
     }
     .toolbar-actions > a,
     .toolbar-actions > button {
-        color: var(--cd-ui-muted);
-        border-radius: var(--cd-ui-radius-sm);
-        &:hover {
-            background: var(--cd-ui-hover);
-        }
-        &:focus-visible {
-            @include ui.focus-ring(-2px);
-        }
+        @include ui.icon-action;
         &.active-route {
             color: var(--cd-ui-selected-ink);
             background: var(--cd-ui-selected);
         }
     }
-    .theme-toggle-btn {
+    .toolbar-actions > .theme-toggle-btn,
+    .toolbar-actions > .notification-link {
         width: auto;
         display: flex;
         align-items: center;
@@ -116,13 +110,22 @@
         padding: 0 9px;
         font: var(--cd-ui-label);
     }
+    .toolbar-actions > .notification-link {
+        padding-inline: var(--cd-ui-space-3) var(--cd-ui-space-6);
+        // Override the Material overlap margin and both logical axes only for
+        // the workspace notification badge, keeping it inside the toolbar.
+        // The trailing gutter reserves label space even as unread count changes.
+        ::ng-deep .mat-badge-content {
+            inset-block: 0 auto;
+            inset-inline: auto 1px;
+            margin: 0;
+        }
+    }
     .trigger-avatar {
         display: grid;
         place-items: center;
         width: 32px;
         height: 32px;
-        background: var(--cd-ui-selected);
-        color: var(--cd-ui-selected-ink);
         border: 1px solid var(--cd-ui-rule);
         border-radius: 50%;
         font: 650 12px/1 var(--cd-ui-font);
@@ -195,12 +198,26 @@
         .toolbar-actions {
             gap: 2px;
         }
-        .theme-toggle-btn {
-            width: 44px;
+        .toolbar-actions > .theme-toggle-btn,
+        .toolbar-actions > .notification-link {
+            width: var(--cd-ui-control-height);
             padding: 0;
         }
         .appearance-label,
+        .notification-label,
         .appearance-chevron {
+            display: none;
+        }
+    }
+}
+
+@media (min-width: 481px) and (max-width: 700px) {
+    :host-context(app-shell:not(:has(app-editor))) {
+        .toolbar-actions > .notification-link {
+            width: var(--cd-ui-control-height);
+            padding: 0;
+        }
+        .notification-label {
             display: none;
         }
     }

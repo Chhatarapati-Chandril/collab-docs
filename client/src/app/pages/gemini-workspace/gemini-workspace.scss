@@ -70,7 +70,7 @@ svg {
     color: var(--cd-ui-muted);
 }
 .back:hover,
-.quiet:not(:disabled):hover {
+.quiet:not(.append):not(:disabled):hover {
     color: var(--cd-ui-accent);
 }
 .quiet {
@@ -301,11 +301,12 @@ dd {
 }
 .actions {
     flex-wrap: wrap;
-    margin-top: var(--cd-ui-space-2);
+    margin-top: var(--cd-ui-space-3);
+    padding-top: var(--cd-ui-space-2);
+    border-top: 1px solid var(--cd-ui-rule);
 }
 .append {
-    background: var(--cd-ui-selected);
-    color: var(--cd-ui-selected-ink);
+    @include ui.primary-button;
     padding-inline: var(--cd-ui-space-3);
 }
 .receipt,
@@ -328,6 +329,7 @@ dd {
 }
 .composer:focus-within {
     border-color: var(--cd-ui-focus);
+    box-shadow: 0 0 0 1px var(--cd-ui-focus);
 }
 .prompt-textarea {
     display: block;
@@ -346,8 +348,11 @@ dd {
     color: var(--cd-ui-muted);
     opacity: 1;
 }
+// The composer itself is the focus indicator for the native text area;
+// the inner rectangular outline adds no information. Other controls retain
+// their regular keyboard focus rings.
 .prompt-textarea:focus-visible {
-    @include ui.focus-ring(-1px);
+    outline: none;
 }
 .tools {
     margin-right: auto;
@@ -456,6 +461,13 @@ dd {
         width: 14px;
         height: 14px;
         align-self: start;
+    }
+    .actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        .append {
+            grid-column: 1 / -1;
+        }
     }
     .shortcut {
         display: none;

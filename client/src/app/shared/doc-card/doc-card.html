@@ -64,7 +64,9 @@
         [matMenuTriggerFor]="docMenu"
         [attr.aria-label]="'Actions for ' + (document.title || 'Untitled document')"
     >
-        <svg lucideEllipsisVertical [size]="19" />
+        <span class="action-face" aria-hidden="true"
+            ><svg lucideEllipsisVertical [size]="19"
+        /></span>
     </button>
 </article>
 
@@ -87,7 +89,11 @@
         <svg lucideCopy class="menu-icon" [size]="18" /><span>Make a copy</span>
     </button>
     @if (isOwner) {
-        <button mat-menu-item (click)="delete.emit(document.id)">
+        <button
+            mat-menu-item
+            class="danger-action menu-separated"
+            (click)="delete.emit(document.id)"
+        >
             <svg lucideTrash2 class="menu-icon" [size]="18" /><span>Delete</span>
         </button>
     }

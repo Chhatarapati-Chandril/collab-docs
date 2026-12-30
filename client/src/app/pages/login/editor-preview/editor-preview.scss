@@ -1,3 +1,5 @@
+@use '../../../shared/styles/workspace-ui' as ui;
+
 :host {
     display: block;
     min-width: 0;
@@ -11,6 +13,8 @@
     --paper-rule: #d3d8e1;
     --dot: #474c59;
     --peer: #3155c9;
+    --notebook-action-bg: #f1f3fb;
+    --notebook-action-ink: #191c25;
     color: var(--paper-ink);
     background: var(--paper);
     border: 1px solid #6b707c;
@@ -96,14 +100,20 @@ button:focus-visible {
     justify-content: center;
     white-space: nowrap;
     gap: 9px;
-    background: #f1f3fb;
-    color: #191c25;
+    background: var(--notebook-action-bg);
+    color: var(--notebook-action-ink);
     border: 0;
     border-radius: 0;
     padding: 5px 14px;
+    @include ui.interaction-background(
+        color-mix(in srgb, var(--notebook-action-bg) 91%, var(--notebook-action-ink)),
+        color-mix(in srgb, var(--notebook-action-bg) 81%, var(--notebook-action-ink))
+    );
 }
 .demo-start:disabled {
     cursor: wait;
+    background: color-mix(in srgb, var(--notebook-action-bg) 74%, var(--notebook-action-ink));
+    color: var(--notebook-action-ink);
 }
 .demo-collab {
     gap: 12px;
@@ -156,8 +166,14 @@ button:focus-visible {
     border: 1px solid var(--paper-rule);
     border-radius: 0;
     background: transparent;
+    @include ui.interaction-background(
+        color-mix(in srgb, var(--paper-ink) 7%, transparent),
+        color-mix(in srgb, var(--paper-ink) 12%, transparent)
+    );
 }
-.demo-toolbar button[aria-pressed='true'] {
+.demo-toolbar button[aria-pressed='true'],
+.demo-toolbar button[aria-pressed='true']:hover,
+.demo-toolbar button[aria-pressed='true']:active {
     background: var(--paper-ink);
     color: var(--paper);
 }
@@ -349,6 +365,8 @@ button:focus-visible {
         --paper-rule: #434343;
         --dot: #e6e6e6;
         --peer: var(--cd-ui-signal);
+        --notebook-action-bg: #eeeeee;
+        --notebook-action-ink: #171717;
         border-color: #545454;
         border-radius: 4px;
     }
@@ -367,11 +385,6 @@ button:focus-visible {
     .demo-badge {
         color: #cccccc;
         border-color: #686868;
-    }
-    .demo-start,
-    .demo-reset {
-        background: #eeeeee;
-        color: #171717;
     }
     button:focus-visible,
     .notebook-name:focus-visible {

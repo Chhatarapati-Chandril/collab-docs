@@ -23,7 +23,8 @@
     margin: 0 auto;
 
     &:has(app-home),
-    &:has(app-notifications) {
+    &:has(app-notifications),
+    &:has(app-profile) {
         padding: 0;
     }
 

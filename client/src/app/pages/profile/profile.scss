@@ -89,19 +89,26 @@
 .inline-edit-display {
     @include ui.control;
     display: flex;
+    background: transparent;
+    border: 0;
     align-items: center;
     justify-content: space-between;
     text-align: left;
     gap: var(--cd-ui-space-3);
     width: 100%;
-    padding: var(--cd-ui-space-2) var(--cd-ui-space-3);
+    padding: 0;
     cursor: pointer;
     transition:
         background var(--cd-ui-motion),
         border-color var(--cd-ui-motion);
-    &:hover {
-        background: var(--cd-ui-hover);
-        border-color: var(--cd-ui-focus);
+    &:hover:not(:disabled) {
+        .edit-action {
+            background: var(--cd-ui-hover);
+            border-color: var(--cd-ui-ink);
+        }
+    }
+    &:active:not(:disabled) .edit-action {
+        background: var(--cd-ui-pressed);
     }
     .name-text {
         font: var(--cd-ui-body);
@@ -113,7 +120,15 @@
         align-items: center;
         flex-shrink: 0;
         gap: var(--cd-ui-space-1);
-        color: var(--cd-ui-accent);
+        color: var(--cd-ui-ink);
+        border: 1px solid var(--cd-ui-control-border);
+        border-radius: var(--cd-ui-radius-sm);
+        padding: 0 var(--cd-ui-space-3);
+        min-height: var(--cd-ui-control-height);
+        box-sizing: border-box;
+        transition:
+            background-color var(--cd-ui-motion),
+            border-color var(--cd-ui-motion);
     }
 }
 .inline-edit-form {
@@ -149,7 +164,7 @@
 }
 @media (max-width: 480px) {
     .profile-page {
-        padding: var(--cd-ui-space-6) 0;
+        padding: var(--cd-ui-space-6) var(--cd-ui-space-4) var(--cd-ui-space-12);
     }
     .avatar-header,
     .form-group {

@@ -1,59 +1,33 @@
 <div class="content-container">
     <header class="home-toolbar">
         <h1 class="page-title">Documents</h1>
-        <div class="toolbar-actions">
-            <mat-button-toggle-group
-                aria-label="Document ownership"
-                [value]="filterSig()"
-                (change)="filterSig.set($event.value)"
-                class="filter-group"
+        <div class="create-action">
+            <button
+                mat-flat-button
+                color="primary"
+                appStableMenuFocus
+                [matMenuTriggerFor]="newDocMenu"
+                class="new-doc-btn"
+                aria-label="New document"
             >
-                <mat-button-toggle value="all">All</mat-button-toggle>
-                <mat-button-toggle value="owned">Owned by me</mat-button-toggle>
-                <mat-button-toggle value="shared">Shared with me</mat-button-toggle>
-            </mat-button-toggle-group>
-            <mat-button-toggle-group
-                aria-label="Document view"
-                [value]="viewModeSig()"
-                (change)="setViewMode($event.value)"
-                class="view-mode-group"
-                [hideSingleSelectionIndicator]="true"
-            >
-                <mat-button-toggle value="grid" aria-label="Grid view"
-                    ><svg lucideLayoutGrid [size]="18"
-                /></mat-button-toggle>
-                <mat-button-toggle value="list" aria-label="List view"
-                    ><svg lucideList [size]="18"
-                /></mat-button-toggle>
-            </mat-button-toggle-group>
-            <div class="create-action">
-                <button
-                    mat-flat-button
-                    color="primary"
-                    appStableMenuFocus
-                    [matMenuTriggerFor]="newDocMenu"
-                    class="new-doc-btn"
-                    aria-label="New document"
-                >
-                    <span class="new-doc-content">
-                        <svg lucidePlus [size]="18" />
-                        <span class="new-doc-label-full">New document</span>
-                        <span class="new-doc-label-short" aria-hidden="true">New</span>
-                        <svg lucideChevronDown class="dropdown-chevron" [size]="16" />
-                    </span>
-                </button>
+                <span class="new-doc-content">
+                    <svg lucidePlus [size]="18" />
+                    <span class="new-doc-label-full">New document</span>
+                    <span class="new-doc-label-short" aria-hidden="true">New</span>
+                    <svg lucideChevronDown class="dropdown-chevron" [size]="16" />
+                </span>
+            </button>
 
-                <mat-menu #newDocMenu="matMenu" class="cd-ui-menu">
-                    <button mat-menu-item (click)="onCreateBlank()">
-                        <svg lucideFilePlus class="menu-icon" [size]="18" />
-                        <span>Blank document</span>
-                    </button>
-                    <button mat-menu-item (click)="onCreateWithCover()">
-                        <svg lucideImage class="menu-icon" [size]="18" />
-                        <span>Document with cover</span>
-                    </button>
-                </mat-menu>
-            </div>
+            <mat-menu #newDocMenu="matMenu" class="cd-ui-menu">
+                <button mat-menu-item (click)="onCreateBlank()">
+                    <svg lucideFilePlus class="menu-icon" [size]="18" />
+                    <span>Blank document</span>
+                </button>
+                <button mat-menu-item (click)="onCreateWithCover()">
+                    <svg lucideImage class="menu-icon" [size]="18" />
+                    <span>Document with cover</span>
+                </button>
+            </mat-menu>
         </div>
     </header>
     <section class="discovery" aria-label="Find documents">
@@ -72,18 +46,45 @@
                 </button>
             }
         </div>
-        <label class="sort-control"
-            >Sort by
-            <select
-                aria-label="Sort documents"
-                [value]="sort()"
-                (change)="sort.set($any($event.target).value)"
+        <mat-button-toggle-group
+            aria-label="Document ownership"
+            [value]="filterSig()"
+            (change)="filterSig.set($event.value)"
+            class="filter-group"
+            [hideSingleSelectionIndicator]="true"
+        >
+            <mat-button-toggle value="all">All</mat-button-toggle>
+            <mat-button-toggle value="owned">Owned by me</mat-button-toggle>
+            <mat-button-toggle value="shared">Shared with me</mat-button-toggle>
+        </mat-button-toggle-group>
+        <div class="view-controls">
+            <label class="sort-control"
+                >Sort
+                <select
+                    aria-label="Sort documents"
+                    [value]="sort()"
+                    (change)="sort.set($any($event.target).value)"
+                >
+                    <option value="updated">Recently edited</option>
+                    <option value="created">Newest created</option>
+                    <option value="title">Title A–Z</option>
+                </select>
+            </label>
+            <mat-button-toggle-group
+                aria-label="Document view"
+                [value]="viewModeSig()"
+                (change)="setViewMode($event.value)"
+                class="view-mode-group"
+                [hideSingleSelectionIndicator]="true"
             >
-                <option value="updated">Recently edited</option>
-                <option value="created">Newest created</option>
-                <option value="title">Title A–Z</option>
-            </select>
-        </label>
+                <mat-button-toggle value="grid" aria-label="Grid view"
+                    ><svg lucideLayoutGrid [size]="18"
+                /></mat-button-toggle>
+                <mat-button-toggle value="list" aria-label="List view"
+                    ><svg lucideList [size]="18"
+                /></mat-button-toggle>
+            </mat-button-toggle-group>
+        </div>
     </section>
     @if (isLoading()) {
         <div class="center-spinner" role="status" aria-label="Loading documents">

@@ -23,16 +23,20 @@ article {
     }
 }
 .document-actions {
-    width: 44px;
-    height: 44px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    color: var(--cd-ui-ink);
-    background: var(--cd-ui-surface);
-    border-radius: var(--cd-ui-radius-sm);
-    &:focus-visible {
-        @include ui.focus-ring(1px);
+    @include ui.icon-action;
+    border: 0;
+    .action-face {
+        display: grid;
+        place-items: center;
+        width: var(--cd-ui-icon-face);
+        height: var(--cd-ui-icon-face);
+        border: 1px solid transparent;
+        border-radius: inherit;
+        box-sizing: border-box;
+        color: var(--cd-ui-ink);
+        transition:
+            background-color var(--cd-ui-motion),
+            border-color var(--cd-ui-motion);
     }
 }
 .doc-card-grid {
@@ -56,9 +60,21 @@ article {
     }
     .document-actions {
         position: absolute;
-        top: 8px;
-        right: 8px;
-        border: 1px solid var(--cd-ui-rule);
+        top: var(--cd-ui-space-1);
+        right: var(--cd-ui-space-1);
+        background: transparent;
+        .action-face {
+            border-color: var(--cd-ui-rule);
+            background: var(--cd-ui-surface);
+        }
+        &:hover .action-face,
+        &[aria-expanded='true'] .action-face {
+            background: var(--cd-ui-hover);
+            border-color: var(--cd-ui-control-border);
+        }
+        &:active .action-face {
+            background: var(--cd-ui-pressed);
+        }
     }
 }
 
@@ -151,9 +167,6 @@ article {
         align-items: center;
         gap: 12px;
         padding: 12px 0;
-    }
-    .document-actions {
-        background: transparent;
     }
 }
 :host:last-child .doc-card-list {

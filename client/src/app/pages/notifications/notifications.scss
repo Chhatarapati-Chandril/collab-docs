@@ -100,9 +100,10 @@
     &:last-child {
         border-bottom: 0;
     }
-    &:focus-within {
-        outline: 2px solid var(--cd-ui-focus);
-        outline-offset: -2px;
+    // The individual focused control identifies the action. Avoid a second
+    // full-row focus rectangle on pointer click or keyboard traversal.
+    &:has(:focus-visible) {
+        box-shadow: inset 2px 0 0 var(--cd-ui-focus);
     }
 }
 .notification-leading {
@@ -186,7 +187,7 @@
     @include ui.primary-button;
 }
 .resolve-role-field {
-    width: 108px;
+    width: 116px;
     @include ui.form-field;
 }
 .resolved-badge {
@@ -201,6 +202,15 @@ a:focus-visible {
     @include ui.focus-ring;
 }
 @media (min-width: 761px) {
+    .notification-item.action-required .notification-actions {
+        justify-content: flex-end;
+        border-top: 1px solid var(--cd-ui-rule);
+        margin-top: var(--cd-ui-space-1);
+        padding-top: var(--cd-ui-space-3);
+        .mark-read {
+            margin-inline-end: auto;
+        }
+    }
     .notification-item:not(.action-required) {
         grid-template-columns: 50px minmax(0, 1fr) max-content;
         .notification-actions {

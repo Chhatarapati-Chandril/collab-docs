@@ -27,6 +27,7 @@
             [value]="filter()"
             (change)="filter.set($event.value)"
             class="inbox-filter"
+            [hideSingleSelectionIndicator]="true"
         >
             <mat-button-toggle value="all">All ({{ counts().all }})</mat-button-toggle>
             <mat-button-toggle value="unread">Unread ({{ counts().unread }})</mat-button-toggle>
@@ -161,6 +162,7 @@
                                     subscriptSizing="dynamic"
                                     class="resolve-role-field"
                                 >
+                                    <mat-label>Role</mat-label>
                                     <mat-select
                                         aria-label="Grant role"
                                         panelClass="cd-ui-select"

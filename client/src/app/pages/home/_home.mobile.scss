@@ -4,44 +4,48 @@
             padding: 24px 16px 48px;
         }
         .page-title {
-            font-size: 2rem;
+            font-size: clamp(1.65rem, 8vw, 2rem);
         }
         .home-toolbar {
-            align-items: flex-start;
-            flex-direction: column;
-            gap: 12px;
-            padding-bottom: 14px;
+            gap: var(--cd-ui-space-2);
+            padding-bottom: var(--cd-ui-space-3);
+            margin-bottom: var(--cd-ui-space-3);
         }
-        .toolbar-actions {
-            width: 100%;
-            gap: 10px;
+        .discovery {
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--cd-ui-space-2);
+            margin-bottom: var(--cd-ui-space-4);
         }
         .filter-group {
             width: 100%;
-            flex-wrap: wrap;
+            display: flex;
+            box-sizing: border-box;
         }
         .filter-group ::ng-deep .mat-button-toggle {
             flex: 1 1 auto;
+            min-width: 0;
         }
         .filter-group ::ng-deep .mat-button-toggle-label-content {
-            padding: 0 6px;
-            line-height: 44px;
+            padding: 0 var(--cd-ui-space-1);
+        }
+        .view-controls {
+            gap: var(--cd-ui-space-2);
         }
         .view-mode-group ::ng-deep .mat-button-toggle-label-content {
-            line-height: 44px;
-            padding: 0 10px;
+            padding: 0 var(--cd-ui-space-2);
         }
         .new-doc-btn {
-            padding: 0 12px;
+            padding: 0 var(--cd-ui-space-3);
         }
         .search-field {
             max-width: none;
-            flex: 1 1 100%;
-            min-height: 44px;
         }
-        .search-field input,
+        .sort-control {
+            flex: 1;
+        }
         .sort-control select {
-            min-height: 44px;
+            min-width: 0;
+            min-height: var(--cd-ui-control-height);
         }
         .doc-grid {
             gap: 12px;
@@ -59,6 +63,9 @@
         }
         .new-doc-label-short {
             display: inline;
+        }
+        .sort-control {
+            font-size: 0.72rem;
         }
     }
 

@@ -7,13 +7,11 @@
 }
 
 /* Keep the familiar title/filter/view/create toolbar and desktop card grid. */
-.home-toolbar,
-.toolbar-actions {
+.home-toolbar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--cd-ui-space-6);
+    gap: var(--cd-ui-space-4);
     min-width: 0;
 }
 .home-toolbar {
@@ -34,7 +32,7 @@
     // Material v22 token API handles state colors and density.
     // Button label padding alone preserves the existing desktop geometry.
     ::ng-deep .mat-button-toggle-label-content {
-        padding: 0 20px;
+        padding: 0 var(--cd-ui-space-3);
         min-height: var(--cd-ui-control-height);
         display: flex;
         align-items: center;
@@ -60,12 +58,19 @@
 }
 
 .discovery {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) auto auto;
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--cd-ui-space-2) var(--cd-ui-space-4);
+    gap: var(--cd-ui-space-3);
     margin-bottom: var(--cd-ui-space-6);
+    min-width: 0;
+}
+.view-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cd-ui-space-3);
+    min-width: 0;
 }
 .search-field {
     @include ui.control;
@@ -73,8 +78,9 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    flex: 1 1 240px;
-    max-width: 370px;
+    width: 100%;
+    max-width: 395px;
+    box-sizing: border-box;
     padding: 0 var(--cd-ui-space-3);
     color: var(--cd-ui-muted);
     &:focus-within {
@@ -98,14 +104,17 @@
         }
     }
     button {
-        color: var(--cd-ui-muted);
+        @include ui.icon-action;
+        flex: none;
+        margin-inline-end: calc(-1 * var(--cd-ui-space-2));
     }
 }
 .sort-control {
     display: flex;
     align-items: center;
     gap: var(--cd-ui-space-2);
-    flex-wrap: wrap;
+    white-space: nowrap;
+    min-width: 0;
     color: var(--cd-ui-muted);
     font: var(--cd-ui-label);
     select {

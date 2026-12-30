@@ -16,6 +16,11 @@
     --cd-ui-selected-ink: #193f9c;
     --cd-ui-focus: #244acf;
     --cd-ui-hover: #e9edf3;
+    --cd-ui-pressed: #dfe5ef;
+    --cd-ui-accent-hover: #123c9f;
+    --cd-ui-accent-pressed: #102f80;
+    --cd-ui-disabled-ink: #5c6571;
+    --cd-ui-disabled-border: #d0d5dc;
     --cd-ui-danger: #a52332;
     --cd-ui-shadow: 0 8px 28px rgb(22 26 35 / 9%);
     --cd-ui-card-tint: 42%;
@@ -43,6 +48,11 @@
     --cd-ui-selected-ink: #f5f5f5;
     --cd-ui-focus: #ededed;
     --cd-ui-hover: #292929;
+    --cd-ui-pressed: #363636;
+    --cd-ui-accent-hover: #d9d9d9;
+    --cd-ui-accent-pressed: #c5c5c5;
+    --cd-ui-disabled-ink: #a0a0a0;
+    --cd-ui-disabled-border: #484848;
     --cd-ui-danger: #ffacb7;
     --cd-ui-signal: #f0a8bd;
     --cd-ui-shadow: 0 8px 28px rgb(0 0 0 / 36%);
@@ -68,6 +78,7 @@
         --cd-ui-radius-md: 10px;
         --cd-ui-radius-lg: 12px;
         --cd-ui-control-height: 44px;
+        --cd-ui-icon-face: 34px;
         --cd-ui-motion: 160ms ease-out;
     }
 
@@ -125,6 +136,45 @@
     padding: clamp(24px, 4vw, 48px) var(--cd-ui-space-4);
 }
 
+// Shared pointer states preserve dimensions and are inert on disabled controls.
+@mixin interaction-background($hover: var(--cd-ui-hover), $pressed: var(--cd-ui-pressed)) {
+    transition:
+        background-color var(--cd-ui-motion),
+        border-color var(--cd-ui-motion),
+        color var(--cd-ui-motion);
+    &:not(:disabled):not([aria-disabled='true']) {
+        @media (hover: hover) {
+            &:hover {
+                background-color: $hover;
+            }
+        }
+        &:active {
+            background-color: $pressed;
+        }
+    }
+}
+
+@mixin icon-action {
+    display: grid;
+    place-items: center;
+    min-width: var(--cd-ui-control-height);
+    width: var(--cd-ui-control-height);
+    height: var(--cd-ui-control-height);
+    padding: 0;
+    border-radius: var(--cd-ui-radius-sm);
+    color: var(--cd-ui-muted);
+    background: transparent;
+    @include interaction-background;
+    &:focus-visible {
+        @include focus-ring(-2px);
+    }
+    &:disabled,
+    &[aria-disabled='true'] {
+        color: var(--cd-ui-disabled-ink);
+        cursor: default;
+    }
+}
+
 @mixin control {
     color: var(--cd-ui-ink);
     background: var(--cd-ui-surface);
@@ -132,8 +182,23 @@
     border-radius: var(--cd-ui-radius-sm);
     min-height: var(--cd-ui-control-height);
     font: var(--cd-ui-label);
+    transition:
+        border-color var(--cd-ui-motion),
+        background-color var(--cd-ui-motion);
+    @media (hover: hover) {
+        &:hover:not(:disabled):not([aria-disabled='true']) {
+            border-color: var(--cd-ui-ink);
+        }
+    }
     &:focus-visible {
         @include focus-ring;
+    }
+    &:disabled,
+    &[aria-disabled='true'] {
+        background: var(--cd-ui-subtle);
+        color: var(--cd-ui-disabled-ink);
+        border-color: var(--cd-ui-disabled-border);
+        cursor: default;
     }
 }
 
@@ -145,7 +210,7 @@
             filled-state-layer-color: var(--cd-ui-accent-ink),
             filled-container-shape: var(--cd-ui-radius-sm),
             filled-disabled-container-color: var(--cd-ui-subtle),
-            filled-disabled-label-text-color: var(--cd-ui-muted),
+            filled-disabled-label-text-color: var(--cd-ui-disabled-ink),
         )
     );
     color: var(--cd-ui-accent-ink);
@@ -154,10 +219,11 @@
     min-height: var(--cd-ui-control-height);
     font: var(--cd-ui-label);
     box-shadow: none;
+    @include interaction-background(var(--cd-ui-accent-hover), var(--cd-ui-accent-pressed));
     &:disabled,
     &[aria-disabled='true'] {
         background: var(--cd-ui-subtle);
-        color: var(--cd-ui-muted);
+        color: var(--cd-ui-disabled-ink);
         cursor: default;
     }
     &:focus-visible {
@@ -179,10 +245,11 @@
     color: var(--cd-ui-ink);
     border-radius: var(--cd-ui-radius-sm);
     font: var(--cd-ui-label);
+    @include interaction-background;
     &:disabled,
     &[aria-disabled='true'] {
-        color: var(--cd-ui-muted);
-        opacity: 0.6;
+        color: var(--cd-ui-disabled-ink);
+        cursor: default;
     }
     &:focus-visible {
         @include focus-ring;
@@ -205,9 +272,28 @@
             label-text-weight: 600,
         )
     );
+    // A selected item remains distinguishable without color or a changing
+    // checkmark width. Its native radio role/value remains Material-owned.
+    ::ng-deep .mat-button-toggle-checked {
+        box-shadow: inset 0 -2px 0 var(--cd-ui-accent);
+    }
+    ::ng-deep .mat-button-toggle-button:focus-visible {
+        @include focus-ring(-3px);
+    }
 }
 
 @mixin form-field {
+    @include mat.select-overrides(
+        (
+            trigger-text-font: var(--cd-ui-font),
+            trigger-text-size: 14px,
+            enabled-trigger-text-color: var(--cd-ui-ink),
+            disabled-trigger-text-color: var(--cd-ui-disabled-ink),
+            enabled-arrow-color: var(--cd-ui-muted),
+            disabled-arrow-color: var(--cd-ui-disabled-ink),
+            focused-arrow-color: var(--cd-ui-focus),
+        )
+    );
     @include mat.form-field-overrides(
         (
             outlined-caret-color: var(--cd-ui-accent),
@@ -271,6 +357,15 @@
         .mat-mdc-menu-item[aria-checked='true'] {
             background: var(--cd-ui-selected);
             color: var(--cd-ui-selected-ink);
+        }
+        .mat-mdc-menu-item.danger-action {
+            color: var(--cd-ui-danger);
+            .menu-icon {
+                color: inherit;
+            }
+        }
+        .mat-mdc-menu-item.menu-separated {
+            border-top: 1px solid var(--cd-ui-rule);
         }
     }
     .cd-ui-select.mat-mdc-select-panel,

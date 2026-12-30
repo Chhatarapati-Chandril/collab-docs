@@ -80,13 +80,16 @@
     min-width: 0;
     @include ui.form-field;
 }
-.share-button,
-.done-button {
+.share-button {
     @include ui.primary-button;
     min-width: 85px;
 }
+.done-button,
 .quiet-button {
     @include ui.quiet-button;
+}
+.done-button {
+    min-width: 85px;
 }
 .error-text {
     color: var(--cd-ui-danger);
@@ -149,10 +152,7 @@
     padding: var(--cd-ui-space-2) 0;
 }
 .revoke-button {
-    color: var(--cd-ui-muted);
-    width: var(--cd-ui-control-height);
-    height: var(--cd-ui-control-height);
-    border-radius: var(--cd-ui-radius-sm);
+    @include ui.icon-action;
     &:hover:not(:disabled) {
         color: var(--cd-ui-danger);
         background: var(--cd-ui-hover);
@@ -202,8 +202,11 @@
         padding: var(--cd-ui-space-4) 0;
     }
     .share-form {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) auto;
         gap: var(--cd-ui-space-2);
+        .email-field {
+            grid-column: 1 / -1;
+        }
         .share-button {
             width: 100%;
         }

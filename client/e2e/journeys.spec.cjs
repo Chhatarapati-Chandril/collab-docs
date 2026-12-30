@@ -374,8 +374,45 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         expect((await card.boundingBox()).width).toBe(256);
         expect((await page.locator('app-navbar').boundingBox()).height).toBe(52);
         await expect(page.locator('app-navbar app-brand-mark svg path')).toBeVisible();
+        const headerControls = await page.evaluate(() =>
+            [...document.querySelectorAll('app-navbar .toolbar-actions > :is(button,a)')].map(
+                (el) => {
+                    const r = el.getBoundingClientRect();
+                    const content = [
+                        ...el.querySelectorAll(
+                            ':scope > :is(svg,.appearance-label,.notification-label)',
+                        ),
+                    ]
+                        .filter((child) => getComputedStyle(child).display !== 'none')
+                        .map((child) => {
+                            const c = child.getBoundingClientRect();
+                            return (
+                                c.width > 0 &&
+                                c.height > 0 &&
+                                c.left >= r.left - 1 &&
+                                c.right <= r.right + 1 &&
+                                c.top >= r.top - 1 &&
+                                c.bottom <= r.bottom + 1
+                            );
+                        });
+                    return { width: r.width, height: r.height, content };
+                },
+            ),
+        );
+        for (const control of headerControls) {
+            expect(control.width).toBeGreaterThanOrEqual(44);
+            expect(control.height).toBeGreaterThanOrEqual(44);
+            expect(control.content.every(Boolean)).toBe(true);
+        }
+
         // Local SVG controls render with the external font/CDN blocked by isolated().
         await expect(action.locator('svg circle').first()).toBeVisible();
+        const paintedFace = await action.locator('.action-face').boundingBox();
+        const interactionTarget = await action.boundingBox();
+        expect(interactionTarget.width).toBeGreaterThanOrEqual(44);
+        expect(interactionTarget.height).toBeGreaterThanOrEqual(44);
+        expect(paintedFace.width).toBeLessThan(interactionTarget.width);
+        expect(paintedFace.height).toBeLessThan(interactionTarget.height);
         const palette = async () =>
             page.evaluate(() => {
                 const pixel = document.createElement('canvas');
@@ -408,11 +445,30 @@ test('workspace foundation keeps readable controls, approved cards and editor is
                 });
             });
         const appearance = page.getByRole('button', { name: /Theme:.*Choose theme/ });
+        const primaryAction = page.getByRole('button', { name: 'New document', exact: true });
+        const background = () =>
+            primaryAction.evaluate((el) => getComputedStyle(el).backgroundColor);
         for (const theme of ['Light', 'Dark']) {
             await appearance.click();
             await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
             await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
             for (const ratio of await palette()) expect(ratio).toBeGreaterThanOrEqual(4.5);
+            // Real pointer states: one primary action, unchanged layout and
+            // readable colors on hover and press in each actual appearance.
+            await page.mouse.move(0, 0);
+            const normal = await background();
+            const bounds = await primaryAction.boundingBox();
+            await primaryAction.hover();
+            await expect.poll(background).not.toBe(normal);
+            const hover = await background();
+            expect(await primaryAction.boundingBox()).toEqual(bounds);
+            for (const ratio of await palette()) expect(ratio).toBeGreaterThanOrEqual(4.5);
+            await page.mouse.down();
+            await expect.poll(background).not.toBe(hover);
+            expect(await primaryAction.boundingBox()).toEqual(bounds);
+            for (const ratio of await palette()) expect(ratio).toBeGreaterThanOrEqual(4.5);
+            await page.mouse.move(0, 0);
+            await page.mouse.up();
         }
         await appearance.click();
         await page.getByRole('menuitemradio', { name: 'System / Automatic', exact: true }).click();
@@ -467,6 +523,8 @@ test('workspace foundation keeps readable controls, approved cards and editor is
             }
         };
         await expectRapidDismissals(appearance, 8);
+        const account = page.getByRole('button', { name: 'Account menu' });
+        await expectRapidDismissals(account, 4);
         const create = page.getByRole('button', { name: 'New document', exact: true });
         await create.focus();
         await page.keyboard.press('Enter');
@@ -680,6 +738,24 @@ test('drafting desk exposes source context, recovers a failed reply and stops a 
         await expect(next).toContainText('A fresh reply');
         await expect(second).toContainText('Response stopped.');
         await expect(second).not.toContainText('late tail');
+        for (const width of [390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            const append = next.getByRole('button', { name: 'Append to Document' });
+            const copy = next.getByRole('button', { name: 'Copy', exact: true });
+            const regenerate = next.getByRole('button', { name: 'Regenerate' });
+            await regenerate.scrollIntoViewIfNeeded();
+            const primary = await append.boundingBox();
+            const secondaryA = await copy.boundingBox();
+            const secondaryB = await regenerate.boundingBox();
+            expect(primary.y + primary.height).toBeLessThan(secondaryA.y);
+            expect(Math.abs(secondaryA.y - secondaryB.y)).toBeLessThan(2);
+            for (const area of [primary, secondaryA, secondaryB]) {
+                expect(area.width).toBeGreaterThanOrEqual(44);
+                expect(area.height).toBeGreaterThanOrEqual(44);
+            }
+            const composer = await page.locator('.dock').boundingBox();
+            expect(secondaryB.y + secondaryB.height).toBeLessThanOrEqual(composer.y + 1);
+        }
         for (const viewport of [
             { width: 320, height: 568 },
             { width: 568, height: 320 },
@@ -746,6 +822,19 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await expect(page.locator('.doc-title')).toHaveText([longTitle, 'Workspace QA Zebra']);
         const desktopCard = await page.locator('app-doc-card').first().boundingBox();
         expect(desktopCard.width).toBe(256);
+        const ownership = page.getByRole('radiogroup', { name: 'Document ownership' });
+        const ownedRadio = page.getByRole('radio', { name: 'Owned by me' });
+        const allRadio = page.getByRole('radio', { name: 'All', exact: true });
+        const ownedInitial = await ownedRadio.boundingBox();
+        const allInitial = await allRadio.boundingBox();
+        await ownedRadio.click();
+        await expect(ownedRadio).toHaveAttribute('aria-checked', 'true');
+        expect(await ownedRadio.boundingBox()).toEqual(ownedInitial);
+        expect(await allRadio.boundingBox()).toEqual(allInitial);
+        await allRadio.click();
+        await expect(allRadio).toHaveAttribute('aria-checked', 'true');
+        await expect(ownership).toBeVisible();
+
         // A laptop-width toolbar must not waste a whole extra row.
         await page.setViewportSize({ width: 1024, height: 768 });
         const headingBounds = await page.getByRole('heading', { name: 'Documents' }).boundingBox();
@@ -790,6 +879,14 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
         await menu.focus();
         await page.keyboard.press('Enter');
         await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+        const destructive = page.getByRole('menuitem', { name: 'Delete', exact: true });
+        await expect(destructive).toHaveClass(/danger-action/);
+        await expect(destructive).toHaveClass(/menu-separated/);
+        expect(await destructive.evaluate((el) => getComputedStyle(el).color)).not.toBe(
+            await page
+                .getByRole('menuitem', { name: 'Make a copy' })
+                .evaluate((el) => getComputedStyle(el).color),
+        );
         await expect(page).toHaveURL(/\/home$/);
         await page.keyboard.press('Escape');
         await expect(menu).toBeFocused();
@@ -818,6 +915,16 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             await page.getByRole('button', { name: /Theme:.*Choose theme/ }).click();
             await page.getByRole('menuitemradio', { name: theme, exact: true }).click();
             await noOverflow();
+            const badge = page
+                .getByRole('link', { name: /Notifications, .* unread/ })
+                .locator('.mat-badge-content');
+            await expect(badge).toBeVisible();
+            const badgeBounds = await badge.boundingBox();
+            const navbarBounds = await page.locator('app-navbar').boundingBox();
+            expect(badgeBounds.y).toBeGreaterThanOrEqual(navbarBounds.y);
+            expect(badgeBounds.y + badgeBounds.height).toBeLessThanOrEqual(
+                navbarBounds.y + navbarBounds.height,
+            );
             const cards = page.locator('app-doc-card');
             await expect(cards).toHaveCount(2);
             const first = await cards.nth(0).boundingBox();
@@ -833,7 +940,28 @@ test('workspace discovery, action menus and inbox reflow with keyboard and mobil
             const create = page.getByRole('button', { name: 'New document', exact: true });
             const createBounds = await create.boundingBox();
             const modeBounds = await page.getByRole('radio', { name: 'Grid view' }).boundingBox();
-            expect(Math.abs(createBounds.y - modeBounds.y)).toBeLessThan(3);
+            const titleBounds = await page
+                .getByRole('heading', { name: 'Documents' })
+                .boundingBox();
+            const sortBounds = await page
+                .getByRole('combobox', { name: 'Sort documents' })
+                .boundingBox();
+            expect(
+                Math.abs(
+                    createBounds.y +
+                        createBounds.height / 2 -
+                        titleBounds.y -
+                        titleBounds.height / 2,
+                ),
+            ).toBeLessThan(3);
+            expect(
+                Math.abs(
+                    sortBounds.y + sortBounds.height / 2 - modeBounds.y - modeBounds.height / 2,
+                ),
+            ).toBeLessThan(3);
+            expect(first.y).toBeLessThan(370);
+            expect(modeBounds.width).toBeGreaterThanOrEqual(44);
+            expect(modeBounds.height).toBeGreaterThanOrEqual(44);
             expect(createBounds.height).toBeGreaterThanOrEqual(44);
             expect(
                 await menu.evaluate((el) => {
@@ -1070,7 +1198,25 @@ test('mobile sharing reflows with named controls and readable collaborator avata
         }
         await expect(inviteRole).toBeVisible();
         await expect(general).toBeVisible();
+        await expect(submit).toBeDisabled();
+        const disabledBg = await submit.evaluate((el) => getComputedStyle(el).backgroundColor);
+        const disabledBounds = await submit.boundingBox();
+        await a.mouse.move(
+            disabledBounds.x + disabledBounds.width / 2,
+            disabledBounds.y + disabledBounds.height / 2,
+        );
+        expect(await submit.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+            disabledBg,
+        );
         await email.fill('browser-editor@example.invalid');
+        const roleField = await dialog.locator('.role-field').boundingBox();
+        const inviteButton = await submit.boundingBox();
+        expect(Math.abs(roleField.y - inviteButton.y)).toBeLessThan(2);
+        expect(inviteButton.x).toBeGreaterThanOrEqual(roleField.x + roleField.width);
+        await expect(submit).toBeEnabled();
+        await expect
+            .poll(() => submit.evaluate((el) => getComputedStyle(el).backgroundColor))
+            .not.toBe(disabledBg);
         await inviteRole.click();
         await a.getByRole('option', { name: 'Viewer', exact: true }).click();
         const shared = a.waitForResponse(
@@ -2349,47 +2495,106 @@ test('dark workspace feature deck preserves readable chapters and authentic loca
         await expect(cards).toHaveCount(3);
         await expect(write).toHaveAttribute('open', '');
         await expect(write.locator('.sync-result')).toContainText('Two independent revisions');
-        for (const { width, height } of [
-            { width: 1440, height: 900 },
-            { width: 1280, height: 720 },
-            { width: 390, height: 844 },
-            { width: 320, height: 720 },
-        ]) {
-            await page.setViewportSize({ width, height });
-            const layout = await page.evaluate(() => {
-                const chapter = document.querySelector('#workspace').getBoundingClientRect();
-                const cards = [...document.querySelectorAll('#workspace details')].map((el) => {
-                    const card = el.getBoundingClientRect(),
-                        summary = el.querySelector('summary').getBoundingClientRect();
+        for (const theme of ['light', 'dark']) {
+            await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+            await expect(page.locator('.landing')).toHaveClass(
+                theme === 'dark' ? /night/ : /^landing$/,
+            );
+            await expect(write.locator('.topic-visual')).toBeVisible();
+            const ratios = await page.evaluate(() => {
+                const c = document.createElement('canvas');
+                c.width = c.height = 1;
+                const ctx = c.getContext('2d', { willReadFrequently: true });
+                const luminance = (color) => {
+                    ctx.clearRect(0, 0, 1, 1);
+                    ctx.fillStyle = color;
+                    ctx.fillRect(0, 0, 1, 1);
+                    const [r, g, b, alpha] = ctx.getImageData(0, 0, 1, 1).data;
+                    if (alpha !== 255) throw new Error('Expected opaque surface: ' + color);
+                    return [r, g, b]
+                        .map((v) => v / 255)
+                        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+                        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+                };
+                return [
+                    ['.topic-title', '.contents details'],
+                    ['.visual-kicker', '.contents details'],
+                    ['.sync-draft strong', '.sync-draft'],
+                    ['.peer-draft strong', '.peer-draft'],
+                    ['.role-row strong', '.contents details:nth-child(2)'],
+                    ['.document-mini strong', '.document-mini'],
+                ].map(([ink, surface]) => {
+                    const text = luminance(getComputedStyle(document.querySelector(ink)).color);
+                    const panel = getComputedStyle(document.querySelector(surface));
+                    const stops = panel.backgroundImage.match(
+                        /rgb\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*\)/g,
+                    );
+                    if (!stops?.length) throw Error('Missing actual gradient stops ' + surface);
+                    return Math.min(
+                        ...stops.map((color) => {
+                            const background = luminance(color);
+                            return (
+                                (Math.max(text, background) + 0.05) /
+                                (Math.min(text, background) + 0.05)
+                            );
+                        }),
+                    );
+                });
+            });
+            for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+            for (const { width, height } of [
+                { width: 1440, height: 900 },
+                { width: 1280, height: 720 },
+                { width: 390, height: 844 },
+                { width: 320, height: 720 },
+            ]) {
+                await page.setViewportSize({ width, height });
+                const layout = await page.evaluate(() => {
+                    const chapter = document.querySelector('#workspace').getBoundingClientRect();
+                    const cards = [...document.querySelectorAll('#workspace details')].map((el) => {
+                        const card = el.getBoundingClientRect(),
+                            summary = el.querySelector('summary').getBoundingClientRect();
+                        return {
+                            left: card.left,
+                            right: card.right,
+                            top: card.top,
+                            width: card.width,
+                            summaryHeight: summary.height,
+                        };
+                    });
                     return {
-                        left: card.left,
-                        right: card.right,
-                        top: card.top,
-                        width: card.width,
-                        summaryHeight: summary.height,
+                        chapterHeight: chapter.height,
+                        width: document.documentElement.scrollWidth,
+                        cards,
                     };
                 });
-                return {
-                    chapterHeight: chapter.height,
-                    width: document.documentElement.scrollWidth,
-                    cards,
-                };
-            });
-            expect(layout.width).toBe(width);
-            for (const card of layout.cards) {
-                expect(card.left).toBeGreaterThanOrEqual(0);
-                expect(card.right).toBeLessThanOrEqual(width + 0.5);
-                expect(card.summaryHeight).toBeGreaterThanOrEqual(44);
-            }
-            if (width >= 960) {
-                expect(Math.abs(layout.chapterHeight - height)).toBeLessThanOrEqual(2);
-                expect(Math.abs(layout.cards[0].top - layout.cards[2].top)).toBeLessThanOrEqual(2);
-                expect(layout.cards[0].right).toBeLessThan(layout.cards[1].left);
-            } else {
-                expect(layout.cards[1].top).toBeGreaterThan(layout.cards[0].top);
-                expect(layout.cards[2].top).toBeGreaterThan(layout.cards[1].top);
+                expect(layout.width).toBe(width);
+                for (const card of layout.cards) {
+                    expect(card.left).toBeGreaterThanOrEqual(0);
+                    expect(card.right).toBeLessThanOrEqual(width + 0.5);
+                    expect(card.summaryHeight).toBeGreaterThanOrEqual(44);
+                }
+                if (width >= 960) {
+                    expect(Math.abs(layout.chapterHeight - height)).toBeLessThanOrEqual(2);
+                    expect(Math.abs(layout.cards[0].top - layout.cards[2].top)).toBeLessThanOrEqual(
+                        2,
+                    );
+                    expect(layout.cards[0].right).toBeLessThan(layout.cards[1].left);
+                } else {
+                    expect(layout.cards[1].top).toBeGreaterThan(layout.cards[0].top);
+                    expect(layout.cards[2].top).toBeGreaterThan(layout.cards[1].top);
+                }
             }
         }
+        await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+        await permissions.locator('summary').press('Enter');
+        await expect(permissions.locator('.roles-visual')).toBeVisible();
+        await expect(permissions.locator('p')).toBeVisible();
+        await expect(write.locator('p')).toBeHidden();
+        await write.locator('summary').press('Enter');
+        await expect(write.locator('p')).toBeVisible();
+        await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+        await expect(page.locator('.landing')).toHaveClass(/night/);
         // Native disclosure semantics: a true keyboard/phone action reveals
         // the content, and the named group keeps the other answers closed.
         await permissions.locator('summary').focus();
@@ -2724,6 +2929,9 @@ test('profile keyboard editing retains validation, acknowledged identity and foc
         const edit = page.getByRole('button', { name: 'Edit display name' });
         const original = (await edit.locator('.name-text').textContent()).trim();
         await edit.focus();
+        expect(await edit.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid');
+        expect(await edit.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
+
         await page.keyboard.press('Space');
         const input = page.getByRole('textbox', { name: 'Display name' });
         await expect(input).toBeFocused();
@@ -2772,6 +2980,13 @@ test('profile keyboard editing retains validation, acknowledged identity and foc
         await save.click();
         await expect(edit.locator('.name-text')).toHaveText(original);
         await expect(edit).toBeFocused();
+        for (const width of [390, 320]) {
+            await page.setViewportSize({ width, height: 844 });
+            const card = await page.locator('.profile-card').boundingBox();
+            expect(card.x).toBe(16);
+            expect(card.width).toBe(width - 32);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        }
     } finally {
         await context.close();
     }
