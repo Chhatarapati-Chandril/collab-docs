@@ -1,7 +1,32 @@
+@use '../../shared/styles/workspace-ui' as ui;
+
+// The authenticated workspace adopts the guest palette; the document canvas
+// keeps its existing Material surface and exact 52px viewport geometry.
+:host:not(:has(app-editor)) {
+    display: block;
+    min-height: 100svh;
+    background: var(--cd-ui-canvas);
+    color: var(--cd-ui-ink);
+    .skip-link {
+        background: var(--cd-ui-accent);
+        color: var(--cd-ui-accent-ink);
+        border-radius: var(--cd-ui-radius-sm);
+        &:focus-visible {
+            @include ui.focus-ring;
+        }
+    }
+}
+
 .shell-content {
     padding: 24px;
     max-width: 1200px;
     margin: 0 auto;
+
+    &:has(app-home),
+    &:has(app-notifications),
+    &:has(app-profile) {
+        padding: 0;
+    }
 
     // Editor: Full-width canvas with centered document sheet & zero outer scroll
     &:has(app-editor) {
@@ -23,5 +48,20 @@
         height: calc(100vh - var(--app-navbar-height, 52px)) !important;
         max-height: calc(100vh - var(--app-navbar-height, 52px)) !important;
         overflow: hidden !important;
+    }
+}
+
+.skip-link {
+    position: fixed;
+    z-index: 1000;
+    top: 8px;
+    left: 8px;
+    transform: translateY(-150%);
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+    &:focus {
+        transform: none;
     }
 }

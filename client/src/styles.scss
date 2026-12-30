@@ -1,4 +1,8 @@
 @use '@angular/material' as mat;
+@use './app/shared/styles/workspace-ui' as ui;
+
+@include ui.root-tokens;
+@include ui.scoped-overlays;
 
 html {
     height: 100%;
@@ -128,6 +132,15 @@ body {
     }
 }
 
+/* The landing's paper plate only moves on input. Respect the same preference
+   for the pre-existing app-wide view-transition when changing its theme. */
+@media (prefers-reduced-motion: reduce) {
+    html:has(app-login)::view-transition-new(root),
+    html:has(app-login)::view-transition-old(root) {
+        animation: none;
+    }
+}
+
 /* Custom Text Selection */
 ::selection {
     background-color: #ff9e80;
@@ -181,4 +194,60 @@ body {
         overflow: hidden !important;
         padding: 0 !important;
     }
+}
+
+app-login-editor-preview .demo-editor .ql-editor {
+    height: auto;
+    min-height: 100%;
+    overflow-y: visible;
+    padding: 3px 2px 8px;
+    h2 {
+        margin: 0 0 6px;
+        font:
+            650 clamp(1.6rem, 2.6vw, 2.7rem) / 1.1 Arial,
+            sans-serif;
+        letter-spacing: -0.05em;
+    }
+}
+
+/* Document-local ink, never a persistent rich-text format. The adjacent polite
+   status is also provided for high contrast mode/readers and older engines. */
+app-login-editor-preview ::highlight(collabdocs-local-peer-edit) {
+    background: #d6e2ff;
+    color: #132963;
+}
+
+// The appearance menu opts into shared workspace overlay tokens; this
+// local width rule keeps its custom icon/label/check row intact.
+.login-appearance-menu .mat-mdc-menu-item .mat-mdc-menu-item-text {
+    width: 100%;
+}
+.login-appearance-menu .mat-mdc-menu-item[aria-checked='true'] {
+    font-weight: 600;
+}
+app-login-editor-preview .demo-editor .ql-editor:focus {
+    // The writing canvas uses its focused gutter and native caret instead of
+    // the UA's large blue rectangle. No blanket outline or selection reset.
+    outline: none;
+}
+// Keep chapter navigation smooth without asking the browser to snap back to
+// a section after a native wheel or trackpad gesture. This is guest-only;
+// the authenticated editor keeps its own scrolling and caret behavior.
+@media (prefers-reduced-motion: no-preference) {
+    html:has(app-login .landing) {
+        scroll-behavior: smooth;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    html:has(app-login .landing)::view-transition-old(root),
+    html:has(app-login .landing)::view-transition-new(root) {
+        animation-duration: 0s;
+    }
+}
+
+// Only the guest studio's own peer highlight adopts
+// this new ink palette. The authenticated editor's Material palette is untouched.
+app-login .landing.night app-login-editor-preview ::highlight(collabdocs-local-peer-edit) {
+    background: #f5d6df;
+    color: #5c1d34;
 }

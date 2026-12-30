@@ -3,8 +3,16 @@
     <p>{{ message }}</p>
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-    <button mat-button (click)="onCancel()">{{ cancelLabel }}</button>
-    <button mat-flat-button color="warn" (click)="onConfirm()" cdkFocusInitial>
+    <button mat-button class="confirm-cancel" (click)="onCancel()">
+        {{ cancelLabel }}
+    </button>
+    <button
+        mat-flat-button
+        class="confirm-revoke"
+        color="warn"
+        (click)="onConfirm()"
+        cdkFocusInitial
+    >
         {{ confirmLabel }}
     </button>
 </mat-dialog-actions>

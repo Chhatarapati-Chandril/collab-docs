@@ -119,7 +119,7 @@ export class AiSidebar {
     // =========================================================
 
     onHeaderPointerDown(event: PointerEvent): void {
-        if (this.isMaximized()) return;
+        if (this.isMaximized() || window.innerWidth <= 600 || window.innerHeight <= 560) return;
         const target = event.target as HTMLElement;
         if (
             target.closest('button') ||
@@ -130,6 +130,9 @@ export class AiSidebar {
         }
 
         const headerEl = event.currentTarget as HTMLElement;
+        const panel = headerEl.closest('.gemini-floating-window');
+        if (!panel) return;
+        const bounds = panel.getBoundingClientRect();
         try {
             headerEl.setPointerCapture(event.pointerId);
         } catch {
@@ -150,8 +153,12 @@ export class AiSidebar {
             const dy = moveEvent.clientY - this.dragStart.mouseY;
 
             this.position.set({
-                x: this.dragStart.posX + dx,
-                y: this.dragStart.posY + dy,
+                x:
+                    this.dragStart.posX +
+                    Math.max(8 - bounds.left, Math.min(dx, window.innerWidth - 8 - bounds.right)),
+                y:
+                    this.dragStart.posY +
+                    Math.max(8 - bounds.top, Math.min(dy, window.innerHeight - 8 - bounds.bottom)),
             });
         };
 

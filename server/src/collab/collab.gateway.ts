@@ -38,6 +38,7 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
     server!: Namespace;
 
     private readonly logger = new Logger(CollabGateway.name);
+    private readonly pendingAdmissions = new Map<string, number>();
 
     constructor(
         private readonly jwtService: JwtService,
@@ -47,101 +48,114 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     public async handleConnection(client: CollabSocket): Promise<void> {
         try {
-            const authHeader = client.handshake.headers.authorization;
-            const token = (client.handshake.auth?.token ||
-                (authHeader && authHeader.split(' ')[1])) as string | undefined;
+            const { userId, docId } = this.authenticateHandshake(client);
+            await this.admitDocument(client, userId, docId);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            this.logger.error(`Connection refused for client ${client.id}: ${message}`);
+            client.emit('error', { message });
+            client.disconnect(true);
+        }
+    }
 
-            const docId = (client.handshake.auth?.docId || client.handshake.query?.docId) as
-                string | undefined;
+    private authenticateHandshake(client: CollabSocket): { userId: string; docId: string } {
+        const header = client.handshake.headers.authorization;
+        const token: unknown = client.handshake.auth?.token || header?.split(' ')[1];
+        const docId: unknown = client.handshake.auth?.docId || client.handshake.query?.docId;
+        if (typeof docId !== 'string' || !docId) {
+            throw new UnauthorizedException('Document ID is required');
+        }
+        if (typeof token !== 'string' || !token) {
+            throw new UnauthorizedException('Authentication token is required');
+        }
+        try {
+            const payload = this.jwtService.verify<JwtPayload>(token, {
+                secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+            });
+            return { userId: payload.sub, docId };
+        } catch (error: unknown) {
+            this.logger.error(
+                `JWT verification failed: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            throw new UnauthorizedException('Invalid or expired token');
+        }
+    }
 
-            if (!docId) {
-                throw new UnauthorizedException('Document ID is required');
-            }
+    private async admitDocument(
+        client: CollabSocket,
+        userId: string,
+        docId: string,
+    ): Promise<void> {
+        let pinned = false;
+        try {
+            await this.collabService.authorizeUserForDocument(userId, docId);
+            if (!client.connected) return;
+            this.pendingAdmissions.set(docId, (this.pendingAdmissions.get(docId) ?? 0) + 1);
+            pinned = true;
 
-            if (!token) {
-                throw new UnauthorizedException('Authentication token is required');
-            }
+            // Keep the document warm while loading, but do not subscribe to broadcasts
+            // or expose any write/session metadata until the final access check succeeds.
+            const doc = await this.collabService.getOrCreateDoc(docId);
+            const { role, isAnonymous } = await this.collabService.authorizeUserForDocument(
+                userId,
+                docId,
+            );
+            if (!client.connected) return;
 
-            let userId: string;
-            try {
-                const payload = this.jwtService.verify<JwtPayload>(token, {
-                    secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
-                });
-                userId = payload.sub;
-            } catch (error: unknown) {
-                const errorMessage = error instanceof Error ? error.message : String(error);
-                this.logger.error(`JWT verification failed: ${errorMessage}`);
-                throw new UnauthorizedException('Invalid or expired token');
-            }
+            // The current in-memory Socket.IO adapter joins synchronously. Avoid an
+            // unnecessary yield between joining, capturing the latest state and sync.
+            const joined = client.join(docId);
+            if (joined) await joined;
+            if (!client.connected) return;
 
-            // Verify permissions via your CollabService logic
-            let authorization: Awaited<ReturnType<CollabService['authorizeUserForDocument']>>;
-            try {
-                authorization = await this.collabService.authorizeUserForDocument(userId, docId);
-            } catch (error: unknown) {
-                this.handleAuthorizationFailure(client, docId, error);
-                return;
-            }
-            const { role, isAnonymous } = authorization;
-
-            // Bind strongly-typed session metadata to the socket
             client.data = {
                 userId,
                 docId,
                 userRole: role,
                 isAnonymousDoc: isAnonymous,
                 accessRevoked: false,
+                ready: true,
             };
-
-            // Join the specific room matching the document ID
-            await client.join(docId);
-
-            // Fetch active Yjs structural snapshot and stream down to client
-            const ydoc = await this.collabService.getOrCreateDoc(docId);
-            const initialState = Y.encodeStateAsUpdate(ydoc);
-
-            if (!(await this.refreshSocketAccess(client))) return;
-            client.emit('sync', Buffer.from(initialState));
-            client.emit('session', {
-                role: client.data.userRole,
-                isAnonymous: client.data.isAnonymousDoc,
-            });
-
+            client.emit('sync', Buffer.from(Y.encodeStateAsUpdate(doc)));
+            client.emit('session', { role, isAnonymous });
             this.logger.log(`User ${userId} successfully joined document ${docId} as ${role}`);
         } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            this.logger.error(`Connection refused for client ${client.id}: ${message}`);
-
-            // Send explicit error payload down before dropping connection
-            client.emit('error', { message });
-            client.disconnect(true);
+            if (client.connected) this.handleAuthorizationFailure(client, docId, error);
+        } finally {
+            if (pinned) {
+                const remaining = (this.pendingAdmissions.get(docId) ?? 1) - 1;
+                if (remaining > 0) this.pendingAdmissions.set(docId, remaining);
+                else this.pendingAdmissions.delete(docId);
+                // Hydration can finish after a client disappears; unpin and arrange
+                // the ordinary grace period even if no room disconnect occurred.
+                if (!client.data.ready) this.scheduleCleanup(docId);
+            }
         }
     }
 
     public handleDisconnect(client: CollabSocket): void {
         this.logger.log(`Client disconnected: ${client.id}`);
+        const { docId, userId, ready } = client.data;
+        client.data.ready = false;
+        if (!docId || !userId || !ready) return;
 
-        const { docId, userId } = client.data ?? {};
-
-        if (!docId || !userId) {
-            return;
-        }
-
-        // Notify other document peers
         client.to(docId).emit('user-left', { userId });
+        this.scheduleCleanup(docId);
+    }
 
-        // Grace period handler to free up memory if the room becomes empty
+    private canEvict(docId: string): boolean {
+        return !this.pendingAdmissions.has(docId) && !this.server.adapter.rooms.get(docId)?.size;
+    }
+
+    private scheduleCleanup(docId: string): void {
         setTimeout(() => {
-            const room = this.server.adapter.rooms.get(docId);
-
-            if (!room || room.size === 0) {
-                this.collabService
-                    .cleanupDoc(docId, () => !this.server.adapter.rooms.get(docId)?.size)
-                    .catch((err: unknown) => {
-                        const message = err instanceof Error ? err.stack : String(err);
-                        this.logger.error(`Failed to cleanup document ${docId}: ${message}`);
-                    });
-            }
+            if (!this.canEvict(docId)) return;
+            this.collabService
+                .cleanupDoc(docId, () => this.canEvict(docId))
+                .catch((err: unknown) => {
+                    const message = err instanceof Error ? err.stack : String(err);
+                    this.logger.error(`Failed to cleanup document ${docId}: ${message}`);
+                });
         }, COLLAB_CONSTANTS.DISCONNECT_GRACE_PERIOD_MS).unref();
     }
 
@@ -156,14 +170,14 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
 
     private async refreshSocketAccess(socket: CollabSocket): Promise<boolean> {
-        const { docId, userId, accessRevoked } = socket.data;
-        if (!docId || !userId || accessRevoked) return false;
+        const { docId, userId, accessRevoked, ready } = socket.data;
+        if (!docId || !userId || accessRevoked || !ready) return false;
         try {
             const { role, isAnonymous } = await this.collabService.authorizeUserForDocument(
                 userId,
                 docId,
             );
-            if (socket.data.accessRevoked) return false;
+            if (socket.data.accessRevoked || !socket.data.ready) return false;
             if (socket.data.userRole !== role || socket.data.isAnonymousDoc !== isAnonymous) {
                 socket.data.userRole = role;
                 socket.data.isAnonymousDoc = isAnonymous;
@@ -207,10 +221,6 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
         for (const socket of sockets) {
             this.logger.log(`Disconnecting socket ${socket.id}, user ${socket.data?.userId}`);
 
-            socket.emit('document-deleted', {
-                message: 'This document has been deleted by the owner.',
-            });
-
             socket.disconnect(true);
         }
 
@@ -224,9 +234,9 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
         @ConnectedSocket() client: CollabSocket,
         @MessageBody() updateBuffer: Buffer,
     ): Promise<boolean> {
-        const { docId, userRole, accessRevoked } = client.data ?? {};
+        const { docId, userRole, accessRevoked, ready } = client.data;
 
-        if (!docId || !userRole) {
+        if (!docId || !userRole || !ready) {
             client.emit('error', { message: 'Socket state is uninitialized' });
             return false;
         }
@@ -273,8 +283,8 @@ export class CollabGateway implements OnGatewayConnection, OnGatewayDisconnect {
         @ConnectedSocket() client: CollabSocket,
         @MessageBody() update: Buffer,
     ): void {
-        const { docId, accessRevoked } = client.data ?? {};
-        if (!docId || accessRevoked) return;
+        const { docId, accessRevoked, ready } = client.data;
+        if (!docId || accessRevoked || !ready || !Buffer.isBuffer(update)) return;
 
         client.to(docId).emit('awareness-update', update);
     }

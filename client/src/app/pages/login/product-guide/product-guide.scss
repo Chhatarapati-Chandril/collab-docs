@@ -1,0 +1,276 @@
+:host {
+    display: block;
+    color: var(--ink);
+    background: var(--page);
+}
+.product-guide {
+    --guide-ground: #f3f3f1;
+    --guide-spot: #fff;
+    --guide-line: #b8b9bc;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 100svh;
+    max-width: none;
+    padding: calc(var(--masthead-height) + clamp(20px, 3vw, 44px)) var(--masthead-inset) 18px;
+    background-color: var(--guide-ground);
+    background-image: radial-gradient(
+        ellipse at 19% 44%,
+        var(--guide-spot),
+        var(--guide-ground) 72%
+    );
+    scroll-margin: 0;
+    outline-offset: -3px;
+}
+:host-context(.night) .product-guide {
+    --guide-ground: #101010;
+    --guide-spot: #202020;
+    --guide-line: #434343;
+}
+.guide-spread {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(36px, 7vw, 120px);
+    align-items: start;
+    align-content: center;
+    flex: 1 0 auto;
+    padding-block: 8px 44px;
+}
+.guide-intro {
+    max-width: 570px;
+}
+.guide-kicker,
+.index-caption {
+    color: var(--muted);
+    font: 500 0.76rem/1.4 var(--display);
+}
+.guide-kicker {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+}
+h2 {
+    margin: 21px 0 22px;
+    font: 500 clamp(3.8rem, 5.7vw, 6.5rem)/0.95 var(--display);
+    letter-spacing: -0.062em;
+}
+.guide-intro p {
+    color: var(--muted);
+    font: 400 1.05rem/1.55 var(--display);
+    max-width: 33ch;
+    margin: 0;
+}
+.guide-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    min-height: 48px;
+    padding: 0 16px;
+    margin-top: 30px;
+    border: 1px solid var(--ink);
+    border-radius: 2px;
+    color: var(--page);
+    background: var(--ink);
+    font: 600 0.9rem/1.2 var(--display);
+    text-decoration: none;
+}
+.guide-action:hover {
+    opacity: 0.84;
+}
+.question-index {
+    min-width: 0;
+}
+.index-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0 0 11px;
+}
+details {
+    border-block-start: 1px solid var(--guide-line);
+}
+details:last-child {
+    border-block-end: 1px solid var(--guide-line);
+}
+summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16px;
+    align-items: center;
+    gap: clamp(10px, 1.35vw, 20px);
+    min-height: 64px;
+    padding: 13px 2px;
+    box-sizing: border-box;
+    color: var(--ink);
+    font: 500 clamp(1rem, 1.62vw, 1.5rem)/1.22 var(--display);
+    letter-spacing: -0.025em;
+    cursor: pointer;
+    list-style: none;
+}
+summary::-webkit-details-marker {
+    display: none;
+}
+summary:hover {
+    color: var(--accent);
+}
+.disclosure-mark {
+    display: grid;
+    place-items: center;
+    inline-size: 16px;
+    block-size: 16px;
+    color: var(--muted);
+}
+.disclosure-mark::before,
+.disclosure-mark::after {
+    content: '';
+    grid-area: 1 / 1;
+    width: 13px;
+    height: 1px;
+    background: currentColor;
+}
+.disclosure-mark::after {
+    transform: rotate(90deg);
+}
+details[open] .disclosure-mark {
+    color: var(--accent);
+}
+details[open] .disclosure-mark::after {
+    transform: rotate(0);
+}
+.answer {
+    margin: 0;
+    padding: 0 22px 20px 2px;
+    max-width: 66ch;
+    color: var(--muted);
+    font: 400 0.96rem/1.6 var(--display);
+    overflow-wrap: anywhere;
+}
+.guide-footer {
+    min-height: 44px;
+    padding-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    border-block-start: 1px solid var(--guide-line);
+    color: var(--muted);
+    font: 400 0.78rem/1.4 var(--display);
+}
+.guide-signature,
+.guide-footer a {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--ink);
+}
+.guide-signature app-brand-mark {
+    inline-size: 22px;
+    block-size: 22px;
+}
+.guide-signature strong {
+    font-weight: 650;
+    letter-spacing: -0.03em;
+}
+.guide-signature small {
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+.guide-footer a {
+    min-height: 44px;
+    font-weight: 500;
+    text-decoration: none;
+}
+.guide-footer a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+.guide-footer a svg {
+    color: var(--accent);
+}
+:where(a, summary):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+}
+// Preserve visible keyboard focus without drawing over expanded answer text.
+summary:focus-visible {
+    outline-offset: -3px;
+}
+@media (min-width: 960px) and (min-height: 620px) {
+    .question-index {
+        min-block-size: 24rem;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .guide-action {
+        transition: opacity 170ms ease-out;
+    }
+    .disclosure-mark::after {
+        transition: transform 200ms ease-out;
+    }
+    @supports selector(details::details-content) {
+        details {
+            interpolate-size: allow-keywords;
+        }
+        details::details-content {
+            block-size: 0;
+            overflow: clip;
+            transition:
+                block-size 220ms ease-out,
+                content-visibility 220ms allow-discrete;
+        }
+        details[open]::details-content {
+            block-size: auto;
+        }
+    }
+}
+@media (min-width: 960px) and (max-height: 819px) {
+    .product-guide {
+        padding-block-start: calc(var(--masthead-height) + 14px);
+    }
+    .guide-spread {
+        padding-block-end: 20px;
+    }
+    h2 {
+        font-size: clamp(3.2rem, 5.4vw, 4.75rem);
+    }
+    summary {
+        min-height: 58px;
+    }
+}
+@media (max-width: 959px), (max-height: 619px) {
+    .product-guide {
+        min-height: auto;
+        padding-block-start: 38px;
+        scroll-margin-top: var(--masthead-height);
+    }
+    .guide-spread {
+        gap: 32px;
+    }
+}
+@media (max-width: 760px) {
+    .guide-spread {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    h2 {
+        font-size: clamp(2.75rem, 11vw, 4.5rem);
+    }
+    .guide-intro p {
+        font-size: 1rem;
+    }
+    .guide-footer {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 2px;
+    }
+}
+@media (max-width: 400px) {
+    summary {
+        grid-template-columns: minmax(0, 1fr) 16px;
+        gap: 10px;
+        min-height: 56px;
+    }
+    .answer {
+        padding-inline: 2px 6px;
+    }
+}

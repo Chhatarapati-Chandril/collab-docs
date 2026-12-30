@@ -8,6 +8,9 @@ import { Notifications as Service } from '../../core/services/notifications';
 import { Notifier } from '../../shared/services/notifier';
 import { AppNotification } from '../../core/models/notification.model';
 import { environment } from '../../../environments/environment';
+import { Auth } from '../../core/services/auth';
+import { SOCKET_FACTORY } from '../../core/services/socket-factory';
+import type { io } from 'socket.io-client';
 
 describe('Rendered notifications and access request decisions', () => {
     let fixture: ComponentFixture<Notifications>;
@@ -15,6 +18,15 @@ describe('Rendered notifications and access request decisions', () => {
     let service: Service;
     let host: HTMLElement;
     const notifier = { showSuccess: vi.fn(), showError: vi.fn() };
+    const socketHandlers = new Map<string, (...args: unknown[]) => void>();
+    const socket = {
+        on: (event: string, handler: (...args: unknown[]) => void) =>
+            socketHandlers.set(event, handler),
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+        removeAllListeners: vi.fn(() => socketHandlers.clear()),
+        connected: true,
+    };
     const base = `${environment.apiUrl}/notifications`;
     const resolve = `${environment.apiUrl}/share/resolve-request/request`;
     const request: AppNotification = {
@@ -52,6 +64,7 @@ describe('Rendered notifications and access request decisions', () => {
         )!;
     beforeEach(() => {
         vi.clearAllMocks();
+        socketHandlers.clear();
         TestBed.configureTestingModule({
             imports: [Notifications],
             providers: [
@@ -59,6 +72,10 @@ describe('Rendered notifications and access request decisions', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: Notifier, useValue: notifier },
+                {
+                    provide: SOCKET_FACTORY,
+                    useValue: () => socket as unknown as ReturnType<typeof io>,
+                },
             ],
         });
         http = TestBed.inject(HttpTestingController);
@@ -111,7 +128,7 @@ describe('Rendered notifications and access request decisions', () => {
         expect(host.textContent).toContain('Synthetic Requester');
         expect(host.querySelector('.doc-link')?.getAttribute('href')).toBe('/editor/doc');
         expect(service.unreadCount()).toBe(1);
-        host.querySelector<HTMLElement>('.notification-item')!.click();
+        button('Mark as read').click();
         const req = http.expectOne(base + '/request/read');
         expect(req.request.method).toBe('PATCH');
         expect(service.unreadCount()).toBe(1);
@@ -119,8 +136,36 @@ describe('Rendered notifications and access request decisions', () => {
         await render();
         expect(service.unreadCount()).toBe(0);
         expect(host.querySelector('.notification-item.unread')).toBeNull();
-        host.querySelector<HTMLElement>('.notification-item')!.click();
+        expect(button('Mark as read')).toBeUndefined();
         http.expectNone(base + '/request/read');
+    });
+    it('keeps a read access request in Needs response and prevents duplicate pending mutations', async () => {
+        await start();
+        const filter = fixture.componentInstance.filter;
+        filter.set('pending');
+        fixture.detectChanges();
+        button('Mark as read').click();
+        const read = http.expectOne(base + '/request/read');
+        button('Mark as read').click();
+        http.expectNone(base + '/request/read');
+        read.flush({ data: { ...request, isRead: true } });
+        await render();
+        expect(host.textContent).toContain('Synthetic Requester');
+        filter.set('unread');
+        fixture.detectChanges();
+        expect(host.textContent).toContain('You are all caught up');
+        filter.set('pending');
+        fixture.detectChanges();
+        button('Deny').click();
+        const denying = http.expectOne(resolve);
+        button('Approve').click();
+        http.expectNone(resolve);
+        denying.flush({ data: null });
+        await render();
+        expect(host.textContent).toContain('No requests need your response');
+        filter.set('all');
+        fixture.detectChanges();
+        expect(host.querySelector('.resolved-badge')?.textContent).toContain('Denied');
     });
     it('approves selected viewer permission and renders resolved badge after server success', async () => {
         await start();
@@ -187,5 +232,55 @@ describe('Rendered notifications and access request decisions', () => {
         fixture.destroy();
         service.newNotification$.next({ ...next, id: 'late' });
         expect(component.notifications().map((n) => n.id)).toEqual(['new', 'request']);
+    });
+    it('restores missed notifications in the mounted page without undoing an acknowledged access decision', async () => {
+        const auth = TestBed.inject(Auth);
+        const login = auth.googleLogin('fixture');
+        const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 }));
+        http.expectOne(`${environment.apiUrl}/auth/google`).flush({
+            data: { accessToken: `header.${payload}.signature`, user: { id: 'owner' } },
+        });
+        await login;
+        await start();
+        service.connectSocket(auth.accessToken!);
+        socketHandlers.get('connect')!();
+        socketHandlers.get('disconnect')!('transport close');
+        socketHandlers.get('connect')!();
+        const oldSnapshot = http.expectOne(base);
+
+        // The reconnect list was requested first, but the user approves and
+        // marks the request read while that older list is still in flight.
+        fixture.componentInstance.setGrantedPermission(request, 'VIEWER');
+        fixture.detectChanges();
+        button('Approve').click();
+        http.expectOne(resolve).flush({ data: null });
+        await Promise.resolve();
+        await Promise.resolve();
+        http.expectOne(base + '/request/read').flush({ data: { ...request, isRead: true } });
+        await render();
+        expect(host.querySelector('.resolved-badge')?.textContent).toContain('Approved as VIEWER');
+
+        const missed = {
+            ...request,
+            id: 'missed',
+            fromUser: { ...request.fromUser, displayName: 'Missed requester' },
+        };
+        oldSnapshot.flush({ data: [missed, request] });
+        await render();
+        const restored = fixture.componentInstance.notifications();
+        expect(restored.map((notification) => notification.id)).toEqual(['missed', 'request']);
+        expect(restored.find((notification) => notification.id === 'request')).toMatchObject({
+            isRead: true,
+            _resolved: true,
+            _resolvedText: 'Approved as VIEWER',
+        });
+        expect(host.querySelector('.notification-item')?.textContent).toContain('Missed requester');
+        expect(host.querySelector('.resolved-badge')?.textContent).toContain('Approved as VIEWER');
+        expect(service.unreadCount()).toBe(1);
+        service.newNotification$.next(missed);
+        fixture.detectChanges();
+        expect(
+            fixture.componentInstance.notifications().map((notification) => notification.id),
+        ).toEqual(['missed', 'request']);
     });
 });

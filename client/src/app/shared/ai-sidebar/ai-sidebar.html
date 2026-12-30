@@ -1,23 +1,25 @@
 @if (isMinimized()) {
     <!-- Compact Minimized Floating Dock Pill -->
-    <div
-        class="gemini-minimized-pill"
-        (click)="toggleMinimize()"
-        role="button"
-        tabindex="0"
-        title="Restore Gemini Assistant"
-        (keydown.enter)="toggleMinimize()"
-    >
-        <mat-icon class="gemini-sparkle">auto_awesome</mat-icon>
-        <span class="pill-title">Gemini</span>
-        @if (isStreaming()) {
-            <span class="pill-dot-pulse"></span>
-        }
+    <div class="gemini-minimized-pill">
+        <button
+            type="button"
+            class="pill-restore"
+            (click)="toggleMinimize()"
+            title="Restore Gemini Assistant"
+            aria-label="Restore Gemini Assistant"
+        >
+            <mat-icon class="gemini-sparkle">auto_awesome</mat-icon>
+            <span class="pill-title">Gemini</span>
+            @if (isStreaming()) {
+                <span class="pill-dot-pulse"></span>
+            }
+        </button>
         <button
             mat-icon-button
             class="pill-close-btn"
-            (click)="$event.stopPropagation(); closeSidebar.emit()"
+            (click)="closeSidebar.emit()"
             title="Close Assistant"
+            aria-label="Close Assistant"
         >
             <mat-icon>close</mat-icon>
         </button>
@@ -32,6 +34,7 @@
                 ? 'translate3d(' + position().x + 'px, ' + position().y + 'px, 0)'
                 : 'none'
         "
+        role="region"
         aria-label="Floating Gemini AI Assistant"
     >
         <!-- Grabbable Header -->
@@ -139,14 +142,19 @@
                         }
 
                         <!-- Response Actions: Insert, Replace, Copy, Regenerate -->
-                        @if (msg.role === 'model' && msg.content && !msg.isStreaming) {
+                        @if (
+                            msg.role === 'model' &&
+                            msg.id !== 'welcome' &&
+                            msg.content &&
+                            !msg.isStreaming
+                        ) {
                             <div class="message-actions">
                                 @if (canEdit()) {
                                     <button
                                         mat-button
                                         class="action-pill-btn"
                                         (click)="onInsert(msg.content)"
-                                        title="Insert into document at cursor"
+                                        title="Insert at the cursor, or append if no cursor is selected"
                                     >
                                         <mat-icon>input</mat-icon>
                                         Insert

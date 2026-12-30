@@ -1,7 +1,18 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import {
+    LucideLayoutGrid,
+    LucideList,
+    LucidePlus,
+    LucideChevronDown,
+    LucideFilePlus,
+    LucideImage,
+    LucideSearch,
+    LucideX,
+    LucideSearchX,
+    LucideFileText,
+} from '@lucide/angular';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatMenuModule } from '@angular/material/menu';
@@ -9,6 +20,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Docs } from '../../core/services/docs';
 import { Document } from '../../core/models/doc.model';
 import { DocCard } from '../../shared/doc-card/doc-card';
+import { StableMenuFocus } from '../../shared/directives/stable-menu-focus';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { appLogger } from '../../core/utils/app-logger.util';
 import { RenameDialog, RenameDialogData } from '../../shared/rename-dialog/rename-dialog';
@@ -22,6 +34,7 @@ import {
 import { MatDialog } from '@angular/material/dialog';
 import { HOME_CONSTANTS } from './home.constants';
 
+export type DocSort = 'updated' | 'created' | 'title';
 export type DocFilter = 'all' | 'owned' | 'shared';
 export type DocumentWithOwnership = Document & { isOwner: boolean };
 
@@ -30,10 +43,20 @@ export type DocumentWithOwnership = Document & { isOwner: boolean };
     standalone: true,
     imports: [
         MatButtonModule,
-        MatIconModule,
+        LucideLayoutGrid,
+        LucideList,
+        LucidePlus,
+        LucideChevronDown,
+        LucideFilePlus,
+        LucideImage,
+        LucideSearch,
+        LucideX,
+        LucideSearchX,
+        LucideFileText,
         MatProgressSpinnerModule,
         MatButtonToggleModule,
         MatMenuModule,
+        StableMenuFocus,
         MatSnackBarModule,
         DocCard,
     ],
@@ -52,6 +75,13 @@ export class Home implements OnInit {
     readonly loadError = signal<string | null>(null);
     allDocuments = signal<DocumentWithOwnership[]>([]);
     filterSig = signal<DocFilter>('all');
+    readonly search = signal('');
+    readonly sort = signal<DocSort>('updated');
+    readonly scopeCounts = computed(() => {
+        const docs = this.allDocuments();
+        const owned = docs.filter((doc) => doc.isOwner).length;
+        return { all: docs.length, owned, shared: docs.length - owned };
+    });
     viewModeSig = signal<'grid' | 'list'>('grid');
 
     constructor() {
@@ -78,16 +108,26 @@ export class Home implements OnInit {
         const docs = this.allDocuments();
         const filter = this.filterSig();
 
-        let filtered = docs;
-        if (filter === 'owned') {
-            filtered = docs.filter((d) => d.isOwner);
-        } else if (filter === 'shared') {
-            filtered = docs.filter((d) => !d.isOwner);
-        }
-
-        return filtered.sort(
-            (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-        );
+        const query = this.search().trim().toLocaleLowerCase();
+        const sort = this.sort();
+        return docs
+            .filter((doc) => {
+                const inScope =
+                    filter === 'all' || (filter === 'owned' ? doc.isOwner : !doc.isOwner);
+                const owner = doc.isOwner ? 'Me' : (doc.owner?.displayName ?? '');
+                return (
+                    inScope &&
+                    (!query ||
+                        [doc.title || 'Untitled document', owner].some((value) =>
+                            value.toLocaleLowerCase().includes(query),
+                        ))
+                );
+            })
+            .sort((a, b) => {
+                if (sort === 'title') return a.title.localeCompare(b.title);
+                const date = sort === 'created' ? 'createdAt' : 'updatedAt';
+                return new Date(b[date]).getTime() - new Date(a[date]).getTime();
+            });
     });
 
     ngOnInit(): void {

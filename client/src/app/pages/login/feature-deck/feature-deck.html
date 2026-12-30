@@ -1,0 +1,279 @@
+<div class="contents">
+    <div class="topic-index">
+        <div class="index-caption">Inside CollabDocs</div>
+        <div
+            class="topic-tabs"
+            role="tablist"
+            aria-label="Explore the workspace"
+            aria-orientation="vertical"
+        >
+            @for (topic of topics; track topic.id; let index = $index) {
+                <button
+                    type="button"
+                    #featureTab
+                    role="tab"
+                    class="topic-tab"
+                    [id]="'workspace-tab-' + topic.id"
+                    [attr.aria-controls]="'workspace-panel-' + topic.id"
+                    [attr.aria-selected]="activeTopic() === topic.id"
+                    [attr.tabindex]="activeTopic() === topic.id ? 0 : -1"
+                    (click)="selectTopic(topic.id)"
+                    (keydown)="onTopicKey($event, index)"
+                >
+                    <span class="topic-label"
+                        ><strong class="topic-title">{{ topic.title }}</strong
+                        ><small>{{ topic.summary }}</small></span
+                    >
+                    <svg lucideChevronRight class="tab-arrow" [size]="16" aria-hidden="true" />
+                </button>
+            }
+        </div>
+        <p class="index-note">
+            <span aria-hidden="true"></span> Explore without an account.<br />Your examples stay in
+            this tab.
+        </p>
+    </div>
+    <div class="feature-stage">
+        <section
+            id="workspace-panel-write"
+            role="tabpanel"
+            tabindex="0"
+            aria-labelledby="workspace-tab-write"
+            class="stage-pane write-pane"
+            [hidden]="activeTopic() !== 'write'"
+            [attr.inert]="activeTopic() !== 'write' ? '' : null"
+        >
+            <header class="stage-head">
+                <div>
+                    <span class="visual-kicker">Local collaboration</span>
+                    <h3>Two edits. One document.</h3>
+                </div>
+                <span class="stage-tag"><i></i> Local replicas</span>
+            </header>
+            <div class="stage-body sync-visual" [class.has-shared-result]="merged()">
+                <div class="sync-edits">
+                    <div class="sync-draft">
+                        <small>Your revision</small>
+                        <span class="draft-excerpt"
+                            >Meet at the <strong>{{ proposedWord() || '…' }}</strong> station.</span
+                        >
+                    </div>
+                    <span class="sync-join" aria-hidden="true">+</span>
+                    <div class="sync-draft peer-draft">
+                        <small>Coauthor's revision</small>
+                        <span class="draft-excerpt"
+                            >Meet at the station <strong>at dawn</strong>.</span
+                        >
+                    </div>
+                </div>
+                @if (merged()) {
+                    <div class="sync-proof-sheet">
+                        <small>Agreed draft</small>
+                        <strong>{{ proof() }}</strong>
+                    </div>
+                }
+                <div class="sync-result" role="status" aria-live="polite">
+                    <i aria-hidden="true"></i
+                    >{{
+                        merged()
+                            ? 'Merged in your notebook'
+                            : lineChanged()
+                              ? 'Sample line changed in notebook'
+                              : 'Two independent revisions'
+                    }}
+                </div>
+                <span class="proof-caption" role="status" aria-live="polite">
+                    @if (merged()) {
+                        {{ proof() }}
+                    } @else if (lineChanged()) {
+                        The original sample line was edited in the notebook.
+                    }
+                </span>
+            </div>
+            <footer class="stage-actions">
+                <p>Both changes are reconciled in the same real local notebook.</p>
+                <div class="action-row">
+                    <button
+                        class="proof-action"
+                        type="button"
+                        [disabled]="!canMerge()"
+                        (click)="mergeRevisions.emit()"
+                    >
+                        {{
+                            merged()
+                                ? 'Revisions merged'
+                                : mergePending()
+                                  ? 'Merging…'
+                                  : lineChanged()
+                                    ? 'Notebook was edited'
+                                    : 'Merge these revisions'
+                        }}
+                        @if (merged()) {
+                            <svg lucideCheck [size]="15" aria-hidden="true" />
+                        } @else {
+                            <svg lucideArrowUpRight [size]="15" aria-hidden="true" />
+                        }
+                    </button>
+                    <a class="feature-action" href="/login#playground" (click)="openNotebook.emit()"
+                        >Open the local notebook
+                        <svg lucideArrowUpRight [size]="15" aria-hidden="true"
+                    /></a>
+                </div>
+            </footer>
+        </section>
+        <section
+            id="workspace-panel-access"
+            role="tabpanel"
+            tabindex="0"
+            aria-labelledby="workspace-tab-access"
+            class="stage-pane access-pane"
+            [hidden]="activeTopic() !== 'access'"
+            [attr.inert]="activeTopic() !== 'access' ? '' : null"
+        >
+            <header class="stage-head">
+                <div>
+                    <span class="visual-kicker">Permission preview</span>
+                    <h3>Decide who can write.</h3>
+                </div>
+                <span class="stage-tag"><i></i> Local illustration</span>
+            </header>
+            <div class="stage-body access-preview">
+                <fieldset class="role-picker">
+                    <legend class="visual-kicker">Preview as</legend>
+                    @for (role of roles; track role.id) {
+                        <label class="role-choice">
+                            <input
+                                type="radio"
+                                name="local-workspace-role"
+                                [value]="role.id"
+                                [checked]="selectedRole() === role.id"
+                                (change)="selectedRole.set(role.id)"
+                            />
+                            <span>{{ role.label }}</span>
+                        </label>
+                    }
+                </fieldset>
+                <div class="permission-document">
+                    <div class="permission-header">
+                        <span>Field notes · Example</span
+                        ><span class="mode-label">{{
+                            roleCanEdit() ? 'Editable' : 'Read only'
+                        }}</span>
+                    </div>
+                    <label for="role-draft" class="visual-kicker">Sample document text</label>
+                    <textarea
+                        id="role-draft"
+                        maxlength="160"
+                        rows="2"
+                        [readOnly]="!roleCanEdit()"
+                        [value]="roleDraft()"
+                        spellcheck="false"
+                        (input)="updateRoleDraft($any($event.target).value)"
+                    ></textarea>
+                    <div class="capability-strip">
+                        <span><b aria-hidden="true">✓</b> Read</span>
+                        <span [class.available]="roleCanEdit()"
+                            ><b aria-hidden="true">{{ roleCanEdit() ? '✓' : '—' }}</b> Edit</span
+                        >
+                        <span [class.available]="roleCanManage()"
+                            ><b aria-hidden="true">{{ roleCanManage() ? '✓' : '—' }}</b> Manage
+                            access</span
+                        >
+                    </div>
+                </div>
+                <p class="role-description" role="status">{{ roleDescription() }}.</p>
+            </div>
+            <footer class="stage-actions">
+                <p>
+                    This separate sample changes local controls only, not any real account
+                    permissions.
+                </p>
+                <div class="action-row">
+                    <a class="feature-action" href="/login#top"
+                        >Sign in to manage actual access
+                        <svg lucideArrowUpRight [size]="15" aria-hidden="true"
+                    /></a>
+                </div>
+            </footer>
+        </section>
+        <section
+            id="workspace-panel-return"
+            role="tabpanel"
+            tabindex="0"
+            aria-labelledby="workspace-tab-return"
+            class="stage-pane return-pane"
+            [hidden]="activeTopic() !== 'return'"
+            [attr.inert]="activeTopic() !== 'return' ? '' : null"
+        >
+            <header class="stage-head">
+                <div>
+                    <span class="visual-kicker">Your workspace</span>
+                    <h3>Return to your draft.</h3>
+                </div>
+                <span class="stage-tag"><i></i> Same local notebook</span>
+            </header>
+            <div class="stage-body return-preview">
+                <div class="document-record">
+                    <div class="paper-icon" aria-hidden="true">
+                        <svg viewBox="0 0 44 56" fill="none">
+                            <path
+                                d="M4 1h23l13 13v41H4zM27 1v13h13M12 27h20M12 35h20M12 43h14"
+                                stroke="currentColor"
+                                stroke-width="1.2"
+                            />
+                        </svg>
+                    </div>
+                    <div class="record-info">
+                        <label for="workspace-draft-name" class="visual-kicker"
+                            >Name your notebook</label
+                        >
+                        <input
+                            id="workspace-draft-name"
+                            type="text"
+                            maxlength="38"
+                            autocomplete="off"
+                            spellcheck="false"
+                            [value]="documentName()"
+                            (input)="updateNotebookName($any($event.target).value)"
+                        />
+                        <span>Rename here, then open the same document.</span>
+                    </div>
+                </div>
+                <dl class="record-status">
+                    <div>
+                        <dt>Notebook</dt>
+                        <dd>{{ notebookStatus() }}</dd>
+                    </div>
+                    <div>
+                        <dt>Revisions</dt>
+                        <dd>
+                            {{
+                                merged()
+                                    ? 'Merged locally'
+                                    : lineChanged()
+                                      ? 'Sample edited'
+                                      : 'Not merged'
+                            }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Storage</dt>
+                        <dd>Local only · never saved</dd>
+                    </div>
+                </dl>
+            </div>
+            <footer class="stage-actions">
+                <p>Try your draft first. Sign in when you’re ready to work in your account.</p>
+                <div class="action-row">
+                    <a class="proof-action" href="/login#playground" (click)="openNotebook.emit()"
+                        >Open this notebook <svg lucideArrowUpRight [size]="15" aria-hidden="true"
+                    /></a>
+                    <a class="feature-action" href="/login#top"
+                        >Sign in to your workspace
+                        <svg lucideArrowUpRight [size]="15" aria-hidden="true"
+                    /></a>
+                </div>
+            </footer>
+        </section>
+    </div>
+</div>

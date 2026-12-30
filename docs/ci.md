@@ -20,17 +20,17 @@ flowchart LR
 ```
 
 - **Backend validation:** lockfile install, Prisma generation, lint, build,
-  report-validator checks, 31 required unit tests and coverage. It uploads the
+  report-validator checks, 37 required unit tests and coverage. It uploads the
   compiled backend and commit/checksum manifest.
 - **Frontend validation:** lockfile install, lint, production build, isolated
-  Angular/Vitest tests (91 required) and coverage.
+  Angular/Vitest tests (see the [required identities](../scripts/ci/baselines.json)) and coverage.
 - **PostgreSQL integration:** requires the validated backend, verifies its
   commit and checksums, applies/rechecks checked-in migrations on a disposable
-  PostgreSQL 17.12 service, and runs 28 real HTTP/WebSocket/migration-fence tests
-  and 6 durability tests. The database is never a production service.
+  PostgreSQL 17.12 service, and runs 30 real HTTP/WebSocket/migration-fence tests
+  and 8 durability tests. The database is never a production service.
 - **Browser end-to-end:** requires the exact validated backend artifact, a
   separate disposable PostgreSQL 17.12 service, an optimized Angular E2E build
-  and actual Playwright Chromium. All five browser journeys must run and pass;
+  and actual Playwright Chromium. Every [required browser journey](../scripts/ci/browser-report.py) must run and pass;
   see the [browser guide](browser-e2e.md).
 - **Dependency advisories:** reports production dependency advisories for both
   lockfiles, independently. Advisory severity is informational, not a
@@ -53,8 +53,7 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The 156 unit/component/integration tests and five required real browser
-journeys give 161 product tests. The Python report validators have 19 additional
+The live [Actions quality summary](../.github/workflows) reports the exact product total for each commit; the browser manifest and suite baselines are enforced independently. The Python report validators have 19 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
 and four explicit native branch-floor controls). They are not product tests.
 
@@ -68,11 +67,17 @@ denominator; durability increase reflects artifact hygiene, not new behavior:
 
 | Suite | Tests | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Backend Jest TS unit | 31 | 13.71% | 10.15% | 13.95% | 13.70% |
-| Angular Vitest TS | 91 | 63.63% | 59.75% | 54.58% | 64.15% |
-| PostgreSQL HTTP/socket/fence compiled JS | 28 | n/a | 64.67%* | 88.92% | 87.77% |
-| PostgreSQL durability compiled JS | 6 | n/a | 54.44% | 60.93% | 59.97% |
-| Playwright real Chromium journeys | 5 | n/a | n/a | n/a | n/a |
+| Backend Jest TS unit | 37 | 18.29% | 15.28% | 16.44% | 18.29% |
+| Angular Vitest TS | 167 | 78.34% | 72.13% | 75.04% | 79.84% |
+| PostgreSQL HTTP/socket/fence compiled JS | 30 | n/a | 65.31%* | 89.02% | 87.88% |
+| PostgreSQL durability compiled JS | 8 | n/a | 56.66%* | 61.52% | 60.68% |
+| Playwright real Chromium journeys | 29 | n/a | n/a | n/a | n/a |
+
+The authenticated workspace integration retains the independently reviewed foundation, secondary surfaces and drafting desk. The complete local frontend report measured the integrated workspace floors; that hosted gate revalidated all 269 required product test identities. The first integrated hosted run correctly failed when Material’s deferred initial menu focus stole focus from the next dashboard radio control. The scoped menu lifecycle fix prevents a closed panel from receiving focus, adding one required lifecycle unit and strengthening the original Chromium journey without weakening its assertions or any coverage floor. A second hosted run found that a fast rejected permission mutation could re-enable the select before its transparent exiting backdrop detached. The real pointer trace identified the intercepted retry. The scoped SharePanel settlement barrier waits for that exact overlay to disconnect, adds one required unit and strengthens the existing responsive sharing journey. No test retry, deadline or previous floor was relaxed.
+
+The neutral Ink dark-theme follow-up adds the standalone native workspace feature deck, authentic local notebook state and contrast-checked achromatic workspace surfaces. The complete local frontend report covered 2669/3407 statements, 1416/1963 branches, 508/677 functions and 2344/2936 lines. Every minimum measured ratio increased, all 166 previous frontend identities remain mandatory alongside one new component identity, and the added real Chromium keyboard/touch scenario raises the browser inventory to 29 (271 required product identities overall, plus the independent 19 validator tests). The original sign-in and focus, actual share permission retry, and guest wheel/keyboard and local merge scenarios pass in targeted Chromium. Light guest geometry and pixels remain unchanged in actual 1440 and 390 captures. The editor canvas and toolbar are outside this palette change.
+
+The subsequent interaction polish retains all 271 exact scenario identities and all 19 validators. The prior mobile toolbar assertion purposefully changes from the old New/view grouping to title/New and sort/view alignment, while adding an actual first-visible-card position, 44px hit targets, stable ownership-radio geometry, and unclipped unread-badge bounds at 320/390. Existing actual menu, share role settlement, document authorization, profile acknowledgement, and local Yjs tests remain required. Strengthened Chromium checks measure both-theme hover/press contrast without layout shift, the compact contextual card action inside its full target, account menu focus restoration, native feature cards and gradient-stop contrast in both themes, paired invitation and drafting controls, and a consistent profile gutter/single keyboard focus outline. No backend, dependency, editor-canvas or toolbar source changes; the original guest hero and idle notebook remain pixel-identical in actual captures. See [workspace design system](workspace-design.md) and [browser journeys](browser-e2e.md).
 
 The post-migration follow-ups were combined against main `680de9c8` and the exact
 coverage counters remeasured twice on disposable PG17.12/Node24.24.0. All 140
@@ -83,6 +88,42 @@ caused duplicate or missing application. Workspace now makes a single Yjs
 transaction and uses the existing ACK/replay transport; no references remain.
 `socket-factory.ts` is newly included. All other source files remain covered by
 the manifest. The subsequent process-health alias change ([#46](https://github.com/Chhatarapati-Chandril/collab-docs/issues/46)) adds four unit cases and a real PostgreSQL transport-observer regression. Two independent complete backend runs on Node 24.24.0 and PostgreSQL 17.12 matched exact counters; preserved all 156 previous product identities and every coverage source and ratio floor, raising backend floors as measured. Frontend and browser inventories remain unchanged.
+
+The modernization integration combines six individually reviewed candidates on main
+`4364e606`: server admission, client realtime, workspace UX, mobile sharing,
+editor workspace, and native print preview. It retains all candidate test/source
+identities and the strongest existing ratio of every metric (including the
+native integration covered-count minimum). Browser manifests are the union of
+the distinct exact scenario names; the validation fixture derives the required
+count from that manifest. Two identical complete combined Angular and backend measurements raise the frontend
+floors from actual observations rather than averaging separate branch counters.
+Native durability V8 reported 412/735 once versus inherited 413/736 because an
+incidental already-evicted cleanup branch disappeared. Rather than lower the
+floor, we added explicit repeat-cleanup idempotency and a real PostgreSQL
+authorization-outage checkpoint and replay regression. Both final PG runs
+reported 422/744 durability branches, 3215/5298 lines and 243/395 functions.
+The first remote [combined CI run](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52515575288)
+also passed all eight durability cases but reported 421/743 native branches.
+All 85 per-file durability coverage rows were identical except
+`collab.service.js` branch percentage (67.16% vs 66.67%); line/function
+coverage, uncovered ranges and aggregate lines/functions were identical.
+Earlier exact local LCOV comparison isolated a variable covered branch at
+the already-evicted cleanup return; explicit idempotency and outage tests remain.
+The current durability gate requires **both ≥421 covered counters and ≥421/743
+(56.66%)**, above the inherited #50 floor 413/736 (56.11%). This calibration
+records the worst observed environment, not a skipped test or broad tolerance.
+The twelve distinct Chromium cases ran successfully against the combined runtime.
+
+The final modernization follow-ups retain every stage-one identity and layer
+notification recovery, touch-first dashboard and editor controls, compact desktop
+editor and workspace layout, and responsive login with a local interactive demo.
+The intermediate calibrated stage-one run passed all backend and PostgreSQL
+tests but failed the older workspace keyboard-focus assertion when that page
+was inactive. The final workspace journey preserves the original focus-return
+requirement in an explicit active desktop context and uses separately
+authenticated touch contexts for stronger touch and mobile assertions; this
+supersedes the obsolete intermediate case without skipping a regression.
+The stage-two foundation gate required seventeen distinct Chromium scenarios; the guest studio raises this to twenty-four.
 
 These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
@@ -101,7 +142,7 @@ previously required **both ≥687 covered counters and ≥687/1071 (64.15%)**,
 the worst genuine measured ratio, still above the earlier 576/933 ratio.
 Dropping even one covered counter fails even with a better ratio; 687/1072
 also fails. This is not a general tolerance or a retry-to-green policy. No
-other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; the current gate requires both ≥701 covered counters and ≥701/1084 (64.67%).
+other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; that gate required both ≥701 covered counters and ≥701/1084 (64.67%). The realtime admission refactor measured 721/1104 in two independent real PostgreSQL runs; the current floor requires ≥721 covered counters and ≥721/1104 (65.31%).
 
 Add coverage and raise the baseline when coverage improves; a source/test
 rename or deliberate scope change requires explicit reviewed baseline changes
@@ -110,7 +151,7 @@ failing build.
 
 ### Frontend critical-path inventory
 
-The 91 Angular/Vitest cases include all 79 prior tests plus 12 cross-tab AI, handshake, dashboard/notification failure and validation-message regressions.
+The 144 Angular/Vitest cases retain all 128 stage-one identities and add 16 cases across notification reconnect/state recovery, touch and short-window formatting, and safe local login demo/Google sign-in behavior. Existing workspace discovery, sharing, realtime, outline, AI and print snapshot regressions remain mandatory. See [workspace UX research](workspace-ux-research.md), [editor workspace](editor-workspace-ux.md), [realtime admission](realtime-admission.md) and [native print preview](print-preview.md).
 TestBed uses actual Angular services, HTTP interceptors, signal-backed components,
 templates, and Yjs documents; only transport/external I/O or dialog boundaries
 are controlled. No real Google verification, Gemini request, or production data
@@ -155,11 +196,11 @@ handling remain separate checks; no claim of complete coverage.
 
 ### Backend critical-path inventory
 
-31 backend JWT, authorization matrix/validation/error redaction, AI prompt,
-nightly sweeper and health probe unit cases; 28 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
+37 backend JWT, authorization matrix/validation/error redaction, AI prompt,
+nightly sweeper, health probe and admission unit cases; 30 genuine HTTP/WebSocket/Prisma/PostgreSQL scenarios (including
 refresh/profile, owner-only permissions, notification recipient isolation,
 Yjs convergence, deletion persistence, awareness isolation, malformed update
-recovery, access revocation, AI SSE and migration-fence behavior); six checkpoint
+recovery, access revocation, AI SSE, pending admission authorization and migration-fence behavior); eight checkpoint
 and durability cases. See [backend test guide](../server/test/README.md). Local
 negative controls detected a removed recipient filter, an awareness broadcast
 leaking across rooms, and dropped delete-only Yjs persistence updates. Original
@@ -170,6 +211,8 @@ sessions and read notifications older than seven days except unresolved
 access requests, preserving valid sessions, unread, recent and pending records.
 
 The actual PostgreSQL transport observer failed on the exact prior backend: the first legacy health GET opened one database TCP connection and sent 89 bytes (from zero). The fixed normal and fenced boots send zero new bytes/connections for repeated GET/HEAD liveness; explicit readiness produces real traffic and returns DB down 503 after only the loopback proxy is stopped. This protects Neon against legacy recurring probes, not against real document traffic or deliberate readiness checks.
+
+The realtime admission refactor adds six unit, two real Socket.IO/PostgreSQL cases and one checkpoint durability case. Two complete local PG runs matched exact counters; the admission barrier verifies that no early traffic or invalid ACK escapes while final authorization is pending. See [realtime lifecycle](realtime-admission.md) for the architecture and negative control. Every prior test/source identity and ratio floor remains mandatory.
 
 ## Reproduce locally
 
@@ -266,3 +309,5 @@ allow administrator bypass if the desired policy is strict for everyone. These
 are repository settings, not enforced by this workflow itself. The hardening
 PR does not modify branch protection. Test the rule on a PR before relying on it;
 require workflow-file review to prevent changing the gate itself.
+
+The final guest studio integration adds seven mandatory Angular identities and seven Chromium journeys to the verified stage-two foundation. Its actual merged coverage raises every frontend floor; all prior tests and source identities remain mandatory. See [guest writing studio](login-playground.md).

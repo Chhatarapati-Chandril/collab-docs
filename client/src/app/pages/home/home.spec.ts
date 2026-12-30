@@ -130,14 +130,24 @@ describe('Rendered document dashboard', () => {
         refresh();
         await render();
         expect(titles()).toEqual(['Shared document', 'My document']);
-        expect(host.textContent).toContain('Viewer');
+        expect(host.querySelector('.doc-meta')?.textContent).toContain('Edited');
+        expect(host.querySelector('.card-strip')?.textContent).not.toMatch(
+            /Viewer|Owner|Shared by|Owned by/,
+        );
         toggle('Owned by me');
         fixture.detectChanges();
         expect(titles()).toEqual(['My document']);
         toggle('Shared with me');
         fixture.detectChanges();
         expect(titles()).toEqual(['Shared document']);
-        host.querySelector<HTMLElement>('.doc-card-grid')!.click();
+        host.querySelector<HTMLButtonElement>('.document-actions')!.click();
+        await render();
+        const actions = Array.from(document.body.querySelectorAll('[role="menuitem"]'), (el) =>
+            el.textContent?.trim(),
+        );
+        expect(actions).toHaveLength(1);
+        expect(actions[0]).toContain('Make a copy');
+        host.querySelector<HTMLElement>('.document-open')!.click();
         expect(navigate).toHaveBeenCalledExactlyOnceWith(['/editor', 'shared']);
     });
     it('renders the appropriate shared empty state and persists list mode', async () => {
@@ -151,6 +161,51 @@ describe('Rendered document dashboard', () => {
         fixture.detectChanges();
         expect(host.querySelector('.doc-list')).not.toBeNull();
         expect(localStorage.getItem(HOME_CONSTANTS.viewModeKey)).toBe('list');
+    });
+    it('searches title and owner within scope, distinguishes no matches and keeps source order immutable when sorting', async () => {
+        refresh([owned], [shared]);
+        await render();
+        const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+        const sort = host.querySelector<HTMLSelectElement>('select')!;
+        search.value = '  OTHER USER ';
+        search.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(titles()).toEqual(['Shared document']);
+        toggle('Owned by me');
+        fixture.detectChanges();
+        expect(titles()).toEqual([]);
+        expect(host.textContent).toContain('No matching documents');
+        expect(host.textContent).not.toContain(HOME_CONSTANTS.emptyStateAll);
+        toggle('All');
+        host.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!.click();
+        sort.value = 'title';
+        sort.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(titles()).toEqual(['My document', 'Shared document']);
+        sort.value = 'created';
+        sort.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(titles()).toEqual(['My document', 'Shared document']);
+        sort.value = 'updated';
+        sort.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(titles()).toEqual(['Shared document', 'My document']);
+        expect(fixture.componentInstance.allDocuments().map((doc) => doc.id)).toEqual([
+            'owned',
+            'shared',
+        ]);
+        expect(host.querySelector('.result-count')?.textContent).toContain('2 of 2');
+    });
+    it('does not open a document from action menu keyboard events', async () => {
+        refresh();
+        await render();
+        const menu = host.querySelector<HTMLButtonElement>('.document-actions')!;
+        const open = host.querySelector<HTMLButtonElement>('.document-open')!;
+        expect(menu.closest('.document-open')).toBeNull();
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        expect(navigate).not.toHaveBeenCalled();
+        open.click();
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/editor', 'shared']);
     });
     it('navigates only after successful blank creation and surfaces creation failure', async () => {
         refresh();

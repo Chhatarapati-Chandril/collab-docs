@@ -1,0 +1,62 @@
+@mixin rules {
+    @media (max-width: 620px) {
+        .doc-title {
+            white-space: normal;
+        }
+        .card-strip {
+            padding: 12px;
+        }
+        .card-preview {
+            aspect-ratio: auto;
+            height: clamp(96px, 32vw, 136px);
+        }
+        .doc-watermark {
+            font-size: 24px;
+            width: 44px;
+            height: 56px;
+        }
+        .doc-card-grid .document-actions {
+            top: 6px;
+            right: 6px;
+        }
+        .doc-meta {
+            align-items: flex-start;
+        }
+        .doc-meta span {
+            min-width: 0;
+        }
+        .doc-card-list {
+            padding: 0 8px;
+            gap: 4px;
+            .document-open {
+                grid-template-columns: 38px minmax(0, 1fr);
+                gap: 5px 8px;
+            }
+        }
+        .list-avatar {
+            width: 38px;
+            height: 38px;
+            grid-row: span 2;
+            align-self: start;
+        }
+        .list-dates {
+            grid-column: 2;
+        }
+    }
+
+    @media (min-width: 380px) and (max-width: 620px) {
+        .card-preview {
+            height: auto;
+            aspect-ratio: 1.7;
+        }
+        .doc-watermark {
+            font-size: 24px;
+        }
+        // Keep the edited date aligned across short and long titles in a row.
+        // Do not clamp titles: touch users can read the complete document name.
+        .doc-card-grid .doc-meta {
+            margin-block-start: auto;
+            min-block-size: 2lh;
+        }
+    }
+}

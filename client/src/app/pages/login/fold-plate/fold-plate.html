@@ -1,0 +1,218 @@
+<figure
+    [class.merged]="proof() === expected()"
+    [class.fanned]="destination() >= 56"
+    [class.idle-motion]="canDrift()"
+    [class.motion-paused]="motionPaused()"
+    aria-label="A working document: A walk without a map"
+>
+    <div class="frame">
+        <svg
+            class="sculpture"
+            viewBox="0 0 891 730"
+            role="group"
+            aria-label="Two local draft versions of A walk without a map."
+        >
+            @for (leaf of leaves(); track leaf.id) {
+                <g [attr.data-sheet]="leaf.id" [attr.transform]="leaf.pose">
+                    <g class="page-drift">
+                        <image
+                            [attr.href]="
+                                leaf.id === 0 ? '/studio/draft-a.webp' : '/studio/draft-b.webp'
+                            "
+                            width="891"
+                            height="730"
+                            aria-hidden="true"
+                        />
+                        @if (leaf.id === 0) {
+                            <g transform="matrix(0.96204 0.11800 -0.12118 0.98592 89.93 11.26)">
+                                <foreignObject x="0" y="0" width="500" height="600">
+                                    <article
+                                        class="page-copy rear-copy"
+                                        aria-label="Your local draft"
+                                    >
+                                        <header><span class="tiny-mark"></span>Your draft</header>
+                                        <p class="draft-place">Field notes</p>
+                                        <div class="pending-copy">
+                                            <p class="edit-tag">Type a word</p>
+                                            <p class="revision-sentence">
+                                                <label for="author-word">Meet at the </label>
+                                                <input
+                                                    id="author-word"
+                                                    maxlength="18"
+                                                    type="text"
+                                                    class="word"
+                                                    aria-label="Your proposed word"
+                                                    autocomplete="off"
+                                                    spellcheck="false"
+                                                    [disabled]="
+                                                        loading() ||
+                                                        proof() !== words.original ||
+                                                        open() < 45
+                                                    "
+                                                    [style.width.ch]="wordMeasure()"
+                                                    [value]="term()"
+                                                    (input)="amend.emit($any($event.target).value)"
+                                                />
+                                                <span class="mobile-render-word">{{
+                                                    term().trim() || '…'
+                                                }}</span>
+                                                station.
+                                            </p>
+                                        </div>
+                                    </article>
+                                </foreignObject>
+                            </g>
+                        } @else {
+                            <g transform="matrix(0.95454 -0.16812 0.17267 0.97823 299.87 133.37)">
+                                <foreignObject x="0" y="0" width="500" height="600">
+                                    <article
+                                        class="page-copy front-copy"
+                                        aria-label="Coauthor's local draft"
+                                    >
+                                        <header>
+                                            <span class="tiny-mark"></span
+                                            >{{
+                                                proof() === expected()
+                                                    ? 'Merged document'
+                                                    : 'Coauthor’s draft'
+                                            }}
+                                        </header>
+                                        <p class="folio-kicker">Field notes</p>
+                                        <h3>A walk without<br />a map.</h3>
+                                        <p class="subtitle">Field notes from a slow Saturday.</p>
+                                        <div class="proof-line">
+                                            Meet at the
+                                            @if (proof() === expected()) {
+                                                <span class="mark-a">{{ term().trim() }}</span>
+                                            }
+                                            station<span class="mark-b"> at dawn</span>.
+                                            <small>Coauthor</small>
+                                        </div>
+                                        <p class="body-copy">
+                                            Follow the smell of coffee, not the blue dot. Leave room
+                                            in the plan for a wrong turn.
+                                        </p>
+                                        <footer>
+                                            CollabDocs<span class="working-name">{{
+                                                (name().trim() || 'Untitled document').slice(0, 24)
+                                            }}</span>
+                                        </footer>
+                                    </article>
+                                </foreignObject>
+                            </g>
+                        }
+                    </g>
+                </g>
+            }
+        </svg>
+    </div>
+    <figcaption>
+        <label class="mobile-proposal" for="phone-word"
+            >Your word<input
+                id="phone-word"
+                type="text"
+                maxlength="18"
+                aria-label="Your proposed word"
+                spellcheck="false"
+                autocomplete="off"
+                [disabled]="loading() || proof() !== words.original"
+                [value]="term()"
+                (input)="amend.emit($any($event.target).value)"
+        /></label>
+        <div class="proof-control">
+            <button
+                type="button"
+                class="merge"
+                (click)="merge.emit()"
+                [disabled]="
+                    loading() ||
+                    !term().trim() ||
+                    proof() === expected() ||
+                    proof() === words.changed
+                "
+            >
+                <svg
+                    class="merge-sign"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 18 18"
+                    aria-hidden="true"
+                >
+                    <path
+                        [attr.d]="
+                            proof() === expected()
+                                ? 'M2.7 9.4 7 13l8.3-8.3'
+                                : 'M3.2 14.8 14 4M4.1 4H14v9.9'
+                        "
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.65"
+                    />
+                </svg>
+                {{
+                    loading()
+                        ? 'Opening the document…'
+                        : proof() === expected()
+                          ? 'Two edits merged'
+                          : 'Merge two edits'
+                }}
+            </button>
+            <span class="explain" aria-live="polite">{{
+                proof() === words.changed
+                    ? 'Reset the notebook to restore this sample.'
+                    : proof() === expected()
+                      ? 'The notebook below has the same line.'
+                      : 'Edit the underlined word. Both drafts stay local.'
+            }}</span>
+        </div>
+        <div class="fold-control">
+            <button
+                type="button"
+                class="fold-action"
+                [attr.aria-label]="
+                    destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'
+                "
+                [title]="destination() >= 56 ? 'Close the paper fold' : 'Open the paper fold'"
+                (click)="turn()"
+            >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path
+                        d="M3 5.5 10 3l7 2.5v11L10 14l-7 2.5Zm7-2.5v11"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.4"
+                        stroke-linejoin="round"
+                    />
+                </svg>
+            </button>
+            <button
+                type="button"
+                class="motion-action"
+                [attr.aria-label]="motionPaused() ? 'Resume page motion' : 'Pause page motion'"
+                [title]="motionPaused() ? 'Resume page motion' : 'Pause page motion'"
+                [disabled]="destination() < 56 || proof() === expected()"
+                (click)="toggleMotion()"
+            >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                    @if (motionPaused()) {
+                        <path
+                            d="M7 4.5 15 10 7 15.5Z"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.4"
+                            stroke-linejoin="round"
+                        />
+                    } @else {
+                        <path
+                            d="M7.5 5v10m5-10v10"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            stroke-linecap="round"
+                        />
+                    }
+                </svg>
+            </button>
+        </div>
+    </figcaption>
+</figure>

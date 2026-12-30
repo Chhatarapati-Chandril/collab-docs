@@ -1,7 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { MatListModule } from '@angular/material/list';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
+import { LucideBell, LucideBellRing, LucideCheckCheck } from '@lucide/angular';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Notifications as NotificationsService } from '../../core/services/notifications';
 import { Share } from '../../core/services/share';
@@ -11,7 +11,7 @@ import { NOTIFICATIONS_CONSTANTS } from './notifications.constants';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { RouterLink } from '@angular/router';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time.pipe';
-import { getColorForUser, getInitial } from '../../shared/utils/avatar.util';
+import { getAvatarColors, getColorForUser, getInitial } from '../../shared/utils/avatar.util';
 
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -22,9 +22,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
     selector: 'app-notifications',
     standalone: true,
     imports: [
-        MatListModule,
+        MatButtonToggleModule,
         MatButtonModule,
-        MatIconModule,
+        LucideBell,
+        LucideBellRing,
+        LucideCheckCheck,
         MatProgressSpinnerModule,
         MatSelectModule,
         MatFormFieldModule,
@@ -41,12 +43,39 @@ export class Notifications implements OnInit {
 
     readonly CONSTANTS = NOTIFICATIONS_CONSTANTS;
     readonly getColorForUser = getColorForUser;
+    readonly getAvatarColors = getAvatarColors;
     readonly getInitial = getInitial;
 
     readonly notifications = signal<AppNotification[]>([]);
     readonly isLoading = signal(true);
     readonly error = signal<string | null>(null);
     readonly unreadCount = this.notificationsService.unreadCount;
+    readonly filter = signal<'all' | 'unread' | 'pending'>('all');
+    readonly pendingRead = signal<ReadonlySet<string>>(new Set());
+    readonly pendingResolution = signal<ReadonlySet<string>>(new Set());
+    readonly counts = computed(() => {
+        const notifications = this.notifications();
+        return {
+            all: notifications.length,
+            unread: notifications.filter((n) => !n.isRead).length,
+            pending: notifications.filter((n) => this.needsResponse(n)).length,
+        };
+    });
+    readonly visibleNotifications = computed(() =>
+        this.notifications().filter(
+            (n) =>
+                this.filter() === 'all' ||
+                (this.filter() === 'unread' ? !n.isRead : this.needsResponse(n)),
+        ),
+    );
+    needsResponse(notification: AppNotification): boolean {
+        return (
+            notification.type === 'ACCESS_REQUEST' &&
+            !notification._resolved &&
+            !notification.meta?.resolvedAction
+        );
+    }
+
     readonly grantedPermissions = signal<Record<string, string>>({});
     readonly needsPermission = signal<boolean>(
         'Notification' in window && Notification.permission === 'default',
@@ -54,8 +83,18 @@ export class Notifications implements OnInit {
 
     constructor() {
         this.notificationsService.newNotification$.pipe(takeUntilDestroyed()).subscribe((notif) => {
-            this.notifications.update((list) => [notif, ...list]);
+            this.notifications.update((list) =>
+                list.some((entry) => entry.id === notif.id)
+                    ? list
+                    : [this.normalizeNotification(notif), ...list],
+            );
         });
+        this.notificationsService.recoveredNotifications$
+            .pipe(takeUntilDestroyed())
+            .subscribe((snapshot) => {
+                this.applySnapshot(snapshot);
+                this.error.set(null);
+            });
     }
 
     async requestPermission() {
@@ -74,23 +113,7 @@ export class Notifications implements OnInit {
         try {
             const data = await this.notificationsService.getNotifications();
 
-            // Map backend resolved state to UI properties
-            const mappedData = data.map((n) => {
-                if (n.type === 'ACCESS_REQUEST' && n.meta?.resolvedAction) {
-                    const actionText =
-                        n.meta.resolvedAction === 'APPROVE'
-                            ? `Approved as ${n.meta.resolvedPermission || 'VIEWER'}`
-                            : 'Denied';
-                    return {
-                        ...n,
-                        _resolved: true,
-                        _resolvedText: actionText,
-                    };
-                }
-                return n;
-            });
-
-            this.notifications.set(mappedData);
+            this.applySnapshot(data);
         } catch (err) {
             this.error.set(extractErrorMessage(err, this.CONSTANTS.errorFetching));
         } finally {
@@ -98,8 +121,44 @@ export class Notifications implements OnInit {
         }
     }
 
+    private applySnapshot(data: AppNotification[]): void {
+        const previous = new Map(
+            this.notifications().map((notification) => [notification.id, notification]),
+        );
+        this.notifications.set(
+            data.map((notification) =>
+                this.normalizeNotification(notification, previous.get(notification.id)),
+            ),
+        );
+    }
+
+    private normalizeNotification(
+        notification: AppNotification,
+        previous?: AppNotification,
+    ): AppNotification {
+        // Read and access-request resolution are one-way acknowledgements.
+        // A list captured just before the user resolves or reads an item must
+        // never re-enable that action in the mounted page.
+        const normalized = previous?.isRead ? { ...notification, isRead: true } : notification;
+        if (normalized.type !== 'ACCESS_REQUEST') return normalized;
+        if (normalized.meta?.resolvedAction) {
+            return {
+                ...normalized,
+                _resolved: true,
+                _resolvedText:
+                    normalized.meta.resolvedAction === 'APPROVE'
+                        ? `Approved as ${normalized.meta.resolvedPermission || 'VIEWER'}`
+                        : 'Denied',
+            };
+        }
+        return previous?._resolved
+            ? { ...normalized, _resolved: true, _resolvedText: previous._resolvedText }
+            : normalized;
+    }
+
     async markAsRead(notification: AppNotification) {
-        if (notification.isRead) return;
+        if (notification.isRead || this.pendingRead().has(notification.id)) return;
+        this.pendingRead.update((ids) => new Set([...ids, notification.id]));
 
         try {
             await this.notificationsService.markAsRead(notification.id);
@@ -108,6 +167,10 @@ export class Notifications implements OnInit {
             );
         } catch (err) {
             this.notifier.showError(extractErrorMessage(err, this.CONSTANTS.errorAction));
+        } finally {
+            this.pendingRead.update(
+                (ids) => new Set([...ids].filter((id) => id !== notification.id)),
+            );
         }
     }
 
@@ -124,7 +187,9 @@ export class Notifications implements OnInit {
     }
 
     async resolveRequest(notification: AppNotification, action: 'APPROVE' | 'DENY') {
-        if (notification._resolved) return;
+        if (!this.needsResponse(notification) || this.pendingResolution().has(notification.id))
+            return;
+        this.pendingResolution.update((ids) => new Set([...ids, notification.id]));
 
         try {
             const grantedPermission = this.getGrantedPermission(notification);
@@ -151,11 +216,15 @@ export class Notifications implements OnInit {
             );
 
             // Still mark as read so the unread count drops
-            if (!notification.isRead) {
-                this.markAsRead(notification);
+            if (!this.notifications().find((n) => n.id === notification.id)?.isRead) {
+                void this.markAsRead(notification);
             }
         } catch (err) {
             this.notifier.showError(extractErrorMessage(err, this.CONSTANTS.errorAction));
+        } finally {
+            this.pendingResolution.update(
+                (ids) => new Set([...ids].filter((id) => id !== notification.id)),
+            );
         }
     }
 }

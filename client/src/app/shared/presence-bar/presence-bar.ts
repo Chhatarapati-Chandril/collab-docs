@@ -2,12 +2,13 @@ import { Component, OnDestroy, computed, effect, inject, signal } from '@angular
 import { Awareness } from 'y-protocols/awareness';
 import { Collab } from '../../core/services/collab';
 import { PRESENCE_BAR_CONSTANTS } from './presence-bar.constants';
-import { getInitial } from '../utils/avatar.util';
+import { getAvatarColors, getInitial } from '../utils/avatar.util';
 
 export interface PresenceUser {
     clientId: number;
     name: string;
     color: string;
+    textColor: string;
     initials: string;
     isAnonymous: boolean;
     avatarEmoji: string | null;
@@ -88,10 +89,12 @@ export class PresenceBar implements OnDestroy {
                 const name = user.name ?? PRESENCE_BAR_CONSTANTS.anonName;
                 const isAnonymous = user.isAnonymous ?? false;
                 const avatarEmoji = isAnonymous ? (user.avatarEmoji ?? null) : null;
+                const colors = getAvatarColors(user.color);
                 entries.push({
                     clientId,
                     name,
-                    color: user.color ?? '#9e9e9e',
+                    color: colors.background,
+                    textColor: colors.foreground,
                     initials: getInitial(name),
                     isAnonymous,
                     avatarEmoji,

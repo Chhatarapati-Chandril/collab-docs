@@ -8,7 +8,7 @@
 
 A collaborative document workspace with real-time rich-text editing, granular access control, live presence, and an integrated AI writing assistant.
 
-[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md)
+[**Try CollabDocs →**](https://collab-docss.vercel.app/) · [Architecture](#architecture) · [Local development](#local-development) · [**Engineering handbook**](docs/engineering-handbook.md) · [Workspace UX research](docs/workspace-ux-research.md) · [Workspace design system](docs/workspace-design.md) · [Editor workspace](docs/editor-workspace-ux.md) · [Realtime lifecycle](docs/realtime-admission.md)
 
 ![Angular 22](https://img.shields.io/badge/Angular-22-DD0031?logo=angular&logoColor=white) ![NestJS 11](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white) ![Yjs](https://img.shields.io/badge/Yjs-CRDT-4A90D9) ![License: proprietary](https://img.shields.io/badge/license-proprietary-lightgrey)
 
@@ -17,7 +17,7 @@ A collaborative document workspace with real-time rich-text editing, granular ac
 
 [Pull requests & checks](https://github.com/Chhatarapati-Chandril/collab-docs/pulls) · [CI runs & reports](https://github.com/Chhatarapati-Chandril/collab-docs/actions) · [Issue tracker](https://github.com/Chhatarapati-Chandril/collab-docs/issues) · [Deployment verification](docs/deployed-verification.md)
 
-<sub>Badges describe workflow runs, not real-time uptime or deployed revisions. Main CI has no status until its first run; see the handbook to verify a release.</sub>
+<sub>Badges describe workflow runs, not real-time uptime or deployed revisions. Capabilities describe repository code; see the handbook to verify what is deployed.</sub>
 
 </div>
 
@@ -36,10 +36,12 @@ Instead of sending entire documents on every keystroke or relying on last-write-
 | **Collaborative editing** | Edit rich text simultaneously with other authorized collaborators using Quill and Yjs. |
 | **Live presence** | See collaborators, cursor positions, and optional anonymous display identities. |
 | **Sharing and permissions** | Grant access to registered users by email, configure link access, or approve and deny access requests. |
-| **Document management** | Create, rename, duplicate, delete, and export documents as PDFs. |
+| **Document management** | Search and sort documents; create, rename, duplicate, or delete from responsive grid/list views. |
+| **Writing workspace** | Switch local paper/wide views, navigate the outline, use responsive formatting controls and preserve collaborative undo/redo. [Native A4 print preview](docs/print-preview.md) is read-only and independent of the existing PDF export; the live editor remains continuous. |
 | **AI writing assistance** | Generate, summarize, rewrite, translate, or discuss document text with Gemini, including streamed responses. |
 | **Document covers** | Choose built-in templates or upload custom covers through Cloudinary. |
-| **Identity and notifications** | Sign in with Google, maintain sessions with JWTs, and receive in-app permission and access notifications. |
+| **Identity and notifications** | Sign in with Google, maintain sessions with JWTs, and recover missed in-app access notifications after reconnect. |
+| **Guest writing studio** | Try the [guest studio](docs/login-playground.md) without signing in: edit two manuscript drafts, merge their independent Yjs updates, and continue writing in the same editable notebook. Local replicas remain in browser memory; guest text is never persisted or sent to the live collaboration service. |
 
 ## Architecture
 
@@ -79,9 +81,9 @@ flowchart LR
 ### Collaborative session lifecycle
 
 1. A signed-in client connects to the `/docs` Socket.IO namespace with its access token and document ID.
-2. The gateway authenticates the token, resolves document access, joins the document room, and sends the current Yjs state and session role.
-3. Quill binds to a local Yjs document. Local binary updates flow through the gateway, which rejects updates from viewer sessions and broadcasts accepted updates to room peers.
-4. Yjs awareness messages carry cursor and presence information independently of persisted document data.
+2. The gateway authenticates the token and checks document access. Hydration pins the active Yjs instance while the socket remains outside the room; final permission verification precedes admission and initial state/session synchronization.
+3. Quill binds to the local Yjs document. Each write is re-authorized; accepted updates are relayed to admitted peers. An acknowledgement confirms acceptance into active state, not a durable database save. An authorized reconnect resynchronizes and replays pending edits.
+4. Yjs awareness carries ephemeral cursor/presence separately from persisted data. Notification sockets recover missed durable items through an authorized list refresh.
 5. While a document is active, the backend checks every 15 seconds for unsaved edits. Checkpoints serialize per document; a final flush completes before eviction or graceful shutdown. An unchanged document does not write a snapshot.
 
 ### Permission model
@@ -92,7 +94,7 @@ flowchart LR
 | `EDITOR` | Yes | Yes | No |
 | `VIEWER` | Yes | No | No |
 
-The current document owner takes precedence, followed by a specific user grant and then the configured link-access role. Link access still requires authentication. Explicit revocation sends an access-revoked event and disconnects affected document sockets.
+The current document owner takes precedence, followed by a specific user grant and then the configured link-access role. Link access still requires authentication. Effective role changes refresh active sessions; explicit revocation disconnects affected document sockets. Temporary authorization lookup failure fails closed without being treated as permanent revocation.
 
 ### Persistence model
 
@@ -272,7 +274,7 @@ npm run build --prefix client       # Production Angular build
 | Backend unit tests | Authentication, permission rules, error redaction, hashing and AI prompt contracts | `npm test --prefix server -- --runInBand` |
 | Angular component tests | Angular components and services: auth, dashboard, editor, sharing, notifications, recovery and AI | `npm test --prefix client -- --watch=false` |
 | PostgreSQL integration | Auth, token rotation/logout, document CRUD and roles, sharing, access requests, notifications, real Socket.IO/Yjs traffic and snapshot persistence | See the [isolated database setup](server/test/README.md). |
-| Browser E2E | Actual Chromium: protected route, editor persistence and two-user collaboration with a live role change | See the [Chromium guide](docs/browser-e2e.md). |
+| Browser E2E | Actual Chromium: protected route, editor persistence, concurrent editing/reconnect and permissions, desktop/touch layout, AI, print and local demo | See the [Chromium guide](docs/browser-e2e.md). |
 
 The [Build and test workflow](.github/workflows/ci.yml) validates backend and frontend in parallel, then runs genuine PostgreSQL integration and Chromium browser tests against the validated backend build. The final **Quality gate** requires every functional stage to pass and provides a consolidated engineering dashboard with tested revision, verified test counts, actual/floor coverage and artifact links. No production credentials are required. See [CI pipeline, coverage baselines and troubleshooting](docs/ci.md) for the complete graph and exact commands. Inspect the reports attached to your specific Actions run for measured coverage; no aggregate coverage percentage is claimed. Do not use the root `npm test` placeholder as test evidence.
 

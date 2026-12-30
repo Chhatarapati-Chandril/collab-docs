@@ -9,6 +9,10 @@ import { Maintenance } from '../../core/services/maintenance';
 import { Notifier } from '../../shared/services/notifier';
 import { environment } from '../../../environments/environment';
 import { Login } from './login';
+import { ThemeService } from '../../core/services/theme';
+import { Auth } from '../../core/services/auth';
+import { AppBootstrap } from '../../core/services/app-bootstrap';
+import { Router } from '@angular/router';
 
 describe('Normal login SDK after maintenance', () => {
     const active = signal(true);
@@ -42,6 +46,11 @@ describe('Normal login SDK after maintenance', () => {
     it('does not initialize while fenced and renders Google sign-in once after recovery', async () => {
         const fixture = TestBed.createComponent(Login);
         fixture.detectChanges();
+        const landing = (fixture.nativeElement as HTMLElement).querySelector('.landing')!;
+        expect(landing.classList.contains('arrived')).toBe(false);
+        TestBed.inject(AppBootstrap).setReady();
+        fixture.detectChanges();
+        expect(landing.classList.contains('arrived')).toBe(true);
         expect(load).not.toHaveBeenCalled();
         expect(initialize).not.toHaveBeenCalled();
         active.set(false);
@@ -80,5 +89,164 @@ describe('Normal login SDK after maintenance', () => {
             'Fixture Google sign-in',
         );
         expect(host.querySelector('.google-retry')).toBeNull();
+    });
+    it('rerenders only when effective theme changes without reinitializing Google', async () => {
+        active.set(false);
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const theme = TestBed.inject(ThemeService);
+        theme.setTheme('light');
+        fixture.detectChanges();
+        expect(renderButton).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.objectContaining({ theme: 'filled_black' }),
+        );
+        const count = renderButton.mock.calls.length;
+        theme.setTheme('dark');
+        fixture.detectChanges();
+        expect(renderButton).toHaveBeenLastCalledWith(
+            expect.anything(),
+            expect.objectContaining({ theme: 'outline' }),
+        );
+        expect(renderButton.mock.calls.length).toBe(count + 1);
+        expect(initialize).toHaveBeenCalledTimes(1);
+        theme.setTheme('system');
+        fixture.detectChanges();
+    });
+
+    it('reports loading and failed login, and ignores duplicate credentials while pending', async () => {
+        active.set(false);
+        let resolveSdk!: () => void;
+        load.mockReturnValueOnce(
+            new Promise<void>((resolve) => {
+                resolveSdk = resolve;
+            }),
+        );
+        const auth = TestBed.inject(Auth);
+        let rejectAuth!: (error: Error) => void;
+        const login = vi.spyOn(auth, 'googleLogin').mockReturnValueOnce(
+            new Promise((_, reject) => {
+                rejectAuth = reject;
+            }),
+        );
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[role=status]')?.textContent).toContain(
+            'Preparing Google sign-in',
+        );
+        resolveSdk();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const callback = initialize.mock.calls[0][0].callback;
+        callback({ credential: 'fixture' });
+        callback({ credential: 'fixture' });
+        fixture.detectChanges();
+        expect(login).toHaveBeenCalledTimes(1);
+        expect(host.querySelector('[role=status]')?.textContent).toContain('Signing you in');
+        rejectAuth(new Error('fixture auth failure'));
+        await vi.waitFor(() => expect(showError).toHaveBeenCalledTimes(1));
+        fixture.detectChanges();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.signingIn()).toBe(false);
+    });
+    it('restores only lost appearance focus after rendering and leaves deliberate navigation alone', async () => {
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const component = fixture.componentInstance;
+        const host = fixture.nativeElement as HTMLElement;
+        const chapterLinks = Array.from(
+            host.querySelectorAll<HTMLAnchorElement>('.chapter-navigation a'),
+        );
+        expect(chapterLinks.map((link) => link.getAttribute('href'))).toEqual([
+            '/login#playground',
+            '/login#workspace',
+            '/login#questions',
+        ]);
+        expect(host.querySelector('.masthead-sign-in')?.getAttribute('href')).toBe(
+            '/login#sign-in',
+        );
+        expect(host.querySelectorAll('#googleButtonContainer')).toHaveLength(1);
+        expect(host.querySelector('#sign-in #googleButtonContainer')).not.toBeNull();
+        const chapterBounds = ['top', 'playground', 'workspace', 'questions'].map((id, i) =>
+            vi
+                .spyOn(host.querySelector<HTMLElement>('#' + id)!, 'getBoundingClientRect')
+                .mockReturnValue({ top: i * 720 - 1440, height: 720 } as DOMRect),
+        );
+        try {
+            window.dispatchEvent(new Event('scroll'));
+            await vi.waitFor(() => expect(component.activeChapter()).toBe('workspace'));
+            fixture.detectChanges();
+            expect(chapterLinks[1].getAttribute('aria-current')).toBe('location');
+            expect(chapterLinks[0].getAttribute('aria-current')).toBeNull();
+            chapterBounds[3].mockReturnValue({ top: -20, height: 720 } as DOMRect);
+            window.dispatchEvent(new Event('resize'));
+            await vi.waitFor(() => expect(component.activeChapter()).toBe('questions'));
+            fixture.detectChanges();
+            expect(chapterLinks[2].getAttribute('aria-current')).toBe('location');
+        } finally {
+            chapterBounds.forEach((spy) => spy.mockRestore());
+        }
+        const button = host.querySelector<HTMLButtonElement>('.appearance')!;
+        const trigger = { menuOpen: false } as import('@angular/material/menu').MatMenuTrigger;
+        const focus = vi.spyOn(button, 'focus');
+        const other = document.createElement('button');
+        document.body.append(other);
+        try {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            const chapterButton = host.querySelector<HTMLButtonElement>('.chapter-menu-trigger')!;
+            const chapterFocus = vi.spyOn(chapterButton, 'focus');
+            component.restoreChapterFocus('click', chapterButton, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(chapterFocus).not.toHaveBeenCalled();
+            component.restoreChapterFocus('keydown', chapterButton, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(chapterFocus).toHaveBeenCalledWith({ preventScroll: true });
+            chapterButton.blur();
+            component.restoreAppearanceFocus('keydown', button, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+            focus.mockClear();
+            other.focus();
+            component.restoreAppearanceFocus('keydown', button, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(focus).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(other);
+            other.blur();
+            component.restoreAppearanceFocus('tab', button, trigger);
+            component.restoreAppearanceFocus('keydown', button, {
+                menuOpen: true,
+            } as import('@angular/material/menu').MatMenuTrigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(focus).not.toHaveBeenCalled();
+            const menu = document.createElement('div');
+            menu.classList.add('login-appearance-menu');
+            menu.append(other);
+            document.body.append(menu);
+            try {
+                other.focus();
+                component.restoreAppearanceFocus('click', button, trigger);
+                component.restoreAppearanceFocus(
+                    'keydown',
+                    document.createElement('button'),
+                    trigger,
+                );
+                fixture.detectChanges();
+                await fixture.whenStable();
+                expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+            } finally {
+                menu.remove();
+            }
+        } finally {
+            other.remove();
+        }
     });
 });

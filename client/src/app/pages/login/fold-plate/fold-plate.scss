@@ -1,0 +1,499 @@
+@use '../../../shared/styles/workspace-ui' as ui;
+
+:host {
+    display: block;
+    min-width: 0;
+    position: relative;
+}
+figure {
+    container-type: inline-size;
+    margin: 0;
+    position: relative;
+    isolation: isolate;
+    color: var(--hero-ink);
+}
+.frame {
+    position: relative;
+}
+.sculpture {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(-6px 18px 15px rgb(17 20 26 / 22%));
+}
+.page-copy {
+    box-sizing: border-box;
+    color: #19202a;
+    padding: 35px 38px 26px;
+    font:
+        400 21px/1.4 Arial,
+        Helvetica,
+        sans-serif;
+    width: 500px;
+    height: 600px;
+    position: relative;
+}
+.page-copy header,
+.page-copy footer,
+.folio-kicker,
+.edit-tag,
+.proof-line small {
+    font:
+        600 12px/1.4 ui-monospace,
+        Consolas,
+        monospace;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+}
+.page-copy header,
+.page-copy footer {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding-bottom: 12px;
+}
+.working-name {
+    margin-left: auto;
+}
+.tiny-mark {
+    width: 7px;
+    height: 7px;
+    background: #182126;
+}
+.page-copy p,
+.page-copy h3 {
+    margin: 0;
+}
+.page-copy .folio-kicker,
+.draft-place {
+    margin: 34px 0 12px;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+.page-copy h3 {
+    font:
+        600 50px/0.97 Arial,
+        Helvetica,
+        sans-serif;
+    letter-spacing: -2.5px;
+}
+.page-copy .subtitle {
+    color: #454d55;
+    margin: 18px 0 30px;
+    font-size: 18px;
+}
+.proof-line {
+    font:
+        500 25px/1.4 Arial,
+        sans-serif;
+    letter-spacing: -0.65px;
+}
+.mark-b,
+.mark-a {
+    background: #d3dcfd;
+    color: #193f9c;
+    border-bottom: 2px solid #3452a6;
+}
+.mark-a {
+    color: #17252f;
+    background: #dce3e7;
+    border-color: #293d4b;
+}
+.proof-line small {
+    display: block;
+    margin-top: 5px;
+    color: #24458d;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+}
+.body-copy {
+    color: #454c55;
+    font-size: 18px;
+    line-height: 1.45;
+    max-width: 36ch;
+    margin-top: 27px !important;
+}
+.page-copy footer {
+    position: absolute;
+    left: 38px;
+    right: 61px;
+    bottom: 73px;
+    border-bottom: 0;
+    padding: 12px 0 0;
+    font-size: 10px;
+}
+.rear-copy {
+    padding-left: 32px;
+}
+.rear-copy .draft-place {
+    font:
+        600 27px/1.1 Arial,
+        sans-serif;
+    letter-spacing: -1px;
+    color: #29323b;
+}
+.pending-copy {
+    margin-top: 39px;
+    max-width: 175px;
+}
+.pending-copy .edit-tag {
+    margin-bottom: 10px;
+    color: #263f72;
+    font-size: 11px;
+}
+.pending-copy label,
+.pending-copy p:not(.edit-tag) {
+    display: block;
+    color: #343d49;
+    font-size: 20px;
+}
+.word,
+.mobile-render-word {
+    box-sizing: border-box;
+    display: block;
+    width: 152px;
+    padding: 2px 0;
+    margin: 3px 0;
+    color: #13337c;
+    background: #dce7ff;
+    border: 0;
+    border-bottom: 2px solid #3254aa;
+    border-radius: 0;
+    font:
+        550 33px/1.1 Arial,
+        sans-serif;
+    letter-spacing: -0.8px;
+    outline-offset: 3px;
+}
+.word:disabled {
+    opacity: 1;
+}
+.mobile-render-word,
+.mobile-proposal {
+    display: none;
+}
+// The artwork itself is selectable content, not a focusable rectangular overlay.
+.fold-control {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+.fold-action,
+.motion-action {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    color: var(--hero-ink);
+    @include ui.interaction-background(
+        color-mix(in srgb, var(--hero-ink) 7%, transparent),
+        color-mix(in srgb, var(--hero-ink) 12%, transparent)
+    );
+    svg {
+        width: 19px;
+        height: 19px;
+    }
+}
+button:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+}
+figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 16px 3% 0;
+    padding: 2px 0;
+}
+.proof-control {
+    display: flex;
+    align-items: center;
+    gap: 8px 18px;
+    flex-wrap: wrap;
+}
+.merge {
+    color: var(--hero-bg);
+    font:
+        600 0.85rem/1.3 Arial,
+        sans-serif;
+    padding: 0 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--cd-ui-control-height);
+    border: 1px solid var(--hero-ink);
+    background: var(--hero-ink);
+    cursor: pointer;
+    white-space: nowrap;
+    @include ui.interaction-background(
+        color-mix(in srgb, var(--hero-ink) 86%, var(--hero-bg)),
+        color-mix(in srgb, var(--hero-ink) 76%, var(--hero-bg))
+    );
+    &:disabled {
+        color: var(--hero-muted);
+        border-color: var(--hero-rule);
+        background: transparent;
+        cursor: default;
+    }
+}
+.merge-sign {
+    width: 16px;
+    height: 16px;
+}
+.explain {
+    color: var(--hero-muted);
+    font:
+        400 0.72rem/1.4 Arial,
+        sans-serif;
+}
+// The animated inner group carries its actual paper image and text together.
+.page-drift {
+    transform-box: view-box;
+    transform-origin: 445px 330px;
+}
+[data-sheet='0'] .page-drift {
+    --drift-x: -10px;
+    --drift-y: -3px;
+    --drift-angle: -0.8deg;
+}
+[data-sheet='1'] .page-drift {
+    --drift-x: 3px;
+    --drift-y: 2px;
+    --drift-angle: 0.3deg;
+}
+.motion-action:disabled {
+    color: var(--hero-muted);
+    cursor: default;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .idle-motion .page-drift {
+        animation: manuscript-breathe 5.2s ease-in-out infinite;
+    }
+    .motion-paused .page-drift,
+    .frame:focus-within .page-drift,
+    figure:has(.mobile-proposal:focus-within) .page-drift {
+        animation-play-state: paused;
+    }
+    @media (hover: hover) {
+        .frame:hover .page-drift {
+            animation-play-state: paused;
+        }
+    }
+    @keyframes manuscript-breathe {
+        0%,
+        100% {
+            transform: translate(0, 0) rotate(0);
+        }
+        50% {
+            transform: translate(var(--drift-x), var(--drift-y)) rotate(var(--drift-angle));
+        }
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .motion-action {
+        display: none;
+    }
+}
+@media (max-width: 959px) {
+    .explain {
+        display: none;
+    }
+    figcaption {
+        margin-top: 8px;
+    }
+}
+@media (max-width: 650px) {
+    .word {
+        display: none;
+    }
+    .mobile-render-word {
+        display: block;
+    }
+    .mobile-proposal {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--hero-muted);
+        font:
+            500 0.74rem/1.2 Arial,
+            sans-serif;
+    }
+    .mobile-proposal input {
+        width: 47px;
+        height: 40px;
+        padding: 0 2px;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 1px solid var(--hero-rule);
+        background: transparent;
+        color: var(--hero-ink);
+        font:
+            600 0.88rem Arial,
+            sans-serif;
+    }
+    .merge {
+        font-size: 0.76rem;
+    }
+    .page-copy h3 {
+        font-size: 55px;
+    }
+    .proof-line {
+        font-size: 28px;
+    }
+    .sculpture {
+        max-height: 47svh;
+    }
+    .frame {
+        padding: 4px 0;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .merged .proof-line {
+        animation: settle-ink 0.55s ease-out;
+    }
+    @keyframes settle-ink {
+        from {
+            opacity: 0.5;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+}
+.pending-copy .edit-tag {
+    color: #213c77;
+}
+.pending-copy .revision-sentence,
+.pending-copy .revision-sentence label {
+    display: inline;
+    font:
+        500 26px/1.5 Arial,
+        sans-serif;
+    letter-spacing: -0.5px;
+    color: #242c39;
+}
+.pending-copy .revision-sentence {
+    display: block;
+    max-width: 148px;
+}
+.word,
+.mobile-render-word {
+    vertical-align: baseline;
+    margin: 0;
+    padding: 0;
+    min-height: 0;
+    max-width: 145px;
+    color: #13337c;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid #214ca3;
+    font:
+        600 26px/1.2 Arial,
+        sans-serif;
+    letter-spacing: -0.5px;
+}
+.word {
+    display: inline-block;
+    caret-color: #123f9b;
+}
+.word:focus-visible {
+    outline: 2px solid #214ba8;
+    outline-offset: 3px;
+    background: #eef2ff;
+}
+@media (min-width: 960px) and (min-height: 620px) {
+    .sculpture {
+        filter: drop-shadow(0 9px 10px rgb(0 5 13/18%));
+    }
+    figcaption {
+        margin: 3px 0 0;
+    }
+}
+@media (min-width: 960px) and (max-height: 700px) {
+    .explain {
+        display: none;
+    }
+}
+@media (max-width: 650px) {
+    .word {
+        display: none;
+    }
+    .mobile-render-word {
+        display: inline;
+    }
+}
+figcaption {
+    padding-block: 8px 0;
+}
+@media (max-width: 650px) {
+    figcaption {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .fold-control {
+        margin-left: auto;
+    }
+    .merge {
+        padding-inline: 8px;
+    }
+    .mobile-render-word {
+        width: auto;
+        max-width: 145px;
+    }
+    .mobile-proposal input {
+        min-height: 44px;
+    }
+}
+
+// Personal ink stays graphite, the real coauthor insertion gets the single
+// rose signal. Existing light artwork and text remain unchanged.
+:host-context(.night) {
+    .sculpture {
+        filter: drop-shadow(0 14px 22px rgb(0 0 0 / 52%));
+    }
+    .page-copy {
+        color: #181818;
+    }
+    .page-copy .subtitle,
+    .body-copy,
+    .pending-copy label,
+    .pending-copy p:not(.edit-tag) {
+        color: #434343;
+    }
+    .pending-copy .edit-tag,
+    .proof-line small {
+        color: #702941;
+    }
+    .mark-b {
+        background: #f5dce4;
+        color: #70243e;
+        border-color: #913c58;
+    }
+    .mark-a {
+        background: #dddddd;
+        color: #242424;
+        border-color: #555555;
+    }
+    .word,
+    .mobile-render-word {
+        color: #242424;
+        border-color: #555555;
+        caret-color: #242424;
+    }
+    .word:focus-visible {
+        outline-color: #454545;
+        background: #eeeeee;
+    }
+    .author-b span {
+        color: var(--cd-ui-signal);
+    }
+}

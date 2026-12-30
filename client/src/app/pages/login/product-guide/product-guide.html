@@ -1,0 +1,41 @@
+<section id="questions" class="product-guide" aria-labelledby="questions-title" tabindex="-1">
+    <div class="guide-spread">
+        <header class="guide-intro">
+            <span class="guide-kicker">Product guide</span>
+            <h2 id="questions-title">Your next<br />blank page.</h2>
+            <p>
+                Try the ideas here, then open a workspace of your own. A few things worth knowing
+                before you start.
+            </p>
+            <a class="guide-action" href="/login#top"
+                >Back to sign in <svg lucideArrowUp [size]="18" aria-hidden="true"
+            /></a>
+        </header>
+        <div class="question-index">
+            <p class="index-caption">Questions &amp; answers</p>
+            @for (question of questions; track question.title; let first = $first) {
+                <details name="collabdocs-product-questions" [open]="first">
+                    <summary>
+                        <span>{{ question.title }}</span>
+                        <span class="disclosure-mark" aria-hidden="true"></span>
+                    </summary>
+                    <p class="answer">{{ question.answer }}</p>
+                </details>
+            }
+        </div>
+    </div>
+    <footer class="guide-footer">
+        <div class="guide-signature">
+            <app-brand-mark aria-hidden="true" />
+            <strong>CollabDocs</strong>
+            <small>A project by Chhatarapati Chandril</small>
+        </div>
+        <a
+            href="https://github.com/Chhatarapati-Chandril/collab-docs"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            View project source <svg lucideArrowUpRight [size]="14" aria-hidden="true" />
+        </a>
+    </footer>
+</section>

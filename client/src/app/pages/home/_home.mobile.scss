@@ -1,0 +1,79 @@
+@mixin rules {
+    @media (max-width: 760px) {
+        .content-container {
+            padding: 24px 16px 48px;
+        }
+        .page-title {
+            font-size: clamp(1.65rem, 8vw, 2rem);
+        }
+        .home-toolbar {
+            gap: var(--cd-ui-space-2);
+            padding-bottom: var(--cd-ui-space-3);
+            margin-bottom: var(--cd-ui-space-3);
+        }
+        .discovery {
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--cd-ui-space-2);
+            margin-bottom: var(--cd-ui-space-4);
+        }
+        .filter-group {
+            width: 100%;
+            display: flex;
+            box-sizing: border-box;
+        }
+        .filter-group ::ng-deep .mat-button-toggle {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        .filter-group ::ng-deep .mat-button-toggle-label-content {
+            padding: 0 var(--cd-ui-space-1);
+        }
+        .view-controls {
+            gap: var(--cd-ui-space-2);
+        }
+        .view-mode-group ::ng-deep .mat-button-toggle-label-content {
+            padding: 0 var(--cd-ui-space-2);
+        }
+        .new-doc-btn {
+            padding: 0 var(--cd-ui-space-3);
+        }
+        .search-field {
+            max-width: none;
+        }
+        .sort-control {
+            flex: 1;
+        }
+        .sort-control select {
+            min-width: 0;
+            min-height: var(--cd-ui-control-height);
+        }
+        .doc-grid {
+            gap: 12px;
+        }
+    }
+    @media (max-width: 620px) {
+        .list-header {
+            display: none;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .new-doc-label-full {
+            display: none;
+        }
+        .new-doc-label-short {
+            display: inline;
+        }
+        .sort-control {
+            font-size: 0.72rem;
+        }
+    }
+
+    /* A 380px viewport has room for two cards of at least 168px each.
+   A narrower portrait keeps one readable column and shortens its preview. */
+    @media (min-width: 380px) and (max-width: 620px) {
+        .doc-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+}

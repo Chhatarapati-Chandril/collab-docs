@@ -1,0 +1,405 @@
+@use '@angular/material' as mat;
+
+// CollabDocs authenticated workspace design system.  Tokens are inert until a
+// component opts in; never re-theme the Material editor or canvas globally.
+@mixin light-palette {
+    --cd-ui-canvas: #f5f6f8;
+    --cd-ui-surface: #ffffff;
+    --cd-ui-subtle: #eef1f5;
+    --cd-ui-ink: #161a23;
+    --cd-ui-muted: #515967;
+    --cd-ui-rule: #dce1e7;
+    --cd-ui-control-border: #84909f;
+    --cd-ui-accent: #174abb;
+    --cd-ui-accent-ink: #ffffff;
+    --cd-ui-selected: #e8edff;
+    --cd-ui-selected-ink: #193f9c;
+    --cd-ui-focus: #244acf;
+    --cd-ui-hover: #e9edf3;
+    --cd-ui-pressed: #dfe5ef;
+    --cd-ui-accent-hover: #123c9f;
+    --cd-ui-accent-pressed: #102f80;
+    --cd-ui-disabled-ink: #5c6571;
+    --cd-ui-disabled-border: #d0d5dc;
+    --cd-ui-danger: #a52332;
+    --cd-ui-shadow: 0 8px 28px rgb(22 26 35 / 9%);
+    --cd-ui-card-tint: 42%;
+    --cd-ui-signal: #174abb;
+    --cd-ui-card-material: linear-gradient(
+        145deg,
+        color-mix(in srgb, var(--cd-ui-surface) 45%, transparent),
+        transparent
+    );
+}
+
+@mixin dark-palette {
+    // Ink, not navy: an achromatic value hierarchy, with a warm collaboration
+    // signal reserved for real local peer activity. No color-washed surfaces.
+    --cd-ui-canvas: #101010;
+    --cd-ui-surface: #191919;
+    --cd-ui-subtle: #242424;
+    --cd-ui-ink: #f5f5f5;
+    --cd-ui-muted: #bcbcbc;
+    --cd-ui-rule: #363636;
+    --cd-ui-control-border: #777777;
+    --cd-ui-accent: #eeeeee;
+    --cd-ui-accent-ink: #111111;
+    --cd-ui-selected: #303030;
+    --cd-ui-selected-ink: #f5f5f5;
+    --cd-ui-focus: #ededed;
+    --cd-ui-hover: #292929;
+    --cd-ui-pressed: #363636;
+    --cd-ui-accent-hover: #d9d9d9;
+    --cd-ui-accent-pressed: #c5c5c5;
+    --cd-ui-disabled-ink: #a0a0a0;
+    --cd-ui-disabled-border: #484848;
+    --cd-ui-danger: #ffacb7;
+    --cd-ui-signal: #f0a8bd;
+    --cd-ui-shadow: 0 8px 28px rgb(0 0 0 / 36%);
+    --cd-ui-card-tint: 0%;
+    --cd-ui-card-material: linear-gradient(145deg, #2b2b2b, #1d1d1d 68%, #252525);
+}
+
+@mixin root-tokens {
+    html {
+        @include light-palette;
+        --cd-ui-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --cd-ui-title: 650 clamp(1.9rem, 3.1vw, 2.6rem) / 1.12 var(--cd-ui-font);
+        --cd-ui-body: 400 0.9rem/1.55 var(--cd-ui-font);
+        --cd-ui-label: 600 0.8rem/1.4 var(--cd-ui-font);
+        --cd-ui-space-1: 4px;
+        --cd-ui-space-2: 8px;
+        --cd-ui-space-3: 12px;
+        --cd-ui-space-4: 16px;
+        --cd-ui-space-6: 24px;
+        --cd-ui-space-8: 32px;
+        --cd-ui-space-12: 48px;
+        --cd-ui-radius-sm: 6px;
+        --cd-ui-radius-md: 10px;
+        --cd-ui-radius-lg: 12px;
+        --cd-ui-control-height: 44px;
+        --cd-ui-icon-face: 34px;
+        --cd-ui-motion: 160ms ease-out;
+    }
+
+    html[data-theme='dark'] {
+        @include dark-palette;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        html:not([data-theme='light']) {
+            @include dark-palette;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            --cd-ui-motion: 0ms;
+        }
+    }
+}
+
+@mixin page-shell {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: clamp(24px, 4vw, 60px) clamp(16px, 4vw, 40px) 60px;
+    box-sizing: border-box;
+    color: var(--cd-ui-ink);
+    font: var(--cd-ui-body);
+}
+
+@mixin page-heading {
+    font: var(--cd-ui-title);
+    letter-spacing: -0.055em;
+    color: var(--cd-ui-ink);
+    margin: 0;
+}
+
+@mixin focus-ring($offset: 2px) {
+    outline: 2px solid var(--cd-ui-focus);
+    outline-offset: $offset;
+}
+
+@mixin panel {
+    background: var(--cd-ui-surface);
+    color: var(--cd-ui-ink);
+    border: 1px solid var(--cd-ui-rule);
+    border-radius: var(--cd-ui-radius-lg);
+}
+
+@mixin state-panel {
+    @include panel;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: var(--cd-ui-space-3);
+    padding: clamp(24px, 4vw, 48px) var(--cd-ui-space-4);
+}
+
+// Shared pointer states preserve dimensions and are inert on disabled controls.
+@mixin interaction-background($hover: var(--cd-ui-hover), $pressed: var(--cd-ui-pressed)) {
+    transition:
+        background-color var(--cd-ui-motion),
+        border-color var(--cd-ui-motion),
+        color var(--cd-ui-motion);
+    &:not(:disabled):not([aria-disabled='true']) {
+        @media (hover: hover) {
+            &:hover {
+                background-color: $hover;
+            }
+        }
+        &:active {
+            background-color: $pressed;
+        }
+    }
+}
+
+@mixin icon-action {
+    display: grid;
+    place-items: center;
+    min-width: var(--cd-ui-control-height);
+    width: var(--cd-ui-control-height);
+    height: var(--cd-ui-control-height);
+    padding: 0;
+    border-radius: var(--cd-ui-radius-sm);
+    color: var(--cd-ui-muted);
+    background: transparent;
+    @include interaction-background;
+    &:focus-visible {
+        @include focus-ring(-2px);
+    }
+    &:disabled,
+    &[aria-disabled='true'] {
+        color: var(--cd-ui-disabled-ink);
+        cursor: default;
+    }
+}
+
+@mixin control {
+    color: var(--cd-ui-ink);
+    background: var(--cd-ui-surface);
+    border: 1px solid var(--cd-ui-control-border);
+    border-radius: var(--cd-ui-radius-sm);
+    min-height: var(--cd-ui-control-height);
+    font: var(--cd-ui-label);
+    transition:
+        border-color var(--cd-ui-motion),
+        background-color var(--cd-ui-motion);
+    @media (hover: hover) {
+        &:hover:not(:disabled):not([aria-disabled='true']) {
+            border-color: var(--cd-ui-ink);
+        }
+    }
+    &:focus-visible {
+        @include focus-ring;
+    }
+    &:disabled,
+    &[aria-disabled='true'] {
+        background: var(--cd-ui-subtle);
+        color: var(--cd-ui-disabled-ink);
+        border-color: var(--cd-ui-disabled-border);
+        cursor: default;
+    }
+}
+
+@mixin primary-button {
+    @include mat.button-overrides(
+        (
+            filled-container-color: var(--cd-ui-accent),
+            filled-label-text-color: var(--cd-ui-accent-ink),
+            filled-state-layer-color: var(--cd-ui-accent-ink),
+            filled-container-shape: var(--cd-ui-radius-sm),
+            filled-disabled-container-color: var(--cd-ui-subtle),
+            filled-disabled-label-text-color: var(--cd-ui-disabled-ink),
+        )
+    );
+    color: var(--cd-ui-accent-ink);
+    background: var(--cd-ui-accent);
+    border-radius: var(--cd-ui-radius-sm);
+    min-height: var(--cd-ui-control-height);
+    font: var(--cd-ui-label);
+    box-shadow: none;
+    @include interaction-background(var(--cd-ui-accent-hover), var(--cd-ui-accent-pressed));
+    &:disabled,
+    &[aria-disabled='true'] {
+        background: var(--cd-ui-subtle);
+        color: var(--cd-ui-disabled-ink);
+        cursor: default;
+    }
+    &:focus-visible {
+        @include focus-ring;
+    }
+}
+
+@mixin quiet-button {
+    @include mat.button-overrides(
+        (
+            text-label-text-color: var(--cd-ui-ink),
+            text-state-layer-color: var(--cd-ui-ink),
+            outlined-outline-color: var(--cd-ui-control-border),
+            outlined-label-text-color: var(--cd-ui-ink),
+            outlined-container-shape: var(--cd-ui-radius-sm),
+        )
+    );
+    min-height: var(--cd-ui-control-height);
+    color: var(--cd-ui-ink);
+    border-radius: var(--cd-ui-radius-sm);
+    font: var(--cd-ui-label);
+    @include interaction-background;
+    &:disabled,
+    &[aria-disabled='true'] {
+        color: var(--cd-ui-disabled-ink);
+        cursor: default;
+    }
+    &:focus-visible {
+        @include focus-ring;
+    }
+}
+
+@mixin toggle-group {
+    @include mat.button-toggle-overrides(
+        (
+            background-color: var(--cd-ui-surface),
+            text-color: var(--cd-ui-muted),
+            selected-state-background-color: var(--cd-ui-selected),
+            selected-state-text-color: var(--cd-ui-selected-ink),
+            divider-color: var(--cd-ui-rule),
+            state-layer-color: var(--cd-ui-ink),
+            shape: var(--cd-ui-radius-sm),
+            height: var(--cd-ui-control-height),
+            label-text-font: var(--cd-ui-font),
+            label-text-size: 13px,
+            label-text-weight: 600,
+        )
+    );
+    // A selected item remains distinguishable without color or a changing
+    // checkmark width. Its native radio role/value remains Material-owned.
+    ::ng-deep .mat-button-toggle-checked {
+        box-shadow: inset 0 -2px 0 var(--cd-ui-accent);
+    }
+    ::ng-deep .mat-button-toggle-button:focus-visible {
+        @include focus-ring(-3px);
+    }
+}
+
+@mixin form-field {
+    @include mat.select-overrides(
+        (
+            trigger-text-font: var(--cd-ui-font),
+            trigger-text-size: 14px,
+            enabled-trigger-text-color: var(--cd-ui-ink),
+            disabled-trigger-text-color: var(--cd-ui-disabled-ink),
+            enabled-arrow-color: var(--cd-ui-muted),
+            disabled-arrow-color: var(--cd-ui-disabled-ink),
+            focused-arrow-color: var(--cd-ui-focus),
+        )
+    );
+    @include mat.form-field-overrides(
+        (
+            outlined-caret-color: var(--cd-ui-accent),
+            outlined-container-shape: var(--cd-ui-radius-sm),
+            outlined-input-text-color: var(--cd-ui-ink),
+            outlined-input-text-placeholder-color: var(--cd-ui-muted),
+            outlined-label-text-color: var(--cd-ui-muted),
+            outlined-focus-label-text-color: var(--cd-ui-accent),
+            outlined-focus-outline-color: var(--cd-ui-focus),
+            outlined-hover-label-text-color: var(--cd-ui-ink),
+            outlined-hover-outline-color: var(--cd-ui-muted),
+            outlined-outline-color: var(--cd-ui-control-border),
+            outlined-error-outline-color: var(--cd-ui-danger),
+            outlined-error-label-text-color: var(--cd-ui-danger),
+            error-text-color: var(--cd-ui-danger),
+            container-text-font: var(--cd-ui-font),
+            container-text-size: 14px,
+            container-height: var(--cd-ui-control-height),
+            container-vertical-padding: 10px,
+        )
+    );
+}
+
+// Overlays live outside the component; only explicitly opted-in menu panels
+// and dialogs use this palette. Existing editor tooltips/dialogs are untouched.
+@mixin scoped-overlays {
+    .cd-ui-menu.mat-mdc-menu-panel {
+        --mat-menu-container-color: var(--cd-ui-surface);
+        --mat-menu-container-shape: var(--cd-ui-radius-md);
+        --mat-menu-item-label-text-color: var(--cd-ui-ink);
+        --mat-menu-item-icon-color: var(--cd-ui-muted);
+        --mat-menu-item-hover-state-layer-color: var(--cd-ui-hover);
+        --mat-menu-item-focus-state-layer-color: var(--cd-ui-selected);
+        border: 1px solid var(--cd-ui-rule);
+        box-shadow: var(--cd-ui-shadow);
+        min-width: 184px;
+        .mat-mdc-menu-item {
+            min-height: var(--cd-ui-control-height);
+            font: var(--cd-ui-body);
+        }
+        .mat-mdc-menu-item-text:has(svg.menu-icon) {
+            display: flex;
+            align-items: center;
+            min-width: 0;
+        }
+        &.theme-dropdown-menu {
+            min-width: 214px;
+        }
+        &.user-profile-menu {
+            min-width: min(280px, calc(100vw - 24px));
+        }
+        .mat-mdc-menu-item:focus-visible {
+            @include focus-ring(-3px);
+        }
+        .menu-icon {
+            margin-inline-end: 12px;
+            vertical-align: middle;
+            color: var(--cd-ui-muted);
+            flex: none;
+        }
+        .mat-mdc-menu-item[aria-checked='true'] {
+            background: var(--cd-ui-selected);
+            color: var(--cd-ui-selected-ink);
+        }
+        .mat-mdc-menu-item.danger-action {
+            color: var(--cd-ui-danger);
+            .menu-icon {
+                color: inherit;
+            }
+        }
+        .mat-mdc-menu-item.menu-separated {
+            border-top: 1px solid var(--cd-ui-rule);
+        }
+    }
+    .cd-ui-select.mat-mdc-select-panel,
+    .cd-ui-autocomplete.mat-mdc-autocomplete-panel {
+        @include mat.option-overrides(
+            (
+                label-text-color: var(--cd-ui-ink),
+                selected-state-label-text-color: var(--cd-ui-selected-ink),
+                selected-state-layer-color: var(--cd-ui-selected),
+                hover-state-layer-color: var(--cd-ui-hover),
+                focus-state-layer-color: var(--cd-ui-selected),
+            )
+        );
+        background: var(--cd-ui-surface);
+        color: var(--cd-ui-ink);
+        border: 1px solid var(--cd-ui-rule);
+        border-radius: var(--cd-ui-radius-md);
+        box-shadow: var(--cd-ui-shadow);
+        .mat-mdc-option {
+            min-height: var(--cd-ui-control-height);
+            font: var(--cd-ui-body);
+        }
+    }
+    .cd-ui-dialog {
+        @include mat.dialog-overrides(
+            (
+                container-color: var(--cd-ui-surface),
+                container-shape: var(--cd-ui-radius-lg),
+                subhead-color: var(--cd-ui-ink),
+                supporting-text-color: var(--cd-ui-muted),
+                container-elevation-shadow: var(--cd-ui-shadow),
+                subhead-font: var(--cd-ui-font),
+                supporting-text-font: var(--cd-ui-font),
+            )
+        );
+    }
+}

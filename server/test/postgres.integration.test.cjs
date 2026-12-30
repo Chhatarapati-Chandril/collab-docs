@@ -1186,6 +1186,9 @@ test('document deletion disconnects active peers and cascades permissions and no
     await grant(owner, editor, docId, 'EDITOR');
     const a = await openDocument(owner, docId),
         b = await openDocument(editor, docId);
+    const deletionCounts = [0, 0];
+    a.socket.on('document-deleted', () => deletionCounts[0]++);
+    b.socket.on('document-deleted', () => deletionCounts[1]++);
     const events = [
         receive(a.socket, 'document-deleted'),
         receive(b.socket, 'document-deleted'),
@@ -1198,6 +1201,7 @@ test('document deletion disconnects active peers and cascades permissions and no
             .set('Authorization', bearer(owner))
             .expect(200);
         await Promise.all(events);
+        assert.deepEqual(deletionCounts, [1, 1]);
         assert.equal(a.socket.connected, false);
         assert.equal(b.socket.connected, false);
         assert.equal(await prisma.document.findUnique({ where: { id: docId } }), null);
@@ -1441,5 +1445,213 @@ test('AI nonstream chat uses structured history and streaming action retries bef
         assert.match(calls[2].contents, /fixture selection/);
     } finally {
         ai.client = previous;
+    }
+});
+
+test('joining peer receives no room traffic or accepts writes before final authorization and syncs latest state', async () => {
+    const { CollabGateway } = require('../dist/collab/collab.gateway');
+    const gateway = app.get(CollabGateway);
+    const [owner, editor] = users;
+    const docId = await createDocument(owner, 'Admission barrier fixture');
+    await grant(owner, editor, docId, 'EDITOR');
+    const active = await openDocument(owner, docId);
+    const joining = io(`${baseUrl}/docs`, {
+        autoConnect: false,
+        reconnection: false,
+        transports: ['websocket'],
+        auth: { token: editor.accessToken, docId },
+    });
+    clients.add(joining);
+    const original = collab.authorizeUserForDocument.bind(collab);
+    const entered = Promise.withResolvers();
+    const resume = Promise.withResolvers();
+    let calls = 0;
+    const stub = mock.method(collab, 'authorizeUserForDocument', async (userId, id) => {
+        if (userId === editor.id && id === docId && ++calls === 2) {
+            entered.resolve();
+            await resume.promise;
+        }
+        return original(userId, id);
+    });
+    const observed = [];
+    for (const event of ['sync', 'session', 'update', 'awareness-update']) {
+        joining.on(event, (data) => observed.push([event, data]));
+    }
+    const input = new Y.Doc();
+    const unexpected = new Y.Doc();
+    const hydrated = new Y.Doc();
+    try {
+        const synced = receive(joining, 'sync');
+        const session = receive(joining, 'session');
+        // Attach rejection handlers even if an assertion fails before release.
+        const admission = Promise.all([synced, session]);
+        void admission.catch(() => {});
+        joining.connect();
+        await Promise.race([
+            entered.promise,
+            delay(5000).then(() => {
+                throw Error('Admission barrier not reached');
+            }),
+        ]);
+        input.getText('body').insert(0, 'latest authorized state');
+        assert.equal(
+            await active.socket
+                .timeout(5000)
+                .emitWithAck('update', Buffer.from(Y.encodeStateAsUpdate(input))),
+            true,
+        );
+        active.socket.emit('awareness-update', Buffer.from([0]));
+        unexpected.getText('body').insert(0, 'pre-admission forbidden');
+        const preReadyAck = await joining
+            .timeout(5000)
+            .emitWithAck('update', Buffer.from(Y.encodeStateAsUpdate(unexpected)));
+        // Marker on the exact socket, after owner ACK and pre-ready ACK: Socket.IO
+        // ordering guarantees that any earlier room update already arrived.
+        const marker = receive(joining, 'test-admission-marker');
+        gateway.server.to(joining.id).emit('test-admission-marker', true);
+        await marker;
+        assert.deepEqual(
+            {
+                admitted: gateway.server.adapter.rooms.get(docId)?.has(joining.id),
+                preReadyAck,
+                events: observed.map(([event]) => event),
+            },
+            { admitted: false, preReadyAck: false, events: [] },
+        );
+        await grant(owner, editor, docId, 'VIEWER');
+        resume.resolve();
+        const [snapshot, role] = await admission;
+        assert.equal(role.role, 'VIEWER');
+        assert.deepEqual(
+            observed.map(([event]) => event),
+            ['sync', 'session'],
+        );
+        Y.applyUpdate(hydrated, new Uint8Array(snapshot));
+        assert.equal(hydrated.getText('body').toString(), 'latest authorized state');
+        assert.equal(
+            await joining
+                .timeout(5000)
+                .emitWithAck('update', Buffer.from(Y.encodeStateAsUpdate(unexpected))),
+            false,
+        );
+        const relayed = receive(joining, 'update');
+        input.getText('body').insert(input.getText('body').length, ' + live');
+        assert.equal(
+            await active.socket
+                .timeout(5000)
+                .emitWithAck('update', Buffer.from(Y.encodeStateAsUpdate(input))),
+            true,
+        );
+        Y.applyUpdate(hydrated, new Uint8Array(await relayed));
+        assert.equal(hydrated.getText('body').toString(), 'latest authorized state + live');
+        await collab.saveSnapshot(docId);
+        const persisted = await prisma.document.findUniqueOrThrow({ where: { id: docId } });
+        const disk = new Y.Doc();
+        try {
+            Y.applyUpdate(disk, new Uint8Array(persisted.yjsSnapshot));
+            assert.equal(disk.getText('body').toString(), hydrated.getText('body').toString());
+        } finally {
+            disk.destroy();
+        }
+    } finally {
+        resume.resolve();
+        stub.mock.restore();
+        disconnect(joining);
+        disconnect(active.socket);
+        input.destroy();
+        unexpected.destroy();
+        hydrated.destroy();
+    }
+});
+
+test('revoking a pending join prevents initial sync and a disconnected admission cannot leak a document', async () => {
+    const { CollabGateway } = require('../dist/collab/collab.gateway');
+    const gateway = app.get(CollabGateway);
+    const [owner, editor] = users;
+    async function blockedJoin(docId) {
+        const joining = io(`${baseUrl}/docs`, {
+            autoConnect: false,
+            reconnection: false,
+            transports: ['websocket'],
+            auth: { token: editor.accessToken, docId },
+        });
+        clients.add(joining);
+        const original = collab.authorizeUserForDocument.bind(collab);
+        const entered = Promise.withResolvers(),
+            resume = Promise.withResolvers(),
+            completed = Promise.withResolvers();
+        let calls = 0;
+        const stub = mock.method(collab, 'authorizeUserForDocument', async (userId, id) => {
+            if (userId === editor.id && id === docId && ++calls === 2) {
+                entered.resolve();
+                await resume.promise;
+                try {
+                    return await original(userId, id);
+                } finally {
+                    completed.resolve();
+                }
+            }
+            return original(userId, id);
+        });
+        const events = [];
+        for (const event of ['sync', 'session', 'update', 'awareness-update'])
+            joining.on(event, () => events.push(event));
+        joining.connect();
+        await Promise.race([
+            entered.promise,
+            delay(5000).then(() => {
+                throw Error('Admission barrier not reached');
+            }),
+        ]);
+        return { joining, resume, completed, stub, events };
+    }
+    const first = await createDocument(owner, 'Revoked pending join');
+    await grant(owner, editor, first, 'EDITOR');
+    const revoking = await blockedJoin(first);
+    try {
+        await request(server)
+            .delete(`/api/v1/share/${first}/users/${editor.id}`)
+            .set('Authorization', bearer(owner))
+            .expect(200);
+        const revoked = receive(revoking.joining, 'access-revoked'),
+            closed = receive(revoking.joining, 'disconnect');
+        revoking.resume.resolve();
+        await Promise.all([revoked, closed]);
+        assert.deepEqual(revoking.events, []);
+        assert.equal(gateway.server.adapter.rooms.get(first), undefined);
+    } finally {
+        revoking.resume.resolve();
+        revoking.stub.mock.restore();
+        disconnect(revoking.joining);
+    }
+
+    const second = await createDocument(owner, 'Abandoned pending join');
+    await grant(owner, editor, second, 'EDITOR');
+    const abandoned = await blockedJoin(second);
+    const socketId = abandoned.joining.id;
+    // The room has no admitted members, but this pending hydration pins it.
+    assert.equal(gateway.canEvict(second), false);
+    try {
+        const serverSocket = gateway.server.sockets.get(socketId);
+        const closed = receive(serverSocket, 'disconnect');
+        disconnect(abandoned.joining);
+        await closed;
+        abandoned.resume.resolve();
+        await abandoned.completed.promise;
+        // Wait for the server admission continuation, not a timed race.
+        await new Promise(setImmediate);
+        assert.equal(gateway.server.adapter.rooms.get(second), undefined);
+        assert.deepEqual(abandoned.events, []);
+        assert.equal(gateway.canEvict(second), true);
+        const rejoined = await openDocument(editor, second);
+        try {
+            assert.equal(rejoined.role, 'EDITOR');
+        } finally {
+            disconnect(rejoined.socket);
+        }
+    } finally {
+        abandoned.resume.resolve();
+        abandoned.stub.mock.restore();
+        disconnect(abandoned.joining);
     }
 });

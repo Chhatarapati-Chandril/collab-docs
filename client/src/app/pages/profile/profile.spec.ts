@@ -64,17 +64,21 @@ describe('Rendered profile editing', () => {
     });
     it('validates input without mutating profile and cancels to original identity', async () => {
         expect(host.textContent).toContain('user@example.test');
-        let input = edit('x');
+        const input = edit('x');
         expect(fixture.componentInstance.nameControl.invalid).toBe(true);
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await render();
         http.expectNone(me);
-        expect(host.querySelector('.name-text')?.textContent).toBe('Old Name');
-        input = edit('New Name');
+        expect(host.querySelector<HTMLInputElement>('input')?.value).toBe('x');
+        expect(host.querySelector('mat-error')?.textContent).toContain('at least 2');
+        input.value = 'New Name';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await render();
         http.expectNone(me);
         expect(host.querySelector('.name-text')?.textContent).toBe('Old Name');
+        expect(host.querySelector('button.inline-edit-display')).not.toBeNull();
+        expect(document.activeElement).toBe(host.querySelector('button.inline-edit-display'));
     });
     it('updates profile only after PATCH and profile refetch; reflects identity globally', async () => {
         const input = edit('New Name');
@@ -105,6 +109,32 @@ describe('Rendered profile editing', () => {
         expect(notifier.showSuccess).not.toHaveBeenCalled();
         expect(auth.user()?.displayName).toBe('Old Name');
         expect(host.querySelector('input')).not.toBeNull();
+        expect(host.querySelector('.save-error')?.textContent).toContain('Name rejected');
         http.expectNone(me);
+    });
+    it('saves through native controls exactly once even when Enter follows a click', async () => {
+        const input = edit('Native Name');
+        input.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
+        http.expectNone(me); // leaving the input cannot silently save or discard a draft
+        const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+        expect(save.type).toBe('submit');
+        // jsdom cannot execute HTMLFormElement.requestSubmit via a button click.
+        // Dispatch the native form event; the real Chromium journey clicks Save.
+        host.querySelector('form')!.dispatchEvent(
+            new Event('submit', { bubbles: true, cancelable: true }),
+        );
+        const update = http.expectOne(me);
+        fixture.detectChanges();
+        expect(host.querySelector<HTMLButtonElement>('.save-button')?.disabled).toBe(true);
+        expect(host.querySelector<HTMLButtonElement>('.cancel-button')?.disabled).toBe(true);
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        http.expectNone(me);
+        update.flush({ data: { ...user, displayName: 'Native Name' } });
+        await Promise.resolve();
+        await Promise.resolve();
+        http.expectOne(me).flush({ data: { ...user, displayName: 'Native Name' } });
+        await render();
+        expect(host.querySelector('.name-text')?.textContent).toBe('Native Name');
+        expect(notifier.showSuccess).toHaveBeenCalledTimes(1);
     });
 });

@@ -1,0 +1,91 @@
+// Wide desktop only. The existing header, action buttons, view controls and
+// generated Quill toolbar stay in their original DOM/tab order. No JavaScript,
+// parallel toolbar, reparenting, editor changes or mobile behavior changes.
+@mixin compact {
+    @media (min-width: 1280px) {
+        // Only the admitted editor workspace uses this layout. Loading, error
+        // and access-request screens retain the existing flex layout.
+        .editor-page:has(.editor-workspace) {
+            --desktop-chrome-divider: color-mix(
+                in srgb,
+                var(--mat-sys-outline-variant) 65%,
+                transparent
+            );
+            display: grid;
+            grid-template-columns: minmax(160px, 1fr) auto auto;
+            grid-template-rows: auto auto minmax(0, 1fr) auto;
+            column-gap: 0;
+            background: var(--mat-sys-surface);
+
+            .editor-toolbar-row {
+                display: contents;
+            }
+            .document-identity {
+                grid-row: 1;
+                grid-column: 1;
+                padding: 4px 16px;
+                min-height: 56px;
+                border-bottom: 1px solid var(--desktop-chrome-divider);
+            }
+            .editor-actions {
+                grid-row: 1;
+                grid-column: 2;
+                padding: 4px 12px;
+                gap: 8px;
+                border-bottom: 1px solid var(--desktop-chrome-divider);
+                flex-wrap: nowrap;
+            }
+            .editor-controls {
+                grid-row: 1;
+                grid-column: 3;
+                padding: 4px 12px;
+                gap: 8px;
+                flex-wrap: nowrap;
+                border-bottom: 1px solid var(--desktop-chrome-divider);
+                border-left: 1px solid var(--desktop-chrome-divider);
+                .continuous-note {
+                    // The same information remains visible in the footer.
+                    display: none;
+                }
+                .view-controls,
+                .history-controls {
+                    flex-wrap: nowrap;
+                    gap: 4px;
+                }
+            }
+            .editor-toolbar-row .mat-mdc-icon-button {
+                width: 40px;
+                height: 40px;
+                padding: 8px;
+            }
+            // Explicit full-width banner row prevents a reconnect message
+            // from being auto-placed into a chrome column. Empty host is zero height.
+            app-offline-indicator {
+                grid-row: 2;
+                grid-column: 1 / -1;
+            }
+            app-ai-sidebar {
+                display: contents;
+            }
+            .editor-workspace {
+                grid-row: 3;
+                grid-column: 1 / -1;
+            }
+            .editor-footer {
+                grid-row: 4;
+                grid-column: 1 / -1;
+            }
+        }
+        :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
+            padding-block: 4px;
+            border-bottom-color: var(--desktop-chrome-divider, var(--mat-sys-outline-variant));
+            .ql-formats {
+                border-right-color: color-mix(
+                    in srgb,
+                    var(--mat-sys-outline-variant) 55%,
+                    transparent
+                );
+            }
+        }
+    }
+}

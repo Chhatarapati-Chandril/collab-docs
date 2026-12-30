@@ -1,7 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ElementRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatSelect } from '@angular/material/select';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SharePanel, SharePanelData } from './share-panel';
@@ -54,7 +56,7 @@ describe('Rendered document sharing and role controls', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: MAT_DIALOG_DATA, useValue: data },
-                { provide: MatDialogRef, useValue: { close: vi.fn() } },
+                { provide: MatDialogRef, useValue: { close: vi.fn(), addPanelClass: vi.fn() } },
                 {
                     provide: MatDialog,
                     useValue: { open: () => ({ afterClosed: () => confirmation.asObservable() }) },
@@ -81,6 +83,25 @@ describe('Rendered document sharing and role controls', () => {
         http.verify();
         TestBed.resetTestingModule();
     });
+    it('exposes names for invitation, collaborator role, general access and removal controls', async () => {
+        await start();
+        expect(host.querySelector('input')?.getAttribute('placeholder')).toBe('Email address');
+        expect(host.querySelector('.role-field mat-select')?.getAttribute('aria-label')).toBe(
+            'Invite permission',
+        );
+        expect(host.querySelector('.user-role-field mat-select')?.getAttribute('aria-label')).toBe(
+            'Permission for Synthetic Person',
+        );
+        expect(
+            host.querySelector('.public-access-field mat-select')?.getAttribute('aria-label'),
+        ).toBe('General access');
+        expect(host.querySelector('.revoke-button')?.getAttribute('aria-label')).toBe(
+            'Remove access for Synthetic Person',
+        );
+        const avatar = host.querySelector<HTMLElement>('.user-avatar')!;
+        expect(avatar.style.backgroundColor).not.toBe('');
+        expect(['rgb(0, 0, 0)', 'rgb(255, 255, 255)']).toContain(avatar.style.color);
+    });
     it('hides mutation controls from non-owners and disables all role selections', async () => {
         await start(false);
         expect(host.querySelector('form.share-form')).toBeNull();
@@ -91,6 +112,12 @@ describe('Rendered document sharing and role controls', () => {
                 el.getAttribute('aria-disabled'),
             ),
         ).toEqual(['true', 'true']);
+        await fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER');
+        await fixture.componentInstance.onPublicAccessChange('EDITOR');
+        fixture.componentInstance.revokeUserAccess(permissionUser);
+        http.expectNone(base + '/email');
+        http.expectNone(base + '/doc/public-access');
+        http.expectNone(base + '/doc/users/person');
     });
     it('blocks invalid email and displays failed invite without claiming success', async () => {
         await start();
@@ -112,6 +139,7 @@ describe('Rendered document sharing and role controls', () => {
             permission: 'EDITOR',
         });
         expect(button.disabled).toBe(true);
+        expect(fixture.componentInstance.shareForm.disabled).toBe(true);
         req.flush(
             { error: { message: 'No permission' } },
             { status: 403, statusText: 'Forbidden' },
@@ -120,6 +148,7 @@ describe('Rendered document sharing and role controls', () => {
         expect(host.querySelector('.error-text')?.textContent).toContain('No permission');
         expect(notify.showSuccess).not.toHaveBeenCalled();
         expect(button.disabled).toBe(false);
+        expect(fixture.componentInstance.shareForm.enabled).toBe(true);
     });
     it('sends correct invite role and clears input only on success', async () => {
         await start();
@@ -135,14 +164,25 @@ describe('Rendered document sharing and role controls', () => {
             permission: 'VIEWER',
         });
         req.flush({ data: null });
+        await Promise.resolve();
+        await Promise.resolve();
+        http.expectOne(base + '/doc/users').flush({
+            data: [{ ...permissionUser, permission: 'VIEWER' }],
+        });
         await submit;
         expect(fixture.componentInstance.shareForm.controls.email.value).toBe('');
+        expect(fixture.componentInstance.documentUsers()[0].permission).toBe('VIEWER');
         expect(notify.showSuccess).toHaveBeenCalledTimes(1);
     });
     it('keeps existing permission after failed update and renders new permission only upon successful change', async () => {
         await start();
         let change = fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER');
-        http.expectOne(base + '/email').flush({}, { status: 403, statusText: 'Forbidden' });
+        const mutation = http.expectOne(base + '/email');
+        fixture.detectChanges();
+        expect(host.querySelector('.revoke-button')?.hasAttribute('disabled')).toBe(true);
+        await fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER');
+        http.expectNone(base + '/email');
+        mutation.flush({}, { status: 403, statusText: 'Forbidden' });
         await change;
         expect(fixture.componentInstance.documentUsers()[0].permission).toBe('EDITOR');
         expect(notify.showError).toHaveBeenCalledTimes(1);
@@ -185,11 +225,74 @@ describe('Rendered document sharing and role controls', () => {
             'Only people with access',
         );
     });
+    it('keeps rejected mutations locked until their select panel has detached', async () => {
+        await start();
+        const panel = document.createElement('div');
+        document.body.appendChild(panel);
+        const source = {
+            panelOpen: true,
+            panel: new ElementRef(panel),
+            writeValue: vi.fn(),
+        } as unknown as MatSelect;
+        try {
+            const roleChange = fixture.componentInstance.changeUserPermission(
+                permissionUser,
+                'VIEWER',
+                source,
+            );
+            http.expectOne(base + '/email').flush({}, { status: 503, statusText: 'Unavailable' });
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            fixture.detectChanges();
+            expect(notify.showError).toHaveBeenCalledTimes(1);
+            expect(fixture.componentInstance.documentUsers()[0].permission).toBe('EDITOR');
+            expect(
+                host.querySelector('.user-role-field mat-select')?.getAttribute('aria-disabled'),
+            ).toBe('true');
+            // An acknowledged rollback is not yet safe to interact with: the old
+            // overlay still occupies the document and may intercept the next click.
+            await fixture.componentInstance.changeUserPermission(permissionUser, 'VIEWER', source);
+            http.expectNone(base + '/email');
+            panel.remove();
+            await roleChange;
+            fixture.detectChanges();
+            expect(
+                host.querySelector('.user-role-field mat-select')?.getAttribute('aria-disabled'),
+            ).toBe('false');
+
+            document.body.appendChild(panel);
+            const accessChange = fixture.componentInstance.onPublicAccessChange('VIEWER', source);
+            http.expectOne(base + '/doc/public-access').flush(
+                {},
+                { status: 503, statusText: 'Unavailable' },
+            );
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+            fixture.detectChanges();
+            expect(
+                host
+                    .querySelector('.public-access-field mat-select')
+                    ?.getAttribute('aria-disabled'),
+            ).toBe('true');
+            expect(data.document.publicAccess).toBeNull();
+            await fixture.componentInstance.onPublicAccessChange('EDITOR', source);
+            http.expectNone(base + '/doc/public-access');
+            panel.remove();
+            await accessChange;
+            fixture.detectChanges();
+            expect(
+                host
+                    .querySelector('.public-access-field mat-select')
+                    ?.getAttribute('aria-disabled'),
+            ).toBe('false');
+        } finally {
+            panel.remove();
+        }
+    });
     it('revokes only after confirmation and server success', async () => {
         await start();
         host.querySelector<HTMLButtonElement>('.revoke-button')!.click();
         confirmation.next(false);
         confirmation.complete();
+        fixture.detectChanges();
         http.expectNone(base + '/doc/users/person');
         confirmation = new Subject();
         host.querySelector<HTMLButtonElement>('.revoke-button')!.click();

@@ -1,0 +1,52 @@
+<h2 mat-dialog-title class="collabdocs-preview-chrome">Print preview</h2>
+<mat-dialog-content class="collabdocs-preview-content">
+    <section class="collabdocs-preview-chrome collabdocs-preview-info">
+        <p>{{ data.title || 'Untitled document' }}</p>
+        <p>
+            Read-only snapshot. Later edits won't appear here; reopen the preview for the latest
+            content. This is a continuous snapshot; your browser's print dialog shows the A4 page
+            breaks and lets you adjust print settings.
+        </p>
+        @if (replacedMedia + failedImages() > 0) {
+            <p class="collabdocs-preview-warning" role="status">
+                {{ replacedMedia + failedImages() }} media item(s) replaced by placeholders. This
+                local preview does not fetch external images, videos or unsupported media. The
+                separate Download as PDF action is unchanged.
+            </p>
+        }
+        @if (omittedFormats > 0) {
+            <p class="collabdocs-preview-warning">Some unsupported formatting is simplified.</p>
+        }
+        @if (!ready() && !failed()) {
+            <p role="status">Preparing preview…</p>
+        }
+        @if (printFailed()) {
+            <p role="alert">
+                The browser could not open printing. Try again or use Download as PDF.
+            </p>
+        }
+        @if (failed()) {
+            <p role="alert">Unable to prepare this preview. You can still use Download as PDF.</p>
+        }
+    </section>
+    <article
+        class="collabdocs-preview-paper"
+        aria-label="Read-only document preview"
+        [attr.aria-hidden]="invalidated() || failed() ? 'true' : null"
+        [class.collabdocs-preview-invalid]="invalidated() || failed()"
+    >
+        <div #printHost class="collabdocs-preview-renderer"></div>
+    </article>
+</mat-dialog-content>
+<mat-dialog-actions class="collabdocs-preview-chrome" align="end">
+    <button mat-button type="button" (click)="close()">Close preview</button>
+    <button
+        mat-flat-button
+        type="button"
+        [disabled]="!ready() || failed() || invalidated()"
+        (click)="onPrint()"
+    >
+        <mat-icon>print</mat-icon>
+        Print / Save as PDF
+    </button>
+</mat-dialog-actions>
