@@ -871,3 +871,13 @@ h2 em {
 }
 
 @include nav.premium-masthead;
+
+// The standalone route reuses the SDK host without the hero's compact width.
+app-login-interlude .login-card {
+    width: min(100%, 300px);
+}
+app-login-interlude .google-retry {
+    margin-top: 8px;
+    color: var(--cd-ui-ink);
+    border-color: var(--cd-ui-control-border);
+}

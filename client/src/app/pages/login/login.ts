@@ -9,7 +9,7 @@ import {
     ElementRef,
     viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideArrowDown } from '@lucide/angular';
 import { MatMenuModule, MatMenuTrigger, MenuCloseReason } from '@angular/material/menu';
 import { NgTemplateOutlet } from '@angular/common';
@@ -28,6 +28,7 @@ import { restoreMenuFocusAfterClose } from '../../shared/utils/menu-focus.util';
 import { LoginEditorPreview } from './editor-preview/editor-preview';
 import { LoginFeatureDeck } from './feature-deck/feature-deck';
 import { LoginProductGuide } from './product-guide/product-guide';
+import { LoginInterlude } from './login-interlude/login-interlude';
 
 @Component({
     selector: 'app-login',
@@ -35,6 +36,8 @@ import { LoginProductGuide } from './product-guide/product-guide';
     imports: [
         MatMenuModule,
         NgTemplateOutlet,
+        RouterLink,
+        LoginInterlude,
         LoginEditorPreview,
         FoldPlate,
         BrandMark,
@@ -50,6 +53,7 @@ export class Login implements AfterViewInit {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly destroyRef = inject(DestroyRef);
     readonly entranceReady = inject(AppBootstrap).isReady;
+    readonly dedicatedSignIn = inject(ActivatedRoute).snapshot.data['dedicatedSignIn'] === true;
     readonly chapterNavigation = [
         { id: 'playground', label: 'Playground' },
         { id: 'workspace', label: 'Workspace' },
@@ -160,7 +164,13 @@ export class Login implements AfterViewInit {
 
     ngAfterViewInit(): void {
         this.viewReady.set(true);
-        this.observeChapterNavigation();
+        if (this.dedicatedSignIn) {
+            this.host.nativeElement.querySelector<HTMLElement>('#sign-in')?.focus({
+                preventScroll: true,
+            });
+        } else {
+            this.observeChapterNavigation();
+        }
         if (typeof ResizeObserver !== 'undefined') {
             this.resizeObserver = new ResizeObserver(() => {
                 this.tryRenderGoogleButton(this.themeService.effectiveTheme());

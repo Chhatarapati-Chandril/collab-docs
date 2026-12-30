@@ -12,7 +12,7 @@ import { Login } from './login';
 import { ThemeService } from '../../core/services/theme';
 import { Auth } from '../../core/services/auth';
 import { AppBootstrap } from '../../core/services/app-bootstrap';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 describe('Normal login SDK after maintenance', () => {
     const active = signal(true);
@@ -90,6 +90,36 @@ describe('Normal login SDK after maintenance', () => {
         );
         expect(host.querySelector('.google-retry')).toBeNull();
     });
+    it('renders the dedicated entry with the single official widget host and accessible progress', async () => {
+        TestBed.inject(ActivatedRoute).snapshot.data = { dedicatedSignIn: true };
+        active.set(false);
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('#hero-title')).toBeNull();
+        expect(host.querySelector('#entry-title')?.textContent).toBe('Sign in to CollabDocs');
+        expect(host.querySelectorAll('#googleButtonContainer')).toHaveLength(1);
+        expect(host.querySelector('#googleButtonContainer')?.textContent).toBe(
+            'Fixture Google sign-in',
+        );
+        expect(initialize).toHaveBeenCalledTimes(1);
+        expect(host.querySelector('a[aria-label="CollabDocs home"]')?.getAttribute('href')).toBe(
+            '/login',
+        );
+        fixture.componentInstance.signingIn.set(true);
+        fixture.detectChanges();
+        expect(host.querySelector('main')?.hasAttribute('inert')).toBe(true);
+        expect(host.querySelector('.progress-cover [role=status]')?.textContent).toContain(
+            'Opening your workspace',
+        );
+        expect(host.querySelector('.progress-cover')?.closest('[inert]')).toBeNull();
+        fixture.componentInstance.signingIn.set(false);
+        fixture.detectChanges();
+        expect(host.querySelector('main')?.hasAttribute('inert')).toBe(false);
+        expect(host.querySelector('.progress-cover')).toBeNull();
+    });
     it('rerenders only when effective theme changes without reinitializing Google', async () => {
         active.set(false);
         const fixture = TestBed.createComponent(Login);
@@ -145,12 +175,45 @@ describe('Normal login SDK after maintenance', () => {
         callback({ credential: 'fixture' });
         fixture.detectChanges();
         expect(login).toHaveBeenCalledTimes(1);
-        expect(host.querySelector('[role=status]')?.textContent).toContain('Signing you in');
+        expect(host.querySelector('.progress-cover [role=status]')?.textContent).toContain(
+            'Signing you in',
+        );
+        expect(host.querySelector('main')?.hasAttribute('inert')).toBe(true);
         rejectAuth(new Error('fixture auth failure'));
         await vi.waitFor(() => expect(showError).toHaveBeenCalledTimes(1));
         fixture.detectChanges();
         expect(navigate).not.toHaveBeenCalled();
         expect(fixture.componentInstance.signingIn()).toBe(false);
+        expect(host.querySelector('.progress-cover')).toBeNull();
+        expect(host.querySelector('main')?.hasAttribute('inert')).toBe(false);
+    });
+    it('keeps the visual cover present until ordinary dashboard navigation settles', async () => {
+        active.set(false);
+        let resolveNavigation!: (completed: boolean) => void;
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockReturnValueOnce(
+            new Promise<boolean>((resolve) => {
+                resolveNavigation = resolve;
+            }),
+        );
+        const login = vi
+            .spyOn(TestBed.inject(Auth), 'googleLogin')
+            .mockResolvedValueOnce(undefined);
+        const fixture = TestBed.createComponent(Login);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const callback = initialize.mock.calls[0][0].callback;
+        callback({ credential: 'fixture' });
+        await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(['/home']));
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        expect(login).toHaveBeenCalledTimes(1);
+        expect(host.querySelector('.progress-cover [role=status]')).not.toBeNull();
+        expect(host.querySelector('main')?.hasAttribute('inert')).toBe(true);
+        resolveNavigation(true);
+        await vi.waitFor(() => expect(fixture.componentInstance.signingIn()).toBe(false));
+        fixture.detectChanges();
+        expect(host.querySelector('.progress-cover')).toBeNull();
     });
     it('restores only lost appearance focus after rendering and leaves deliberate navigation alone', async () => {
         const fixture = TestBed.createComponent(Login);
@@ -166,9 +229,7 @@ describe('Normal login SDK after maintenance', () => {
             '/login#workspace',
             '/login#questions',
         ]);
-        expect(host.querySelector('.masthead-sign-in')?.getAttribute('href')).toBe(
-            '/login#sign-in',
-        );
+        expect(host.querySelector('.masthead-sign-in')?.getAttribute('href')).toBe('/sign-in');
         expect(host.querySelectorAll('#googleButtonContainer')).toHaveLength(1);
         expect(host.querySelector('#sign-in #googleButtonContainer')).not.toBeNull();
         const chapterBounds = ['top', 'playground', 'workspace', 'questions'].map((id, i) =>
