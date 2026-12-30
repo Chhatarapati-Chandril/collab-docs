@@ -16,7 +16,23 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { filter, firstValueFrom, map, of, take, timeout } from 'rxjs';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import {
+    LucideArrowLeft,
+    LucideFileDown,
+    LucidePrinter,
+    LucideImage,
+    LucideSparkles,
+    LucideUserPlus,
+    LucideList,
+    LucideEllipsis,
+    LucideUndo2,
+    LucideRedo2,
+    LucideX,
+} from '@lucide/angular';
+
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
+import { StableMenuFocus } from '../../shared/directives/stable-menu-focus';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
@@ -69,7 +85,20 @@ Quill.register('modules/cursors', QuillCursors);
     imports: [
         ReactiveFormsModule,
         MatIconModule,
+        LucideArrowLeft,
+        LucideFileDown,
+        LucidePrinter,
+        LucideImage,
+        LucideSparkles,
+        LucideUserPlus,
+        LucideList,
+        LucideEllipsis,
+        LucideUndo2,
+        LucideRedo2,
+        LucideX,
         MatButtonModule,
+        MatMenuModule,
+        StableMenuFocus,
         MatChipsModule,
         MatProgressSpinnerModule,
         MatSelectModule,
@@ -87,6 +116,8 @@ Quill.register('modules/cursors', QuillCursors);
 export class Editor implements OnInit, OnDestroy {
     @ViewChild('titleInput') private titleInputRef?: ElementRef<HTMLInputElement>;
     @ViewChild('outlineToggle') private outlineToggleRef?: ElementRef<HTMLButtonElement>;
+    @ViewChild('documentActionsButton', { read: ElementRef })
+    private documentActionsButton?: ElementRef<HTMLButtonElement>;
 
     private route = inject(ActivatedRoute);
     private router = inject(Router);
@@ -267,6 +298,7 @@ export class Editor implements OnInit, OnDestroy {
                 width: '880px',
                 maxWidth: '92vw',
                 panelClass: 'cover-dialog-panel',
+                restoreFocus: this.documentActionsButton?.nativeElement ?? true,
             },
         );
 
@@ -344,7 +376,7 @@ export class Editor implements OnInit, OnDestroy {
                 maxHeight: '96dvh',
                 panelClass: 'collabdocs-print-preview-overlay',
                 autoFocus: 'first-heading',
-                restoreFocus: true,
+                restoreFocus: this.documentActionsButton?.nativeElement ?? true,
                 ariaLabel: 'Print preview',
             });
             this.printPreviewDialog = dialog;

@@ -60,6 +60,39 @@
     --cd-ui-card-material: linear-gradient(145deg, #2b2b2b, #1d1d1d 68%, #252525);
 }
 
+// The authenticated document workspace shares the landing's restrained ink
+// and paper identity, but the editor and guest landing retain their palettes.
+@mixin editorial-workspace {
+    --cd-ui-radius-sm: 4px;
+    --cd-ui-radius-md: 6px;
+    --cd-ui-radius-lg: 8px;
+    --cd-ui-avatar-bg: var(--cd-ui-subtle);
+    --cd-ui-avatar-ink: var(--cd-ui-ink);
+    --cd-ui-title: 620 clamp(1.9rem, 3.1vw, 2.6rem) / 1.12 var(--cd-ui-font);
+}
+
+@mixin editorial-light {
+    --cd-ui-canvas: #f5f4f2;
+    --cd-ui-surface: #fffefd;
+    --cd-ui-subtle: #ebe9e5;
+    --cd-ui-ink: #222221;
+    --cd-ui-muted: #595754;
+    --cd-ui-rule: #dedbd6;
+    --cd-ui-control-border: #817f7b;
+    --cd-ui-accent: #272625;
+    --cd-ui-accent-ink: #ffffff;
+    --cd-ui-selected: #eae7e3;
+    --cd-ui-selected-ink: #292725;
+    --cd-ui-focus: #843d54;
+    --cd-ui-hover: #efedea;
+    --cd-ui-pressed: #e4e0db;
+    --cd-ui-accent-hover: #41403e;
+    --cd-ui-accent-pressed: #171716;
+    --cd-ui-card-tint: 8%;
+    --cd-ui-signal: #843d54;
+    --cd-ui-card-material: linear-gradient(145deg, #f5f3ef, transparent 75%);
+}
+
 @mixin root-tokens {
     html {
         @include light-palette;
@@ -89,6 +122,20 @@
     @media (prefers-color-scheme: dark) {
         html:not([data-theme='light']) {
             @include dark-palette;
+        }
+    }
+
+    // Route-scoped at the root so Material overlays inherit the same palette.
+    // No changes to editor or landing even during a route transition.
+    html:has(app-home, app-notifications, app-profile, app-gemini-workspace):not(:has(app-editor)) {
+        @include editorial-workspace;
+        &[data-theme='light'] {
+            @include editorial-light;
+        }
+        &:not([data-theme='dark']) {
+            @media (prefers-color-scheme: light) {
+                @include editorial-light;
+            }
         }
     }
 
@@ -152,6 +199,19 @@
             background-color: $pressed;
         }
     }
+}
+
+// The app supplies its own rectangular hover/press paint and visible focus
+// outline. Suppress the competing Material circular state layer only here.
+@mixin single-icon-state-layer {
+    @include mat.icon-button-overrides(
+        (
+            hover-state-layer-opacity: 0,
+            focus-state-layer-opacity: 0,
+            pressed-state-layer-opacity: 0,
+            container-shape: var(--cd-ui-radius-sm),
+        )
+    );
 }
 
 @mixin icon-action {
@@ -282,6 +342,45 @@
     }
 }
 
+// Same native Material radio behavior, one inset selected surface instead
+// of separate outlined boxes. Preserve the original control hit dimensions.
+@mixin segmented-toggle-group {
+    @include mat.button-toggle-overrides(
+        (
+            background-color: transparent,
+            text-color: var(--cd-ui-muted),
+            selected-state-background-color: var(--cd-ui-surface),
+            selected-state-text-color: var(--cd-ui-ink),
+            divider-color: transparent,
+            state-layer-color: var(--cd-ui-ink),
+            hover-state-layer-opacity: 0,
+            focus-state-layer-opacity: 0,
+            shape: 10px,
+            height: var(--cd-ui-control-height),
+            label-text-font: var(--cd-ui-font),
+            label-text-size: 13px,
+            label-text-weight: 600,
+        )
+    );
+    background: var(--cd-ui-subtle);
+    border: 1px solid transparent;
+    border-radius: 10px;
+    ::ng-deep .mat-button-toggle {
+        border-radius: 9px;
+        border-left: 0;
+        &:hover:not(.mat-button-toggle-checked):not(.mat-button-toggle-disabled) {
+            background: var(--cd-ui-hover);
+            box-shadow: inset 0 0 0 3px var(--cd-ui-subtle);
+        }
+    }
+    ::ng-deep .mat-button-toggle-checked {
+        box-shadow: inset 0 0 0 3px var(--cd-ui-subtle);
+    }
+    ::ng-deep .mat-button-toggle-button:focus-visible {
+        @include focus-ring(-4px);
+    }
+}
+
 @mixin form-field {
     @include mat.select-overrides(
         (
@@ -344,6 +443,16 @@
         }
         &.user-profile-menu {
             min-width: min(280px, calc(100vw - 24px));
+        }
+        .appearance-submenu {
+            .mat-mdc-menu-submenu-icon {
+                display: none;
+            }
+            .appearance-chevron {
+                flex: none;
+                color: var(--cd-ui-muted);
+                margin-inline-start: var(--cd-ui-space-3);
+            }
         }
         .mat-mdc-menu-item:focus-visible {
             @include focus-ring(-3px);

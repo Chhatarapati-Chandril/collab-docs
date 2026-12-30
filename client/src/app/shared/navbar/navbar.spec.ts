@@ -70,9 +70,8 @@ describe('Workspace navigation contracts', () => {
         fixture.detectChanges();
         expect(host.querySelector('app-brand-mark svg path')).not.toBeNull();
         expect(host.querySelector('.trigger-avatar')?.textContent?.trim()).toBe('AM');
-        expect(host.querySelector('.theme-toggle-btn')?.getAttribute('aria-label')).toBe(
-            'Theme: system. Choose theme',
-        );
+        expect(host.querySelector('.theme-toggle-btn')).toBeNull();
+        expect(fixture.componentInstance.themeLabel()).toBe('Theme: system. Choose theme');
         expect(fixture.componentInstance.themeIcon()).toBe('desktop_windows');
         expect(getNotifications).toHaveBeenCalledOnce();
         const colors = fixture.componentInstance.accountColors();
@@ -83,7 +82,7 @@ describe('Workspace navigation contracts', () => {
         fixture.detectChanges();
         expect(setTheme).toHaveBeenCalledWith('dark');
         expect(fixture.componentInstance.themeIcon()).toBe('dark_mode');
-        expect(host.querySelector('.theme-toggle-btn svg')).not.toBeNull();
+        expect(host.querySelector('[aria-label="Account menu"] .trigger-avatar')).not.toBeNull();
         fixture.componentInstance.selectTheme('light');
         unread.set(3);
         fixture.detectChanges();

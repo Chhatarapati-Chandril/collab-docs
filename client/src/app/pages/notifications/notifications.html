@@ -88,8 +88,12 @@
                         <div
                             aria-hidden="true"
                             class="user-avatar"
-                            [style.background-color]="avatarColors.background"
-                            [style.color]="avatarColors.foreground"
+                            [style.background-color]="
+                                'var(--cd-ui-avatar-bg, ' + avatarColors.background + ')'
+                            "
+                            [style.color]="
+                                'var(--cd-ui-avatar-ink, ' + avatarColors.foreground + ')'
+                            "
                         >
                             {{ getInitial(notification.fromUser.displayName) }}
                         </div>
@@ -104,7 +108,9 @@
                                     notification.fromUser.displayName
                                 }}</span>
                                 {{ CONSTANTS.requestAccessPrefix }}
-                                <strong>{{ notification.meta?.requestedPermission }}</strong>
+                                <strong class="permission-name">{{
+                                    notification.meta?.requestedPermission?.toLowerCase()
+                                }}</strong>
                                 {{ CONSTANTS.requestAccessSuffix }}
                                 <a
                                     [routerLink]="['/editor', notification.document.id]"

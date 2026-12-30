@@ -1,4 +1,6 @@
 @use './editor-desktop-density' as desktopDensity;
+@use '../../shared/styles/workspace-ui' as ui;
+@use '@angular/material' as mat;
 
 :host {
     display: block;
@@ -64,9 +66,44 @@
     overflow: hidden;
 }
 
+.document-title-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+}
+.connection-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    color: var(--cd-ui-muted);
+    font: 500 0.75rem/1.2 var(--cd-ui-font);
+    white-space: nowrap;
+    .status-dot {
+        margin: 0;
+    }
+}
+.connection-quiet {
+    margin-inline: 2px;
+    .status-dot {
+        width: 8px;
+        height: 8px;
+    }
+}
+.status-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 .doc-title,
 .doc-title-input {
     display: block;
+    flex: 0 1 auto;
     width: auto;
     max-width: 100%;
     min-width: 0;
@@ -142,13 +179,13 @@
 }
 
 .share-action {
-    border-radius: 24px;
+    border-radius: 6px;
 }
 
 .has-cover,
 .gemini-toggle-btn.active {
-    color: var(--mat-sys-primary);
-    background: var(--mat-sys-primary-container);
+    color: var(--cd-ui-selected-ink);
+    background: var(--cd-ui-selected);
 }
 
 .editor-controls {
@@ -196,7 +233,8 @@
         opacity: 0.45;
     }
 
-    mat-icon {
+    mat-icon,
+    svg {
         width: 18px;
         height: 18px;
         font-size: 18px;
@@ -206,16 +244,22 @@
 
 .view-control.selected,
 .view-switch button.selected {
-    background: var(--mat-sys-primary-container);
-    color: var(--mat-sys-on-primary-container);
+    background: var(--cd-ui-selected);
+    color: var(--cd-ui-selected-ink);
+}
+
+.view-switch button.selected {
+    background: var(--editor-selected-surface, var(--cd-ui-selected));
+    box-shadow: inset 0 0 0 1px var(--editor-selected-outline, transparent);
 }
 
 .view-switch {
     display: flex;
     gap: 2px;
     padding: 2px;
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 9px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--cd-ui-subtle);
     button {
         min-height: 30px;
         padding-inline: 12px;
@@ -233,6 +277,77 @@
     font-size: 0.72rem;
     white-space: nowrap;
     margin-left: 4px;
+}
+
+// Only the toolbar chrome adopts the app's editorial palette. Quill,
+// document canvas, shared presence colors and status semantics are untouched.
+.editor-toolbar-row,
+.editor-controls {
+    @include ui.editorial-workspace;
+    .mat-mdc-icon-button {
+        @include ui.single-icon-state-layer;
+        color: var(--cd-ui-muted);
+        border-radius: 6px;
+        @include ui.interaction-background;
+    }
+    .mat-mdc-icon-button.has-cover,
+    .mat-mdc-icon-button.gemini-toggle-btn.active {
+        color: var(--cd-ui-selected-ink);
+        background: var(--cd-ui-selected);
+    }
+    .share-action {
+        ::ng-deep .mdc-button__label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        @include mat.button-overrides(
+            (
+                filled-container-color: var(--cd-ui-accent),
+                filled-label-text-color: var(--cd-ui-accent-ink),
+                filled-container-shape: 6px,
+                filled-hover-state-layer-opacity: 0,
+                filled-pressed-state-layer-opacity: 0,
+                filled-focus-state-layer-opacity: 0,
+            )
+        );
+        @include ui.interaction-background(var(--cd-ui-accent-hover), var(--cd-ui-accent-pressed));
+    }
+    .session-meta mat-chip {
+        @include mat.chips-overrides(
+            (
+                outline-color: var(--cd-ui-rule),
+                label-text-color: var(--cd-ui-ink),
+                container-shape-radius: 6px,
+            )
+        );
+    }
+    .view-control,
+    .history-button,
+    .view-switch button {
+        border-radius: 6px;
+    }
+    button:focus-visible {
+        @include ui.focus-ring(-2px);
+    }
+}
+:host-context(html[data-theme='light']) {
+    .editor-toolbar-row,
+    .editor-controls {
+        @include ui.editorial-light;
+        --editor-selected-surface: var(--cd-ui-surface);
+        --editor-selected-outline: var(--cd-ui-rule);
+    }
+}
+@media (prefers-color-scheme: light) {
+    :host-context(html:not([data-theme='dark'])) {
+        .editor-toolbar-row,
+        .editor-controls {
+            @include ui.editorial-light;
+            --editor-selected-surface: var(--cd-ui-surface);
+            --editor-selected-outline: var(--cd-ui-rule);
+        }
+    }
 }
 
 .editor-workspace {
