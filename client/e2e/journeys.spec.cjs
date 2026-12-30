@@ -2502,7 +2502,7 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             );
             const navbarSignIn = page.getByRole('link', { name: 'Sign in', exact: true });
             await expect(navbarSignIn).toBeInViewport();
-            await expect(navbarSignIn).toHaveAttribute('href', '/login#sign-in');
+            await expect(navbarSignIn).toHaveAttribute('href', '/sign-in');
             await expect(page.getByRole('button', { name: 'Sections' })).toBeHidden();
             const policy = await page.evaluate(() => ({
                 snap: getComputedStyle(document.documentElement).scrollSnapType,
@@ -2690,7 +2690,11 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             // An independent prominent link leads to the existing single Google
             // widget/recovery group, rather than pretending to authenticate.
             await navbarSignIn.click();
-            await expect(page).toHaveURL(/#sign-in$/);
+            await expect(page).toHaveURL(/\/sign-in$/);
+            await expect(
+                page.getByRole('heading', { name: 'Sign in to CollabDocs' }),
+            ).toBeVisible();
+            await expect(page.locator('#hero-title')).toHaveCount(0);
             const signInArea = page.locator('#sign-in');
             await expect(signInArea).toBeFocused();
             await expect(signInArea).toBeInViewport();
@@ -3314,6 +3318,39 @@ test('the cinematic manuscript lazily merges two real local edits into the noteb
     }
 });
 
+test('dedicated sign-in destination fits narrow and short windows in either theme', async ({
+    browser,
+}) => {
+    for (const colorScheme of ['light', 'dark']) {
+        const context = await isolated(browser, { colorScheme, reducedMotion: 'reduce' });
+        try {
+            const page = await context.newPage();
+            for (const size of [
+                { width: 320, height: 720 },
+                { width: 667, height: 375 },
+            ]) {
+                await page.setViewportSize(size);
+                await page.goto(FRONT + '/sign-in');
+                await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+                await expect(
+                    page.getByRole('heading', { name: 'Sign in to CollabDocs' }),
+                ).toBeVisible();
+                await expect(page.locator('#sign-in')).toBeFocused();
+                await expect(page.locator('#googleButtonContainer')).toHaveCount(1);
+                const retry = page.getByRole('button', { name: 'Retry Google sign-in' });
+                await expect(retry).toBeVisible();
+                await expect(retry).toBeInViewport({ ratio: 1 });
+                expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+                    size.width,
+                );
+                await expect(page.getByRole('link', { name: 'CollabDocs home' })).toBeInViewport();
+            }
+        } finally {
+            await context.close();
+        }
+    }
+});
+
 test('guest appearance menu supports keyboard dismissal, exclusive choice and system preference', async ({
     browser,
 }) => {
@@ -3407,7 +3444,11 @@ test('guest appearance menu supports keyboard dismissal, exclusive choice and sy
             await expect(page).toHaveURL(/#questions$/);
             await expect(mobileMenu).toBeHidden();
             await signIn.tap();
-            await expect(page).toHaveURL(/#sign-in$/);
+            await expect(page).toHaveURL(/\/sign-in$/);
+            await expect(
+                page.getByRole('heading', { name: 'Sign in to CollabDocs' }),
+            ).toBeVisible();
+            await expect(page.locator('#hero-title')).toHaveCount(0);
             await expect(page.locator('#sign-in')).toBeFocused();
             await expect(page.locator('#sign-in')).toBeInViewport();
             await expect(page.locator('#googleButtonContainer')).toHaveCount(1);

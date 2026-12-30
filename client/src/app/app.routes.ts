@@ -9,6 +9,12 @@ export const routes: Routes = [
         canActivate: [noAuthGuard],
     },
     {
+        path: 'sign-in',
+        loadComponent: () => import('./pages/login/login').then((m) => m.Login),
+        canActivate: [noAuthGuard],
+        data: { dedicatedSignIn: true },
+    },
+    {
         path: '',
         loadComponent: () => import('./layout/shell/shell').then((m) => m.Shell),
         canActivate: [authGuard],
