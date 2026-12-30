@@ -186,7 +186,8 @@ figure {
     gap: 4px;
     flex: 0 0 auto;
 }
-.fold-action {
+.fold-action,
+.motion-action {
     display: grid;
     place-items: center;
     width: 44px;
@@ -261,33 +262,53 @@ figcaption {
         400 0.72rem/1.4 Arial,
         sans-serif;
 }
-.fan {
-    min-width: 44px;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    gap: 7px;
+// The animated inner group carries its actual paper image and text together.
+.page-drift {
+    transform-box: view-box;
+    transform-origin: 445px 330px;
 }
-.fan::before {
-    content: 'Spread';
+[data-sheet='0'] .page-drift {
+    --drift-x: -10px;
+    --drift-y: -3px;
+    --drift-angle: -0.8deg;
+}
+[data-sheet='1'] .page-drift {
+    --drift-x: 3px;
+    --drift-y: 2px;
+    --drift-angle: 0.3deg;
+}
+.motion-action:disabled {
     color: var(--hero-muted);
-    font:
-        400 0.69rem/1 Arial,
-        sans-serif;
+    cursor: default;
 }
-.fan input {
-    width: 48px;
-    height: 44px;
-    cursor: pointer;
-    accent-color: var(--hero-ink);
+@media (prefers-reduced-motion: no-preference) {
+    .idle-motion .page-drift {
+        animation: manuscript-breathe 5.2s ease-in-out infinite;
+    }
+    .motion-paused .page-drift,
+    .frame:focus-within .page-drift,
+    figure:has(.mobile-proposal:focus-within) .page-drift {
+        animation-play-state: paused;
+    }
+    @media (hover: hover) {
+        .frame:hover .page-drift {
+            animation-play-state: paused;
+        }
+    }
+    @keyframes manuscript-breathe {
+        0%,
+        100% {
+            transform: translate(0, 0) rotate(0);
+        }
+        50% {
+            transform: translate(var(--drift-x), var(--drift-y)) rotate(var(--drift-angle));
+        }
+    }
 }
-.sr {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    white-space: nowrap;
+@media (prefers-reduced-motion: reduce) {
+    .motion-action {
+        display: none;
+    }
 }
 @media (max-width: 959px) {
     .explain {
@@ -328,12 +349,6 @@ figcaption {
     }
     .merge {
         font-size: 0.76rem;
-    }
-    .fan::before {
-        display: none;
-    }
-    .fan input {
-        width: 36px;
     }
     .page-copy h3 {
         font-size: 55px;
@@ -481,9 +496,6 @@ figcaption {
     }
     .fold-control {
         margin-left: auto;
-    }
-    .fan::before {
-        display: inline;
     }
     .merge {
         padding-inline: 8px;

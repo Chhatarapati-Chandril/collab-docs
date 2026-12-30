@@ -1,6 +1,6 @@
 @use './login-dark' as dark;
 @use './login-chapter-scenes' as scenes;
-@use '../../shared/styles/workspace-ui' as ui;
+@use './login-nav' as nav;
 
 :host {
     display: block;
@@ -36,37 +36,11 @@
     padding-inline: clamp(20px, 5.1vw, 84px);
     box-sizing: border-box;
 }
-.masthead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    border-bottom: 1px solid var(--rule);
-}
-.wordmark {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    font-size: 1.42rem;
-    font-weight: 700;
-    letter-spacing: -0.08em;
-}
-.wordmark app-brand-mark {
-    width: 28px;
-    height: 28px;
-    color: var(--accent);
-}
-.masthead nav {
-    display: flex;
-    gap: 30px;
-}
-.masthead a,
 .workspace footer a {
     color: var(--ink);
     text-decoration: none;
     font-size: 0.85rem;
 }
-.masthead nav a,
 .workspace footer a {
     padding: 12px 2px;
 }
@@ -326,12 +300,6 @@ h2 {
     }
 }
 @media (max-width: 650px) {
-    .wordmark {
-        font-size: 1.25rem;
-    }
-    .wordmark app-brand-mark {
-        width: 24px;
-    }
     .hero {
         grid-template-columns: 1fr;
         min-height: 0;
@@ -478,20 +446,6 @@ h2 {
     color: var(--hero-ink);
     background-image: linear-gradient(111deg, #f5f6f7 0%, #eaedf0 32%, #d5dae0 70%, #bbc3cd 100%);
 }
-.masthead {
-    border-bottom: 1px solid color-mix(in srgb, var(--hero-rule) 55%, transparent);
-}
-.wordmark {
-    letter-spacing: -0.073em;
-    font-size: 1.44rem;
-}
-.wordmark app-brand-mark {
-    color: var(--hero-ink);
-}
-.masthead nav {
-    margin: 0 auto 0 clamp(24px, 6vw, 100px);
-}
-.masthead nav a,
 .chapter-edge a {
     color: var(--hero-ink);
 }
@@ -732,10 +686,6 @@ h2 em {
     .hero app-fold-plate {
         margin: 0 -1.5vw;
     }
-
-    .wordmark {
-        font-size: 1.22rem;
-    }
 }
 @media (max-height: 600px) and (min-width: 651px) {
     .folio .hero {
@@ -774,44 +724,9 @@ h2 em {
     margin-bottom: calc(-1 * var(--masthead-height));
     padding-inline: var(--masthead-inset);
     box-sizing: border-box;
-    background: linear-gradient(111deg, #f5f6f7, #eaedf0 32%, #d5dae0 70%, #bbc3cd);
-}
-.masthead {
-    height: 100%;
-    min-height: 0;
-    color: var(--hero-ink);
-    border-color: color-mix(in srgb, var(--hero-rule) 55%, transparent);
-}
-.masthead .wordmark {
-    font-size: 1.44rem;
-    color: var(--hero-ink);
-}
-.masthead .wordmark:hover {
-    text-decoration: none;
 }
 .folio {
     padding-top: var(--masthead-height);
-}
-.appearance {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 44px;
-    min-width: 44px;
-    padding-inline: 9px;
-    border: 0;
-    background: transparent;
-    color: var(--hero-ink);
-    font: 600 0.8rem/1 var(--display);
-    cursor: pointer;
-    @include ui.interaction-background(
-        color-mix(in srgb, var(--hero-ink) 7%, transparent),
-        color-mix(in srgb, var(--hero-ink) 12%, transparent)
-    );
-    &[aria-expanded='true'] {
-        background: color-mix(in srgb, var(--hero-ink) 9%, transparent);
-    }
 }
 .appearance-icon,
 .appearance-caret,
@@ -897,12 +812,6 @@ h2 em {
         --masthead-height: 55px;
         --masthead-inset: 5.5vw;
     }
-    .masthead .wordmark {
-        font-size: 1.22rem;
-    }
-    .masthead nav {
-        display: none;
-    }
     .appearance-label {
         display: none;
     }
@@ -967,3 +876,5 @@ h2 em {
     font: inherit;
     letter-spacing: inherit;
 }
+
+@include nav.premium-masthead;

@@ -151,15 +151,57 @@ describe('Normal login SDK after maintenance', () => {
         fixture.detectChanges();
         await fixture.whenStable();
         const component = fixture.componentInstance;
-        const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-            '.appearance',
-        )!;
+        const host = fixture.nativeElement as HTMLElement;
+        const chapterLinks = Array.from(
+            host.querySelectorAll<HTMLAnchorElement>('.chapter-navigation a'),
+        );
+        expect(chapterLinks.map((link) => link.getAttribute('href'))).toEqual([
+            '/login#playground',
+            '/login#workspace',
+            '/login#questions',
+        ]);
+        expect(host.querySelector('.masthead-sign-in')?.getAttribute('href')).toBe(
+            '/login#sign-in',
+        );
+        expect(host.querySelectorAll('#googleButtonContainer')).toHaveLength(1);
+        expect(host.querySelector('#sign-in #googleButtonContainer')).not.toBeNull();
+        const chapterBounds = ['top', 'playground', 'workspace', 'questions'].map((id, i) =>
+            vi
+                .spyOn(host.querySelector<HTMLElement>('#' + id)!, 'getBoundingClientRect')
+                .mockReturnValue({ top: i * 720 - 1440, height: 720 } as DOMRect),
+        );
+        try {
+            window.dispatchEvent(new Event('scroll'));
+            await vi.waitFor(() => expect(component.activeChapter()).toBe('workspace'));
+            fixture.detectChanges();
+            expect(chapterLinks[1].getAttribute('aria-current')).toBe('location');
+            expect(chapterLinks[0].getAttribute('aria-current')).toBeNull();
+            chapterBounds[3].mockReturnValue({ top: -20, height: 720 } as DOMRect);
+            window.dispatchEvent(new Event('resize'));
+            await vi.waitFor(() => expect(component.activeChapter()).toBe('questions'));
+            fixture.detectChanges();
+            expect(chapterLinks[2].getAttribute('aria-current')).toBe('location');
+        } finally {
+            chapterBounds.forEach((spy) => spy.mockRestore());
+        }
+        const button = host.querySelector<HTMLButtonElement>('.appearance')!;
         const trigger = { menuOpen: false } as import('@angular/material/menu').MatMenuTrigger;
         const focus = vi.spyOn(button, 'focus');
         const other = document.createElement('button');
         document.body.append(other);
         try {
             if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            const chapterButton = host.querySelector<HTMLButtonElement>('.chapter-menu-trigger')!;
+            const chapterFocus = vi.spyOn(chapterButton, 'focus');
+            component.restoreChapterFocus('click', chapterButton, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(chapterFocus).not.toHaveBeenCalled();
+            component.restoreChapterFocus('keydown', chapterButton, trigger);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(chapterFocus).toHaveBeenCalledWith({ preventScroll: true });
+            chapterButton.blur();
             component.restoreAppearanceFocus('keydown', button, trigger);
             fixture.detectChanges();
             await fixture.whenStable();

@@ -44,9 +44,16 @@ export class FoldPlate {
     readonly open = signal(REST);
     readonly destination = signal(REST);
     readonly leaves = computed(() => paperLeaves(this.open()));
+    readonly motionPaused = signal(false);
+    readonly canDrift = computed(
+        () =>
+            this.open() === REST &&
+            this.destination() === REST &&
+            this.proof() !== this.expected() &&
+            !this.loading(),
+    );
     private media?: MediaQueryList;
     private frame?: number;
-    private interacted = false;
 
     constructor() {
         let previouslyMerged = false;
@@ -67,22 +74,21 @@ export class FoldPlate {
             };
             this.media?.addEventListener('change', settle);
             destroy.onDestroy(() => this.media?.removeEventListener('change', settle));
-            if (!this.interacted && this.media && !this.media.matches && !document.hidden) {
-                this.animate(58, REST);
-            }
         });
         destroy.onDestroy(() => this.stop());
     }
 
     setPose(value: number) {
         this.stop();
-        this.interacted = true;
         this.destination.set(value);
         this.open.set(value);
     }
 
+    toggleMotion() {
+        this.motionPaused.update((paused) => !paused);
+    }
+
     turn() {
-        this.interacted = true;
         const next = this.destination() >= (REST + FOLDED) / 2 ? FOLDED : REST;
         if (!this.media || this.media.matches) this.setPose(next);
         else this.animate(this.open(), next);

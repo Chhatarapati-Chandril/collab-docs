@@ -14,19 +14,27 @@ describe('Fold plate', () => {
         expect(paperLeaves(-1)).toEqual(closed);
         expect(paperLeaves(110)).toEqual(opened);
     });
-    it('responds to native slider input without recreating the leaves', () => {
+    it('pauses automatic sheet motion without recreating the leaves', () => {
         const fixture = TestBed.createComponent(FoldPlate);
         fixture.detectChanges();
-        const host = fixture.nativeElement as HTMLElement,
-            slider = host.querySelector<HTMLInputElement>('input[type="range"]')!,
-            page = host.querySelector('[data-sheet="0"]')!;
-        const before = page.getAttribute('transform');
-        slider.value = '35';
-        slider.dispatchEvent(new Event('input'));
+        const host = fixture.nativeElement as HTMLElement;
+        const figure = host.querySelector('figure')!;
+        const page = host.querySelector('[data-sheet="0"]')!;
+        const motion = host.querySelector<HTMLButtonElement>('.motion-action')!;
+        expect(host.querySelector('input[type="range"]')).toBeNull();
+        expect(figure.classList.contains('idle-motion')).toBe(true);
+        expect(motion.getAttribute('aria-label')).toBe('Pause page motion');
+        motion.click();
         fixture.detectChanges();
-        expect(slider.getAttribute('aria-valuetext')).toBe('35% open');
+        expect(figure.classList.contains('motion-paused')).toBe(true);
+        expect(motion.getAttribute('aria-label')).toBe('Resume page motion');
         expect(host.querySelector('[data-sheet="0"]')).toBe(page);
-        expect(page.getAttribute('transform')).not.toBe(before);
+        motion.click();
+        fixture.detectChanges();
+        expect(figure.classList.contains('motion-paused')).toBe(false);
+        expect(motion.getAttribute('aria-label')).toBe('Pause page motion');
+        expect(host.querySelector('[data-sheet="0"]')).toBe(page);
+        fixture.destroy();
     });
 
     it('takes a bounded reversible number of stops through the paper projection', () => {

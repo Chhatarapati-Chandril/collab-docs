@@ -2301,6 +2301,14 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             }
             const heading = page.locator('.masthead-shell');
             await expect(heading).toBeInViewport();
+            await expect(page.getByRole('link', { name: 'CollabDocs home' })).toHaveAttribute(
+                'aria-current',
+                'location',
+            );
+            const navbarSignIn = page.getByRole('link', { name: 'Sign in', exact: true });
+            await expect(navbarSignIn).toBeInViewport();
+            await expect(navbarSignIn).toHaveAttribute('href', '/login#sign-in');
+            await expect(page.getByRole('button', { name: 'Sections' })).toBeHidden();
             const policy = await page.evaluate(() => ({
                 snap: getComputedStyle(document.documentElement).scrollSnapType,
                 behavior: getComputedStyle(document.documentElement).scrollBehavior,
@@ -2358,6 +2366,9 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                 )
                 .toBeLessThan(3);
             await settleDestination('#playground');
+            await expect(
+                page.getByRole('link', { name: 'Playground', exact: true }),
+            ).toHaveAttribute('aria-current', 'location');
             await page.goBack();
             await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
             await settleDestination(0);
@@ -2386,6 +2397,9 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                 )
                 .toBeLessThan(3);
             await settleDestination('#workspace');
+            await expect(
+                page.getByRole('link', { name: 'Workspace', exact: true }),
+            ).toHaveAttribute('aria-current', 'location');
             await page.goBack();
             await expect(page).toHaveURL(/#playground$/);
             await expect
@@ -2410,6 +2424,9 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             await page.getByRole('link', { name: 'Workspace', exact: true }).click();
             await expect(page).toHaveURL(/#workspace$/);
             await settleDestination('#workspace');
+            await expect(
+                page.getByRole('link', { name: 'Workspace', exact: true }),
+            ).toHaveAttribute('aria-current', 'location');
             await page.goBack();
             await expect(page).toHaveURL(/#playground$/);
             await settleDestination(visitedOffset);
@@ -2442,6 +2459,9 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
                 .poll(() => questions.evaluate((el) => Math.abs(el.getBoundingClientRect().top)))
                 .toBeLessThan(3);
             await settleDestination('#questions');
+            await expect(
+                page.getByRole('link', { name: 'Questions', exact: true }),
+            ).toHaveAttribute('aria-current', 'location');
             const entries = questions.locator('details');
             await expect(entries).toHaveCount(4);
             await expect(entries.nth(0)).toHaveAttribute('open', '');
@@ -2470,6 +2490,20 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             const returnToSignIn = page.getByRole('link', { name: 'Back to sign in' });
             await expect(returnToSignIn).toHaveAttribute('href', '/login#top');
             await returnToSignIn.press('Enter');
+            await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+            await settleDestination(0);
+            // An independent prominent link leads to the existing single Google
+            // widget/recovery group, rather than pretending to authenticate.
+            await navbarSignIn.click();
+            await expect(page).toHaveURL(/#sign-in$/);
+            const signInArea = page.locator('#sign-in');
+            await expect(signInArea).toBeFocused();
+            await expect(signInArea).toBeInViewport();
+            await expect(
+                signInArea.getByRole('button', { name: 'Retry Google sign-in' }),
+            ).toBeVisible();
+            await expect(page.locator('#googleButtonContainer')).toHaveCount(1);
+            await page.getByRole('link', { name: 'CollabDocs home' }).click();
             await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
             await settleDestination(0);
         }
@@ -2516,42 +2550,133 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
 test('paper fold moves on request, stops at rest and respects reduced motion', async ({
     browser,
 }) => {
-    const context = await isolated(browser, { reducedMotion: 'no-preference' });
+    const context = await isolated(browser, {
+        reducedMotion: 'no-preference',
+        colorScheme: 'light',
+    });
     try {
         const page = await context.newPage();
+        await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto(FRONT + '/login');
-        const fan = page.getByRole('slider', { name: 'Fan the pages' });
-        await expect(fan).toHaveAttribute('aria-valuetext', '92% open');
+        await expect(page.locator('.landing')).not.toHaveClass(/night/);
+        const figure = page.locator('app-fold-plate figure');
+        const leaf = figure.locator('[data-sheet="0"]');
+        const drift = leaf.locator('.page-drift');
+        await expect(figure.getByRole('slider')).toHaveCount(0);
         await page.locator('app-splash-screen').waitFor({ state: 'detached' });
-        // Observe the actual rendered page paths, not just a class or our timing function.
-        const observed = () =>
-            fan.evaluate((el) => {
-                const leaf = el.closest('figure').querySelector('.sculpture [data-sheet="0"]');
-                const samples = new Set([leaf.getAttribute('transform')]);
-                const watch = new MutationObserver(() =>
-                    samples.add(leaf.getAttribute('transform')),
-                );
-                watch.observe(leaf, { attributes: true, attributeFilter: ['transform'] });
-                window.__readFoldFrames = () => {
-                    watch.disconnect();
-                    return samples.size;
-                };
+        await page.mouse.move(8, 8);
+        const pause = figure.getByRole('button', { name: 'Pause page motion' });
+        const openPose = await leaf.getAttribute('transform');
+        const transform = () => drift.evaluate((e) => getComputedStyle(e).transform);
+        const start = await transform();
+        await expect.poll(transform).not.toBe(start);
+        await expect(drift).toHaveCSS('animation-play-state', 'running');
+
+        const stillAcrossFrames = () =>
+            drift.evaluate(async (e) => {
+                const frames = [];
+                for (let i = 0; i < 6; i++) {
+                    await new Promise(requestAnimationFrame);
+                    frames.push(getComputedStyle(e).transform);
+                }
+                return new Set(frames).size;
             });
-        await observed();
-        await page.getByRole('button', { name: 'Close the paper fold' }).press('Enter');
-        await expect(fan).toHaveAttribute('aria-valuetext', '20% open');
-        expect(await page.evaluate(() => window.__readFoldFrames())).toBeGreaterThan(2);
+        await pause.press('Enter');
+        await expect(figure.getByRole('button', { name: 'Resume page motion' })).toBeFocused();
+        await expect(drift).toHaveCSS('animation-play-state', 'paused');
+        expect(await stillAcrossFrames()).toBe(1);
+        await figure.getByRole('button', { name: 'Resume page motion' }).press('Space');
+        await expect(drift).toHaveCSS('animation-play-state', 'running');
+        const resumed = await transform();
+        await expect.poll(transform).not.toBe(resumed);
+
+        const word = figure.getByRole('textbox', { name: 'Your proposed word' });
+        await word.focus();
+        await expect(drift).toHaveCSS('animation-play-state', 'paused');
+        expect(await stillAcrossFrames()).toBe(1);
+        await word.fill('quiet');
+        expect(await stillAcrossFrames()).toBe(1);
+        await expect(word).toHaveValue('quiet');
+
+        // A reduced-motion change during an ordinary manual fold settles
+        // directly to its destination, while normal motion draws real poses.
+        await figure.getByRole('button', { name: 'Close the paper fold' }).click();
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await observed();
-        await page.getByRole('button', { name: 'Open the paper fold' }).press('Space');
-        await expect(fan).toHaveAttribute('aria-valuetext', '92% open');
-        expect(await page.evaluate(() => window.__readFoldFrames())).toBe(2);
+        await expect(figure.getByRole('button', { name: 'Open the paper fold' })).toBeVisible();
+        await expect(drift).toHaveCSS('animation-name', 'none');
+        await expect(figure.getByRole('button', { name: 'Pause page motion' })).toBeHidden();
+        await expect.poll(() => leaf.getAttribute('transform')).not.toBe(openPose);
+        await expect
+            .poll(() =>
+                leaf.evaluate(async (e) => {
+                    const poses = [];
+                    for (let i = 0; i < 6; i++) {
+                        await new Promise(requestAnimationFrame);
+                        poses.push(e.getAttribute('transform'));
+                    }
+                    return new Set(poses).size;
+                }),
+            )
+            .toBe(1);
+        const closedPose = await leaf.getAttribute('transform');
+        expect(await stillAcrossFrames()).toBe(1);
+        await figure.getByRole('button', { name: 'Open the paper fold' }).press('Space');
+        await expect(figure.getByRole('button', { name: 'Close the paper fold' })).toBeVisible();
+        await expect.poll(() => leaf.getAttribute('transform')).toBe(openPose);
+        expect(await stillAcrossFrames()).toBe(1);
+
         await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await page.getByRole('button', { name: 'Close the paper fold' }).click();
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        await expect(fan).toHaveAttribute('aria-valuetext', '20% open');
-        await fan.press('End');
-        await expect(fan).toHaveAttribute('aria-valuetext', '100% open');
+        await expect(figure.getByRole('button', { name: 'Pause page motion' })).toBeVisible();
+        // Observe the same real SVG attribute used for the manual fold; the
+        // automatic CSS drift never replaces either leaf's actual geometry.
+        await leaf.evaluate((el) => {
+            const samples = new Set([el.getAttribute('transform')]);
+            const watch = new MutationObserver(() => samples.add(el.getAttribute('transform')));
+            watch.observe(el, { attributes: true, attributeFilter: ['transform'] });
+            window.__readFoldFrames = () => {
+                watch.disconnect();
+                return samples.size;
+            };
+        });
+        await figure.getByRole('button', { name: 'Close the paper fold' }).press('Enter');
+        await expect.poll(() => leaf.getAttribute('transform')).toBe(closedPose);
+        expect(await page.evaluate(() => window.__readFoldFrames())).toBeGreaterThan(2);
+        await figure.getByRole('button', { name: 'Open the paper fold' }).press('Space');
+        await expect.poll(() => leaf.getAttribute('transform')).toBe(openPose);
+        await word.focus();
+        await expect(word).toHaveValue('quiet');
+        await figure.getByRole('button', { name: 'Merge two edits' }).click();
+        await expect(figure.getByRole('button', { name: 'Two edits merged' })).toBeDisabled();
+        await expect(drift).toHaveCSS('animation-name', 'none');
+        await expect(figure.locator('.front-copy')).toContainText('quiet');
+        await expect.poll(() => leaf.getAttribute('transform')).toBe(closedPose);
+        expect(await stillAcrossFrames()).toBe(1);
+
+        // The mobile proposal is a real textbox, not a miniature moving hit area.
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.reload();
+        await expect(page.locator('.landing')).toHaveClass(/night/);
+        await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+        await page.mouse.move(8, 8);
+        const darkStart = await transform();
+        await expect.poll(transform).not.toBe(darkStart);
+        await expect(drift).toHaveCSS('animation-play-state', 'running');
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.reload();
+        await page.locator('app-splash-screen').waitFor({ state: 'detached' });
+        await page.mouse.move(8, 8);
+        await expect(figure.getByRole('slider')).toHaveCount(0);
+        await expect(figure.getByRole('button', { name: 'Pause page motion' })).toBeVisible();
+        const mobileStart = await transform();
+        await expect.poll(transform).not.toBe(mobileStart);
+        const mobileWord = figure.getByRole('textbox', { name: 'Your proposed word' });
+        await mobileWord.focus();
+        await expect(drift).toHaveCSS('animation-play-state', 'paused');
+        expect(await stillAcrossFrames()).toBe(1);
+        await mobileWord.fill('calm');
+        await expect(mobileWord).toHaveValue('calm');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     } finally {
         await context.close();
     }
@@ -2565,14 +2690,14 @@ test('login demo edits rich text and merges a separate local teammate replica wi
         const page = await context.newPage();
         await page.setViewportSize({ width: 1365, height: 768 });
         await page.goto(FRONT + '/login');
-        const fan = page.getByRole('slider', { name: 'Fan the pages' });
-        await fan.focus();
-        await fan.press('Home');
-        await expect(fan).toHaveAttribute('aria-valuetext', '0% open');
-        await fan.press('ArrowRight');
-        await expect(fan).toHaveAttribute('aria-valuetext', '1% open');
-        await fan.press('End');
-        await expect(fan).toHaveAttribute('aria-valuetext', '100% open');
+        const figure = page.locator('app-fold-plate figure');
+        await expect(figure.getByRole('slider')).toHaveCount(0);
+        await figure.getByRole('button', { name: 'Pause page motion' }).press('Enter');
+        await expect(figure.getByRole('button', { name: 'Resume page motion' })).toBeFocused();
+        await expect(figure.locator('.page-drift').first()).toHaveCSS(
+            'animation-play-state',
+            'paused',
+        );
         const preview = page.getByRole('complementary', { name: 'Interactive editor preview' });
         await expect(preview.getByRole('button', { name: 'Try editing' })).toBeVisible();
         await expect(preview.getByRole('textbox', { name: 'Sample document' })).toHaveCount(0);
@@ -3045,6 +3170,43 @@ test('guest appearance menu supports keyboard dismissal, exclusive choice and sy
         await page.keyboard.press('Escape');
         await expect(trigger).toBeFocused();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+        // Compact mobile navbar keeps sign-in outside the dropdown, while
+        // keyboard, touch and native anchor navigation remain available.
+        const sections = page.getByRole('button', { name: 'Sections' });
+        const mobileMenu = page.getByRole('menu', { name: 'Sections' });
+        const signIn = page.getByRole('link', { name: 'Sign in', exact: true });
+        for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 844 });
+            await expect(sections).toBeInViewport();
+            await expect(signIn).toBeInViewport();
+            await expect(page.getByRole('link', { name: 'Playground', exact: true })).toBeHidden();
+            for (const control of [sections, signIn, trigger]) {
+                const bounds = await control.boundingBox();
+                expect(bounds.width).toBeGreaterThanOrEqual(44);
+                expect(bounds.height).toBeGreaterThanOrEqual(44);
+            }
+            await sections.press('Enter');
+            await expect(mobileMenu.getByRole('menuitem', { name: 'Playground' })).toBeFocused();
+            await page.keyboard.press('Escape');
+            await expect(mobileMenu).toBeHidden();
+            await expect(sections).toBeFocused();
+            await sections.tap();
+            await expect(mobileMenu.getByRole('menuitem', { name: 'Questions' })).toHaveAttribute(
+                'href',
+                '/login#questions',
+            );
+            await mobileMenu.getByRole('menuitem', { name: 'Questions' }).tap();
+            await expect(page).toHaveURL(/#questions$/);
+            await expect(mobileMenu).toBeHidden();
+            await signIn.tap();
+            await expect(page).toHaveURL(/#sign-in$/);
+            await expect(page.locator('#sign-in')).toBeFocused();
+            await expect(page.locator('#sign-in')).toBeInViewport();
+            await expect(page.locator('#googleButtonContainer')).toHaveCount(1);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+            await page.getByRole('link', { name: 'CollabDocs home' }).tap();
+            await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+        }
     } finally {
         await context.close();
     }
@@ -3065,9 +3227,8 @@ test('guest writing retains selection and visible keyboard focus without rectang
                 .locator('.sculpture')
                 .evaluate((svg) => svg.contains(document.activeElement)),
         ).toBe(false);
-        const fan = page.getByRole('slider', { name: 'Fan the pages' });
-        await fan.focus();
-        await page.keyboard.press('Shift+Tab');
+        await page.getByRole('button', { name: 'Merge two edits' }).focus();
+        await page.keyboard.press('Tab');
         const openFold = page.getByRole('button', { name: 'Open the paper fold' });
         await expect(openFold).toBeFocused();
         expect(
@@ -3076,7 +3237,7 @@ test('guest writing retains selection and visible keyboard focus without rectang
             ),
         ).toBe(true);
         await page.keyboard.press('Enter');
-        await expect(fan).toHaveAttribute('aria-valuetext', '92% open');
+        await expect(page.getByRole('button', { name: 'Close the paper fold' })).toBeFocused();
         const word = page.getByRole('textbox', { name: 'Your proposed word' });
         await word.fill('quiet');
         await page.getByRole('button', { name: 'Merge two edits' }).click();
@@ -3192,13 +3353,18 @@ test('guest anchor and lazy notebook keep stable layout with native scroll momen
             await expect(page.getByRole('button', { name: 'Retry Google sign-in' })).toBeVisible();
             const sample = page.getByRole('region', { name: 'Sample document preview' });
             await expect(sample).toBeVisible();
-            const trace = page.evaluate(async () => {
-                const initial = performance.now();
-                const positions = [];
-                do {
-                    await new Promise(requestAnimationFrame);
+            // Install observation before input, but time the same 950ms
+            // interval from the actual trusted click, not Playwright scheduling.
+            // The capture-phase baseline precedes the editor activation handler.
+            await page.evaluate(() => {
+                const setup = performance.now();
+                const frames = [];
+                let clickedAt;
+                let trusted = false;
+                const sampleFrame = () => {
                     const frame = document.querySelector('.demo-frame').getBoundingClientRect();
-                    positions.push({
+                    frames.push({
+                        t: performance.now(),
                         scrollY,
                         frameTop: frame.top + scrollY,
                         frameHeight: frame.height,
@@ -3206,13 +3372,54 @@ test('guest anchor and lazy notebook keep stable layout with native scroll momen
                             document.querySelector('#workspace').getBoundingClientRect().top +
                             scrollY,
                     });
-                } while (performance.now() - initial < 950);
-                return positions;
+                };
+                window.__guestAnchorTrace = new Promise((resolve) => {
+                    document.querySelector('.demo-link').addEventListener(
+                        'click',
+                        (event) => {
+                            clickedAt = performance.now();
+                            trusted = event.isTrusted;
+                            sampleFrame();
+                        },
+                        { capture: true, once: true },
+                    );
+                    const observe = () => {
+                        sampleFrame();
+                        if (clickedAt === undefined || performance.now() - clickedAt < 950) {
+                            requestAnimationFrame(observe);
+                        } else {
+                            resolve({
+                                positions: frames.filter((frame) => frame.t >= clickedAt),
+                                preClickTimingPositions: frames.filter(
+                                    (frame) => frame.t - setup <= 950,
+                                ),
+                                setupToClick: clickedAt - setup,
+                                trusted,
+                            });
+                        }
+                    };
+                    requestAnimationFrame(observe);
+                });
             });
             await page.getByRole('link', { name: 'Try the editor' }).click();
             const editor = page.getByRole('textbox', { name: 'Sample document' });
             await expect(editor).toBeVisible();
-            const positions = await trace;
+            const trace = await page.evaluate(() => window.__guestAnchorTrace);
+            expect(trace.trusted).toBe(true);
+            const positions = trace.positions;
+            await test.info().attach('native-anchor-' + size.width, {
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    size,
+                    setupToClickMs: trace.setupToClick,
+                    preClickTimingDistinctPositions: new Set(
+                        trace.preClickTimingPositions.map((p) => Math.round(p.scrollY)),
+                    ).size,
+                    clickAnchoredDistinctPositions: new Set(
+                        positions.map((p) => Math.round(p.scrollY)),
+                    ).size,
+                }),
+            });
             const axis = ['frameTop', 'frameHeight', 'workspaceTop'];
             for (const key of axis) {
                 const values = positions.map((p) => p[key]);

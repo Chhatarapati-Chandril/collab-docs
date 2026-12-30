@@ -46,6 +46,14 @@ import { LoginProductGuide } from './product-guide/product-guide';
 })
 export class Login implements AfterViewInit {
     private readonly injector = inject(Injector);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly destroyRef = inject(DestroyRef);
+    readonly chapterNavigation = [
+        { id: 'playground', label: 'Playground', index: '02' },
+        { id: 'workspace', label: 'Workspace', index: '03' },
+        { id: 'questions', label: 'Questions', index: '' },
+    ] as const;
+    readonly activeChapter = signal<'top' | (typeof this.chapterNavigation)[number]['id']>('top');
     private authService = inject(Auth);
     private router = inject(Router);
     private notifier = inject(Notifier);
@@ -67,7 +75,7 @@ export class Login implements AfterViewInit {
     private readonly googleIdentity = inject(GoogleIdentity);
 
     constructor() {
-        inject(DestroyRef).onDestroy(() => {
+        this.destroyRef.onDestroy(() => {
             this.destroyed = true;
             this.resizeObserver?.disconnect();
         });
@@ -93,8 +101,64 @@ export class Login implements AfterViewInit {
         );
     }
 
+    restoreChapterFocus(
+        reason: MenuCloseReason,
+        button: HTMLButtonElement,
+        trigger: MatMenuTrigger,
+    ): void {
+        // Anchor selections keep their native fragment focus and scroll behavior.
+        // Escape closes the disclosure and returns keyboard focus to its trigger.
+        if (reason === 'keydown') {
+            restoreMenuFocusAfterClose(
+                reason,
+                button,
+                trigger,
+                { uniqueSelector: '.login-chapter-menu' },
+                this.injector,
+            );
+        }
+    }
+
+    private observeChapterNavigation(): void {
+        const view = this.host.nativeElement.ownerDocument.defaultView;
+        if (!view) return;
+        const chapters = ['top', ...this.chapterNavigation.map((item) => item.id)] as const;
+        const targets = chapters.map((id) => ({
+            id,
+            element: this.host.nativeElement.querySelector<HTMLElement>('#' + id),
+        }));
+        let frame: number | undefined;
+        const update = () => {
+            frame = undefined;
+            const marker = view.innerHeight * 0.35;
+            let current: (typeof chapters)[number] = 'top';
+            for (const { id, element } of targets) {
+                const bounds = element?.getBoundingClientRect();
+                if (bounds && bounds.height > 0 && bounds.top <= marker) {
+                    current = id;
+                }
+            }
+            this.activeChapter.set(current);
+        };
+        // Only reflect the visible chapter; never write scroll or URL history.
+        const schedule = () => {
+            if (frame === undefined) frame = view.requestAnimationFrame(update);
+        };
+        view.addEventListener('scroll', schedule, { passive: true });
+        view.addEventListener('resize', schedule, { passive: true });
+        view.addEventListener('hashchange', schedule);
+        update();
+        this.destroyRef.onDestroy(() => {
+            view.removeEventListener('scroll', schedule);
+            view.removeEventListener('resize', schedule);
+            view.removeEventListener('hashchange', schedule);
+            if (frame !== undefined) view.cancelAnimationFrame(frame);
+        });
+    }
+
     ngAfterViewInit(): void {
         this.viewReady.set(true);
+        this.observeChapterNavigation();
         if (typeof ResizeObserver !== 'undefined') {
             this.resizeObserver = new ResizeObserver(() => {
                 this.tryRenderGoogleButton(this.themeService.effectiveTheme());

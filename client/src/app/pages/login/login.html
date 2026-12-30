@@ -1,86 +1,142 @@
 <main class="landing" [class.night]="themeService.effectiveTheme() === 'dark'">
     <header class="masthead-shell">
         <div class="masthead">
-            <a class="wordmark" href="/login#top" aria-label="CollabDocs home">
-                <app-brand-mark />CollabDocs
+            <a
+                class="wordmark"
+                href="/login#top"
+                aria-label="CollabDocs home"
+                [attr.aria-current]="activeChapter() === 'top' ? 'location' : null"
+            >
+                <app-brand-mark /><span class="brand-name">CollabDocs</span>
             </a>
-            <nav aria-label="On this page">
-                <a href="/login#playground">Playground</a><a href="/login#workspace">Workspace</a>
-            </nav>
-            <button
-                type="button"
-                class="appearance"
-                #appearanceButton
-                #appearanceTrigger="matMenuTrigger"
-                (keydown.escape)="appearanceTrigger.closeMenu()"
-                [matMenuTriggerFor]="appearanceMenu"
-                [attr.aria-label]="'Appearance: ' + themeService.themeSig()"
-                title="Appearance"
-            >
-                <ng-container
-                    [ngTemplateOutlet]="appearanceIcon"
-                    [ngTemplateOutletContext]="{ $implicit: themeService.themeSig() }"
-                />
-                <span class="appearance-label">Appearance</span>
-                <svg class="appearance-caret" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="m4 6 4 4 4-4" />
-                </svg>
-            </button>
-            <mat-menu
-                #appearanceMenu="matMenu"
-                xPosition="before"
-                class="login-appearance-menu cd-ui-menu"
-                aria-label="Appearance"
-                (closed)="restoreAppearanceFocus($event, appearanceButton, appearanceTrigger)"
-            >
-                <div class="appearance-caption" aria-hidden="true">Theme</div>
-                @for (mode of appearances; track mode) {
-                    <button
-                        mat-menu-item
-                        role="menuitemradio"
-                        [attr.aria-checked]="themeService.themeSig() === mode"
-                        (click)="themeService.setTheme(mode)"
+            <nav class="chapter-navigation" aria-label="On this page">
+                @for (item of chapterNavigation; track item.id) {
+                    <a
+                        [href]="'/login#' + item.id"
+                        [attr.aria-current]="activeChapter() === item.id ? 'location' : null"
                     >
-                        <span class="appearance-option">
-                            <ng-container
-                                [ngTemplateOutlet]="appearanceIcon"
-                                [ngTemplateOutletContext]="{ $implicit: mode }"
-                            />
-                            <span>{{
-                                mode === 'system' ? 'System' : mode === 'light' ? 'Light' : 'Dark'
-                            }}</span>
-                            @if (themeService.themeSig() === mode) {
-                                <svg
-                                    class="appearance-check"
-                                    aria-hidden="true"
-                                    viewBox="0 0 16 16"
-                                >
-                                    <path d="m3 8 3 3 7-7" />
-                                </svg>
-                            }
-                        </span>
-                    </button>
+                        @if (item.index) {
+                            <span class="nav-index" aria-hidden="true">{{ item.index }}</span>
+                        }
+                        <span>{{ item.label }}</span>
+                    </a>
                 }
-            </mat-menu>
-            <ng-template #appearanceIcon let-mode>
-                <svg class="appearance-icon" viewBox="0 0 24 24" aria-hidden="true">
-                    @switch (mode) {
-                        @case ('light') {
-                            <circle cx="12" cy="12" r="3.5" />
-                            <path
-                                d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"
-                            />
-                        }
-                        @case ('dark') {
-                            <path d="M20 14A8.4 8.4 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z" />
-                        }
-                        @default {
-                            <rect x="3" y="4" width="18" height="13" rx="2" />
-                            <path d="M8 21h8m-4-4v4" />
-                        }
+            </nav>
+            <div class="masthead-actions">
+                <button
+                    type="button"
+                    class="chapter-menu-trigger"
+                    #chapterButton
+                    #chapterTrigger="matMenuTrigger"
+                    [matMenuTriggerFor]="chapterMenu"
+                    [matMenuTriggerRestoreFocus]="false"
+                    aria-label="Sections"
+                    title="Sections"
+                >
+                    <svg class="chapter-menu-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 7h16M4 12h16M4 17h16" />
+                    </svg>
+                </button>
+                <mat-menu
+                    #chapterMenu="matMenu"
+                    class="login-chapter-menu cd-ui-menu"
+                    aria-label="Sections"
+                    (closed)="restoreChapterFocus($event, chapterButton, chapterTrigger)"
+                >
+                    @for (item of chapterNavigation; track item.id) {
+                        <a
+                            mat-menu-item
+                            class="chapter-menu-item"
+                            [href]="'/login#' + item.id"
+                            [attr.aria-current]="activeChapter() === item.id ? 'location' : null"
+                        >
+                            <span class="chapter-menu-label">{{ item.label }}</span>
+                            @if (item.index) {
+                                <span class="nav-index" aria-hidden="true">{{ item.index }}</span>
+                            }
+                        </a>
                     }
-                </svg>
-            </ng-template>
+                </mat-menu>
+                <a class="masthead-sign-in" href="/login#sign-in">Sign in</a>
+                <button
+                    type="button"
+                    class="appearance"
+                    #appearanceButton
+                    #appearanceTrigger="matMenuTrigger"
+                    (keydown.escape)="appearanceTrigger.closeMenu()"
+                    [matMenuTriggerFor]="appearanceMenu"
+                    [attr.aria-label]="'Appearance: ' + themeService.themeSig()"
+                    title="Appearance"
+                >
+                    <ng-container
+                        [ngTemplateOutlet]="appearanceIcon"
+                        [ngTemplateOutletContext]="{ $implicit: themeService.themeSig() }"
+                    />
+                    <span class="appearance-label">Appearance</span>
+                    <svg class="appearance-caret" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="m4 6 4 4 4-4" />
+                    </svg>
+                </button>
+                <mat-menu
+                    #appearanceMenu="matMenu"
+                    xPosition="before"
+                    class="login-appearance-menu cd-ui-menu"
+                    aria-label="Appearance"
+                    (closed)="restoreAppearanceFocus($event, appearanceButton, appearanceTrigger)"
+                >
+                    <div class="appearance-caption" aria-hidden="true">Theme</div>
+                    @for (mode of appearances; track mode) {
+                        <button
+                            mat-menu-item
+                            role="menuitemradio"
+                            [attr.aria-checked]="themeService.themeSig() === mode"
+                            (click)="themeService.setTheme(mode)"
+                        >
+                            <span class="appearance-option">
+                                <ng-container
+                                    [ngTemplateOutlet]="appearanceIcon"
+                                    [ngTemplateOutletContext]="{ $implicit: mode }"
+                                />
+                                <span>{{
+                                    mode === 'system'
+                                        ? 'System'
+                                        : mode === 'light'
+                                          ? 'Light'
+                                          : 'Dark'
+                                }}</span>
+                                @if (themeService.themeSig() === mode) {
+                                    <svg
+                                        class="appearance-check"
+                                        aria-hidden="true"
+                                        viewBox="0 0 16 16"
+                                    >
+                                        <path d="m3 8 3 3 7-7" />
+                                    </svg>
+                                }
+                            </span>
+                        </button>
+                    }
+                </mat-menu>
+                <ng-template #appearanceIcon let-mode>
+                    <svg class="appearance-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        @switch (mode) {
+                            @case ('light') {
+                                <circle cx="12" cy="12" r="3.5" />
+                                <path
+                                    d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"
+                                />
+                            }
+                            @case ('dark') {
+                                <path d="M20 14A8.4 8.4 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z" />
+                            }
+                            @default {
+                                <rect x="3" y="4" width="18" height="13" rx="2" />
+                                <path d="M8 21h8m-4-4v4" />
+                            }
+                        }
+                    </svg>
+                </ng-template>
+            </div>
         </div>
     </header>
     <div class="folio" id="top">
@@ -92,7 +148,12 @@
                 <h1 id="hero-title">Write <br />as <em>one.</em></h1>
                 <p class="dek">A real-time document editor for writing together.</p>
                 <div class="actions">
-                    <div class="login-card" aria-label="Sign in to your workspace">
+                    <div
+                        id="sign-in"
+                        class="login-card"
+                        tabindex="-1"
+                        aria-label="Sign in to your workspace"
+                    >
                         <div
                             #googleButton
                             id="googleButtonContainer"

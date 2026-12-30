@@ -34,6 +34,11 @@ function inspectStudioPalette() {
         ['.demo-teammate', '.demo-collab'],
         ['.demo-footer', '.demo-frame'],
         ['.guide-action', '.guide-action'],
+        ['.masthead .wordmark', '.masthead'],
+        ['.chapter-navigation a', '.masthead'],
+        ['.masthead .nav-index', '.masthead'],
+        ['.appearance', '.masthead'],
+        ['.masthead-sign-in', '.masthead-sign-in'],
     ];
     return {
         textPairs: textPairs.map(([ink, paper]) => ({
@@ -47,7 +52,9 @@ function inspectStudioPalette() {
             ? [
                   '.landing',
                   '.folio',
-                  '.masthead-shell',
+                  // The floating shell is transparent; measure the actual
+                  // opaque navigation rail instead of the empty surrounding area.
+                  '.masthead',
                   '.playground',
                   '.demo-frame',
                   '.demo-header',
