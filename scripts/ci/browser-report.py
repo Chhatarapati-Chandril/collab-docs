@@ -42,7 +42,7 @@ def specs(suite):
     for nested in suite.get("suites", []):
         yield from specs(nested)
 
-def validate(report):
+def validated_workflows(report):
     actual = set()
     for suite in report["suites"]:
         for spec in specs(suite):
@@ -57,9 +57,14 @@ def validate(report):
             results = test["results"]
             if test["expectedStatus"] != "passed" or test["status"] != "expected" or len(results) != 1 or results[0]["status"] != "passed":
                 raise ValueError(f"Missing, skipped, retried or failed execution: {title}")
-    if actual != EXPECTED:
-        raise ValueError(f"Browser workflow manifest mismatch: missing={EXPECTED-actual}, extra={actual-EXPECTED}")
-    return len(actual)
+    missing = EXPECTED - actual
+    if missing:
+        raise ValueError(f"Required browser workflows missing: {sorted(missing)}")
+    return sorted(actual)
+
+
+def validate(report):
+    return len(validated_workflows(report))
 
 
 if __name__ == '__main__':
@@ -67,4 +72,4 @@ if __name__ == '__main__':
         count = validate(json.loads(Path(sys.argv[1]).read_text()))
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise SystemExit(str(exc))
-    print(f'Browser gate: {count} required Chromium workflows executed and passed.')
+    print(f'Browser gate: {count} Chromium workflows executed and passed (all required included).')

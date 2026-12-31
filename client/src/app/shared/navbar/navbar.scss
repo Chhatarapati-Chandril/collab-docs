@@ -18,12 +18,10 @@
     display: inline-flex;
     align-items: center;
     gap: var(--cd-ui-space-2);
-    font-family: 'Fraunces', Georgia, serif;
-    font-style: italic;
-    font-weight: 500;
-    font-size: 23px;
-    letter-spacing: -0.5px;
-    color: var(--mat-sys-on-surface);
+    min-height: var(--cd-ui-control-height);
+    font: 700 20px/1 var(--cd-ui-font);
+    letter-spacing: -0.05em;
+    color: inherit;
     cursor: pointer;
     text-decoration: none;
     transition: opacity var(--cd-ui-motion);
@@ -31,8 +29,11 @@
         opacity: 0.75;
     }
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: 2px;
+        @include ui.focus-ring;
+    }
+    app-brand-mark {
+        width: 24px;
+        height: 24px;
     }
 }
 .workspace-only {
@@ -72,8 +73,7 @@
     border-radius: 6px;
     @include ui.interaction-background;
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
-        outline-offset: -2px;
+        @include ui.focus-ring(-2px);
     }
     &.active-route {
         color: var(--mat-sys-primary);
@@ -86,19 +86,6 @@
         color: var(--cd-ui-ink);
         border-bottom-color: var(--cd-ui-rule);
         box-shadow: none;
-    }
-    .brand {
-        font: 700 20px/1 var(--cd-ui-font);
-        letter-spacing: -0.05em;
-        color: var(--cd-ui-ink);
-        &:focus-visible {
-            @include ui.focus-ring;
-        }
-        app-brand-mark {
-            width: 24px;
-            height: 24px;
-            color: var(--cd-ui-ink);
-        }
     }
     .workspace-only {
         display: block;
@@ -191,15 +178,12 @@
         padding: 0 8px;
     }
     .brand {
-        font-size: 19px;
+        font-size: 18px;
     }
     .toolbar-actions {
         gap: 2px;
     }
     :host-context(app-shell:not(:has(app-editor))) {
-        .brand {
-            font-size: 18px;
-        }
         .toolbar-actions {
             gap: 2px;
         }
