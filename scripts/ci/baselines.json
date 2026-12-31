@@ -123,19 +123,23 @@
       "metrics": {
         "statements": {
           "covered": 309,
-          "total": 1689
+          "total": 1689,
+          "floor_basis_points": 1800
         },
         "branches": {
           "covered": 175,
-          "total": 1145
+          "total": 1145,
+          "floor_basis_points": 1500
         },
         "functions": {
           "covered": 36,
-          "total": 219
+          "total": 219,
+          "floor_basis_points": 1600
         },
         "lines": {
           "covered": 285,
-          "total": 1558
+          "total": 1558,
+          "floor_basis_points": 1800
         }
       }
     }
@@ -395,20 +399,24 @@
       ],
       "metrics": {
         "statements": {
-          "covered": 2669,
-          "total": 3407
+          "covered": 2802,
+          "total": 3559,
+          "floor_basis_points": 7850
         },
         "branches": {
-          "covered": 1416,
-          "total": 1963
+          "covered": 1479,
+          "total": 2039,
+          "floor_basis_points": 7250
         },
         "functions": {
-          "covered": 508,
-          "total": 677
+          "covered": 540,
+          "total": 716,
+          "floor_basis_points": 7500
         },
         "lines": {
-          "covered": 2344,
-          "total": 2936
+          "covered": 2454,
+          "total": 3059,
+          "floor_basis_points": 8000
         }
       }
     },
@@ -539,16 +547,19 @@
         "metrics": {
           "lines": {
             "covered": 4656,
-            "total": 5298
+            "total": 5298,
+            "floor_basis_points": 8750
           },
           "functions": {
             "covered": 381,
-            "total": 428
+            "total": 428,
+            "floor_basis_points": 8900
           },
           "branches": {
             "covered": 721,
-            "total": 1104,
-            "min_covered": 721
+            "total": 1103,
+            "min_covered": 721,
+            "floor_basis_points": 6500
           }
         }
       }
@@ -655,16 +666,19 @@
         "metrics": {
           "lines": {
             "covered": 3215,
-            "total": 5298
+            "total": 5298,
+            "floor_basis_points": 6050
           },
           "functions": {
             "covered": 243,
-            "total": 395
+            "total": 395,
+            "floor_basis_points": 6150
           },
           "branches": {
             "covered": 421,
             "total": 743,
-            "min_covered": 421
+            "min_covered": 421,
+            "floor_basis_points": 5650
           }
         }
       }
@@ -924,5 +938,6 @@
       }
     },
     "observation": "Complete local optimized Angular build, lint and 167/167 strict rendered/unit suite at the unchanged existing timeouts, including new real feature-deck component coverage. Each floor was raised from the actual V8 raw counters; all prior required identities and measured source files are retained. New Chromium feature-deck scenario verifies dark chapter geometry, native keyboard/touch exclusive disclosures and activation of the same real local notebook; existing guest and authenticated palette journeys now assert neutral dark surfaces and official Google sign-in styling. 13 affected checked-in real Chromium journeys also passed locally. No backend, dependency, editor canvas, or existing light geometry changes."
-  }
+  },
+  "stableCoveragePolicyMeasurement": "Verified main 1ccce8596e18fb17acaa153a4f00b6e0bc3c2056, GitHub Actions push run 52800868228. Raw reference covered/total values updated from that run; stable basis-point floors rounded down to the nearest half-percentage point from those verified reference values. Keep native absolute covered branch minima at 721/421. Do not rebase or lower floors merely to pass a PR."
 }

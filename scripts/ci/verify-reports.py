@@ -134,23 +134,40 @@ def compare_coverage(observed, expected, name):
     require(not missing, f"{name}: required coverage source(s) missing: {sorted(missing)}")
     for metric, value in observed["metrics"].items():
         baseline = expected["metrics"][metric]
-        # Opt in only for a measured unstable instrumentation denominator.
-        # An equal/higher ratio may never hide a loss of covered counters.
+        reference_covered, reference_total = baseline["covered"], baseline["total"]
+        floor = baseline.get("floor_basis_points")
+        require(
+            type(reference_covered) is int and type(reference_total) is int
+            and 0 <= reference_covered <= reference_total and reference_total > 0,
+            f"{name}: {metric} invalid measured reference",
+        )
+        require(
+            type(floor) is int and 0 < floor <= 10000
+            and floor * reference_total <= 10000 * reference_covered,
+            f"{name}: {metric} missing, invalid or unmeasured percentage floor",
+        )
+        require(
+            type(value["covered"]) is int and type(value["total"]) is int
+            and 0 <= value["covered"] <= value["total"] and value["total"] > 0,
+            f"{name}: {metric} invalid observed counts",
+        )
+        # The calibrated native branches also retain an absolute count floor.
         if "min_covered" in baseline:
             minimum = baseline["min_covered"]
             require(
-                type(minimum) is int and baseline["covered"] <= minimum <= baseline["total"],
+                type(minimum) is int and 0 < minimum <= reference_covered,
                 f"{name}: {metric} invalid covered-count floor",
             )
             require(
                 value["covered"] >= minimum,
                 f"{name}: {metric} covered-count regressed: {value['covered']} below {minimum}",
             )
+        # Compare integer basis points, not rounded display percentages.
         require(
-            value["covered"] * baseline["total"] >= baseline["covered"] * value["total"],
-            f"{name}: {metric} coverage regressed: {value['covered']}/{value['total']} below {baseline['covered']}/{baseline['total']}",
+            value["covered"] * 10000 >= floor * value["total"],
+            f"{name}: {metric} coverage regressed: {value['covered']}/{value['total']} below {floor / 100:.2f}% floor",
         )
-        print(f"{name}: {metric} {value['covered']}/{value['total']} ({100 * value['covered'] / value['total']:.2f}%)")
+        print(f"{name}: {metric} {value['covered']}/{value['total']} ({100 * value['covered'] / value['total']:.2f}%; floor {floor / 100:.2f}%)")
 
 
 def observe(stage):

@@ -48,12 +48,24 @@ class QualitySummaryTests(unittest.TestCase):
             self.assertIn(dashboard.LABELS[name], report)
             for metric in suite.get("coverage", {}).get("metrics", {}).values():
                 self.assertIn(dashboard.display_metric(metric), report)
+                self.assertIn(dashboard.display_floor(metric), report)
         self.assertIn("b" * 64, report)
         self.assertIn("coverage/lcov-report/index.html", report)
         self.assertIn("integration.lcov", report)
         self.assertIn("browser-e2e-report", report)
-        self.assertEqual(dashboard.display_floor({"covered": 687, "total": 1071, "min_covered": 687}),
-                         "687/1071 (64.15%); ≥687 covered counters")
+        self.assertEqual(dashboard.display_floor({"covered": 687, "total": 1071,
+                                                   "floor_basis_points": 6400, "min_covered": 687}),
+                         "64.00%; ≥687 covered counters")
+
+    def test_dashboard_distinguishes_actual_stable_floor_and_reference(self):
+        suite = self.envelopes["frontend"]["suites"]["frontend"]
+        reference = self.baseline["frontend"]["coverage"]["metrics"]["lines"]
+        actual = suite["coverage"]["metrics"]["lines"]
+        actual["covered"], actual["total"] = 2450, 3060
+        self.write()
+        report = self.report()
+        self.assertIn(f"| {dashboard.LABELS['frontend']} | Lines | {dashboard.display_metric(actual)} | "
+                      f"{dashboard.display_floor(reference)} | {dashboard.display_metric(reference)} |", report)
 
     def test_missing_artifact_fails(self):
         self.write()

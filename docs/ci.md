@@ -48,15 +48,14 @@ appearance of sequential stages.
 
 ## Test and coverage policy
 
-The checked-in [baseline](../scripts/ci/baselines.json) records the exact
-release revision, required product test identities, every measured source
-file, and minimum measured ratios. Every test must pass: missing reports,
+The checked-in [baseline](../scripts/ci/baselines.json) records the measured
+reference revision and raw coverage counts, mandatory product test identities,
+required source inventory, and explicit stable percentage floors. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The live [Actions quality summary](../.github/workflows) reports the exact product total for each commit; the browser manifest and suite baselines are enforced independently. The Python report validators have 22 additional
-infrastructure checks (eight prior, seven same-run dashboard integrity checks,
-four explicit native branch-floor controls, and three additive-browser-workflow/report checks).
-They are not product tests.
+The live [Actions quality summary](../.github/workflows) reports the exact product total for each commit; the browser manifest and suite baselines are enforced independently. The Python report validators have 27 additional infrastructure checks, including
+stable-floor boundaries, strict report completeness, native branch minima, additive
+browser workflows and same-run dashboard provenance. They are not product tests.
 
 Backend product-suite coverage floors were measured after test expansions based on
 release `87c9e9bf`, using Node 24.24.0 and real PostgreSQL 17.12. Backend and
@@ -132,7 +131,8 @@ These are intentionally honest current baselines, not arbitrary targets and
 not total-project coverage. Unit and integration scopes differ, so don't average
 them. Integration reports use native Node V8 coverage over all compiled backend
 JS (including unloaded files); frontend uses instrumented `src/app/**/*.ts`
-excluding test files. The baseline's raw ratios are compared without rounding.
+excluding test files. Measured ratios remain visible; the fixed gate percentages
+are compared exactly as integer basis points, not rounded display percentages.
 **Native integration branch floor (*)**: actual Node 24.24.0 / PostgreSQL 17.12
 reports for unchanged backend code were 687/1070 in [#36 CI](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52467272201)
 and 687/1071 in the first [#40 docs-only CI attempt](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52469045393/attempts/1).
@@ -143,14 +143,31 @@ A single [rerun of #40](https://github.com/Chhatarapati-Chandril/collab-docs/act
 on the same revision returned 687/1070. The native integration branch baseline
 previously required **both ≥687 covered counters and ≥687/1071 (64.15%)**,
 the worst genuine measured ratio, still above the earlier 576/933 ratio.
-Dropping even one covered counter fails even with a better ratio; 687/1072
-also fails. This is not a general tolerance or a retry-to-green policy. No
-other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; that gate required both ≥701 covered counters and ≥701/1084 (64.67%). The realtime admission refactor measured 721/1104 in two independent real PostgreSQL runs; the current floor requires ≥721 covered counters and ≥721/1104 (65.31%).
+Dropping even one covered counter failed even with a better ratio; 687/1072
+also failed under the historical raw-ratio policy. This calibration was not a retry-to-green policy. No
+other metric, required test or source inventory changed at that point. After the health alias fix two independent real PG runs produced 701/1084; that gate required both ≥701 covered counters and ≥701/1084 (64.67%). The realtime admission refactor measured 721/1104 in two independent real PostgreSQL runs; the historical floor required ≥721 covered counters and ≥721/1104 (65.31%).
 
-Add coverage and raise the baseline when coverage improves; a source/test
-rename or deliberate scope change requires explicit reviewed baseline changes
-with measured before/after evidence. Never lower the baseline merely to pass a
-failing build.
+### Stable coverage policy
+
+Use fixed half-percentage-point bands, rounded down from the verified green [main run 52800868228](https://github.com/Chhatarapati-Chandril/collab-docs/actions/runs/52800868228) (`1ccce8596e18fb17acaa153a4f00b6e0bc3c2056`). These are measured starting floors, not target-quality scores. The same-run dashboard displays actual raw counters, fixed floor, and reference raw counters separately.
+
+| Suite | Statements | Lines | Functions | Branches |
+| --- | ---: | ---: | ---: | ---: |
+| Backend unit | 18% | 18% | 16% | 15% |
+| Frontend | 78.5% | 80% | 75% | 72.5% |
+| PostgreSQL integration | — | 87.5% | 89% | 65% + 721 covered |
+| PostgreSQL durability | — | 60.5% | 61.5% | 56.5% + 421 covered |
+
+Native PostgreSQL runs include compiled backend files they do not execute; a harmless change in another module can change the denominator without changing tested behavior. Stable floors avoid forcing unrelated tests or baseline edits for such tiny changes. Missing/empty reports, missing required tests or sources, duplicate identities, failed/skipped/cancelled/todo tests, invalid counters, and same-run provenance all remain hard failures. Native branch covered-count minima remain independently enforced. No automatic reset to a PR's measured ratios is allowed. Ratchet thresholds only in a separately reviewed change after stable main measurements; changing a mandatory identity or required source needs a reviewed explanation and before/after evidence. Never lower a floor merely to pass a failing build.
+
+### Which checks should I run while developing?
+
+From the repository root, after installing the locked dependencies, use the smallest relevant feedback loop, then let all required GitHub CI jobs run before merging:
+
+- Backend service or HTTP logic: `npm run lint --prefix server`, `npm run build --prefix server`, `bash scripts/ci/backend-unit.sh`. Add a focused Jest test for changed behavior.
+- Database, realtime, migrations or persistence: run the backend checks plus `bash scripts/ci/postgres-tests.sh` against a fresh local PostgreSQL 17 `collabdocs_test` database (see the safe setup below). Add a real integration assertion for changed behavior; do not use live data or invent unrelated tests just to increase coverage.
+- Angular UI/component change: `npm run lint --prefix client`, `npm run build --prefix client`, `bash scripts/ci/frontend-tests.sh`. For a user journey, also follow the [browser guide](browser-e2e.md).
+- CI/reporting changes: `python3 -m unittest discover -s scripts/ci -p '*_test.py'` and confirm a complete hosted run. Ordinary new tests are discovered and measured automatically; update the mandatory manifest only for a deliberately designated or changed required contract.
 
 ### Frontend critical-path inventory
 
