@@ -1655,3 +1655,41 @@ test('revoking a pending join prevents initial sync and a disconnected admission
         disconnect(abandoned.joining);
     }
 });
+
+test('production diagnostic contract is consistent on the real HTTP adapter', async () => {
+    const { HttpAdapterHost } = require('@nestjs/core');
+    const { Controller, Get, Module, ServiceUnavailableException } = require('@nestjs/common');
+    const { AllExceptionsFilter } = require('../dist/common/filters/all-exceptions.filter');
+
+    class FixtureController {
+        read() {
+            throw new ServiceUnavailableException('Fixture temporarily unavailable');
+        }
+    }
+    Controller('fixture')(FixtureController);
+    Get()(FixtureController.prototype, 'read', Object.getOwnPropertyDescriptor(FixtureController.prototype, 'read'));
+    class FixtureModule {}
+    Module({ controllers: [FixtureController] })(FixtureModule);
+
+    const fixtureApp = await NestFactory.create(FixtureModule, { logger: false });
+    const previous = process.env.NODE_ENV;
+    const errors = [];
+    try {
+        process.env.NODE_ENV = 'production';
+        const filter = new AllExceptionsFilter(fixtureApp.get(HttpAdapterHost), {
+            setContext() {},
+            error(...args) { errors.push(args); },
+        });
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+        fixtureApp.useGlobalFilters(filter);
+        await fixtureApp.init();
+        const result = await request(fixtureApp.getHttpServer()).get('/fixture').expect(503);
+        assert.deepEqual(result.body, { statusCode: 503, message: 'Fixture temporarily unavailable' });
+        assert.deepEqual(errors, [['HTTP 503 GET']]);
+    } finally {
+        if (previous === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = previous;
+        await fixtureApp.close();
+    }
+});
