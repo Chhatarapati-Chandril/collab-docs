@@ -475,7 +475,7 @@
         align-items: center;
         margin: 0;
         padding: 0 7px 0 0;
-        border-right: 1px solid var(--mat-sys-outline-variant);
+        border-right: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
         gap: 2px;
         &:last-child {
             border-right: 0;
@@ -486,14 +486,13 @@
     .ql-picker-label {
         height: 34px;
         border: 0;
-        border-radius: 5px;
+        border-radius: var(--cd-ui-radius-sm);
         color: var(--mat-sys-on-surface-variant);
         &:hover {
             background: var(--mat-sys-surface-container-high);
         }
         &:focus-visible {
-            outline: 2px solid var(--mat-sys-primary);
-            outline-offset: -2px;
+            @include ui.focus-ring(-2px);
         }
         &.ql-active {
             background: var(--mat-sys-primary-container);
@@ -518,9 +517,16 @@
         display: flex;
         align-items: center;
         padding: 0 7px;
-        font-size: 12px;
+        font: 500 12px/1.2 var(--cd-ui-font);
     }
 
+    // Keep Quill's down caret, not the old up/down spinner. Do not
+    // alter the color or alignment format-specific icons.
+    :is(.ql-header, .ql-font, .ql-size) .ql-picker-label svg {
+        right: 5px;
+        clip-path: inset(50% 0 0);
+        translate: 0 -3px;
+    }
     .ql-picker-options {
         border: 1px solid var(--mat-sys-outline-variant);
         border-radius: 8px;
@@ -535,8 +541,9 @@
         &:hover,
         &:focus-visible {
             background: var(--mat-sys-surface-container-highest);
-            outline: 2px solid var(--mat-sys-primary);
-            outline-offset: -2px;
+        }
+        &:focus-visible {
+            @include ui.focus-ring(-2px);
         }
     }
 
@@ -813,17 +820,6 @@
         border-bottom: 1px solid var(--mat-sys-outline-variant);
         padding: 4px 8px;
     }
-    :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
-        button {
-            width: 32px;
-            height: 32px;
-            padding: 5px;
-        }
-        .ql-picker,
-        .ql-picker-label {
-            height: 32px;
-        }
-    }
     :host ::ng-deep .quill-container .ql-editor {
         min-height: max(32rem, calc(100% - 2 * var(--canvas-gap)));
         font-size: 15px;
@@ -884,9 +880,6 @@
 // Generated Quill controls use its real built-in font/size attributors;
 // selection, persistence and undo remain the editor engine's responsibility.
 :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
-    .ql-font {
-        width: 108px;
-    }
     .ql-size {
         width: 78px;
     }

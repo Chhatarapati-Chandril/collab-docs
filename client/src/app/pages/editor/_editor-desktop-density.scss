@@ -79,13 +79,6 @@
         :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
             padding-block: 4px;
             border-bottom-color: var(--desktop-chrome-divider, var(--mat-sys-outline-variant));
-            .ql-formats {
-                border-right-color: color-mix(
-                    in srgb,
-                    var(--mat-sys-outline-variant) 55%,
-                    transparent
-                );
-            }
         }
     }
 }

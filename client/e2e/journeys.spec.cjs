@@ -452,7 +452,14 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         );
         expect((await card.boundingBox()).width).toBe(256);
         expect((await page.locator('app-navbar').boundingBox()).height).toBe(52);
-        await expect(page.locator('app-navbar app-brand-mark svg path')).toBeVisible();
+        const brand = page.getByRole('link', { name: 'CollabDocs home', exact: true });
+        await expect(brand.locator('app-brand-mark svg path')).toBeVisible();
+        const brandType = () =>
+            brand.evaluate((el) => {
+                const css = getComputedStyle(el);
+                return [css.fontFamily, css.fontSize, css.fontStyle, css.fontWeight];
+            });
+        const dashboardBrandType = await brandType();
         const headerControls = await page.evaluate(() =>
             [...document.querySelectorAll('app-navbar .toolbar-actions > :is(button,a)')].map(
                 (el) => {
@@ -761,7 +768,10 @@ test('workspace foundation keeps readable controls, approved cards and editor is
         await open.click();
         await expect(page).toHaveURL(new RegExp('/editor/' + id + '$'));
         await editorReady(page);
-        await expect(page.locator('app-navbar app-brand-mark')).toBeHidden();
+        await expect(brand.locator('app-brand-mark svg path')).toBeVisible();
+        await expect(brand).toHaveAttribute('href', '/home');
+        expect(await brandType()).toEqual(dashboardBrandType);
+        expect((await brand.boundingBox()).height).toBeGreaterThanOrEqual(44);
         expect((await page.locator('app-navbar').boundingBox()).height).toBe(52);
         // The shared design tokens must not recolor the protected editor canvas.
         const editorSurface = await page.locator('.shell-content').evaluate((el) => {
