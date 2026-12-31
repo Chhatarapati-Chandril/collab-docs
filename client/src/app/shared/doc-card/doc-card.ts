@@ -16,6 +16,8 @@ import { DatePipe } from '@angular/common';
 import { getColorForId } from '../utils/avatar.util';
 import { StableMenuFocus } from '../directives/stable-menu-focus';
 
+export type DocCardPendingAction = 'copy' | 'delete' | 'confirm-delete';
+
 @Component({
     selector: 'app-doc-card',
     standalone: true,
@@ -40,6 +42,15 @@ export class DocCard {
     @Input({ required: true }) document!: Document;
     @Input() isOwner = false;
     @Input() viewMode: 'grid' | 'list' = 'grid';
+    @Input() pendingAction: DocCardPendingAction | null = null;
+
+    get pendingLabel(): string | null {
+        return this.pendingAction === 'copy'
+            ? 'Copying…'
+            : this.pendingAction === 'delete'
+              ? 'Deleting…'
+              : null;
+    }
 
     @Output() open = new EventEmitter<string>();
     @Output() rename = new EventEmitter<Document>();

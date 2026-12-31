@@ -27,7 +27,7 @@ import {
     LucideRotateCcw,
     LucideSlidersHorizontal,
     LucideSquare,
-    LucideSquarePen,
+    LucideSparkles,
 } from '@lucide/angular';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -81,7 +81,7 @@ export class DeskMarkdown implements PipeTransform {
         LucideRotateCcw,
         LucideSlidersHorizontal,
         LucideSquare,
-        LucideSquarePen,
+        LucideSparkles,
         MatMenuModule,
         MatProgressSpinnerModule,
     ],

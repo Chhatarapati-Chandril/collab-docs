@@ -89,6 +89,18 @@ export function resolveSelection(
     return range;
 }
 
+export const TOOLBAR_DISPLAY_OPTIONS = [
+    { value: 'icons', label: 'Icon only' },
+    { value: 'both', label: 'Icon and text' },
+    { value: 'text', label: 'Text only' },
+] as const;
+
+export type ToolbarDisplay = (typeof TOOLBAR_DISPLAY_OPTIONS)[number]['value'];
+
+export function parseToolbarDisplay(value: string | null): ToolbarDisplay {
+    return TOOLBAR_DISPLAY_OPTIONS.find((option) => option.value === value)?.value ?? 'icons';
+}
+
 const FORMATS: Record<string, string> = {
     bold: 'Bold (Ctrl/⌘+B)',
     italic: 'Italic (Ctrl/⌘+I)',
@@ -121,12 +133,12 @@ const VALUES: Record<string, string> = {
     'header:1': 'Heading 1',
     'header:2': 'Heading 2',
     'header:3': 'Heading 3',
-    'header:false': 'Normal text',
+    'header:false': 'Body text',
     'font:false': 'Sans-serif',
     'font:serif': 'Serif',
     'font:monospace': 'Monospace',
     'size:small': 'Small text',
-    'size:false': 'Normal text size',
+    'size:false': 'Default size',
     'size:large': 'Large text',
     'size:huge': 'Huge text',
     'align:false': 'Align left',
@@ -159,6 +171,7 @@ export function labelFormattingControls(toolbar: HTMLElement): () => void {
         const name = FORMATS[format];
         label?.setAttribute('aria-label', name);
         label?.setAttribute('title', name);
+        const textPicker = ['header', 'font', 'size'].includes(format);
         picker.querySelectorAll<HTMLElement>('.ql-picker-item').forEach((item) => {
             const value = item.dataset['value'] || 'false';
             const itemLabel =
@@ -166,6 +179,14 @@ export function labelFormattingControls(toolbar: HTMLElement): () => void {
                 (value === 'false' ? `Default ${name.toLowerCase()}` : `${name}: ${value}`);
             item.setAttribute('aria-label', itemLabel);
             item.setAttribute('title', itemLabel);
+            // Snow copies data-label to its current selection. Change only
+            // visual words; the original option values and handlers stay intact.
+            if (textPicker && value === 'false' && (format === 'header' || format === 'size')) {
+                item.dataset['label'] = itemLabel;
+                if (item.classList.contains('ql-selected') || !label?.hasAttribute('data-value')) {
+                    label?.setAttribute('data-label', itemLabel);
+                }
+            }
         });
     });
     toolbar.querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
@@ -176,6 +197,7 @@ export function labelFormattingControls(toolbar: HTMLElement): () => void {
         const name = VALUES[`${format}:${button.value}`] ?? FORMATS[format];
         button.setAttribute('aria-label', name);
         button.setAttribute('title', name);
+        button.setAttribute('data-toolbar-label', name.split(' (')[0]);
     });
     // Quill's span-based picker buttons natively support Enter/Escape.
     // Space invokes the same built-in handler, as expected for a button.

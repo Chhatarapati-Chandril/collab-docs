@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { tap } from 'rxjs';
 import { appLogger } from '../utils/app-logger.util';
 import { Notifier } from '../../shared/services/notifier';
+import { REPORT_HTTP_ERROR_LOCALLY } from '../utils/http-error.util';
 import { NOTIFIER_CONSTANTS } from '../../shared/services/notifier.constants';
 
 export const loggingInterceptor: HttpInterceptorFn = (req, next) => {
@@ -26,7 +27,10 @@ export const loggingInterceptor: HttpInterceptorFn = (req, next) => {
                 if (err instanceof HttpErrorResponse) {
                     appLogger.error(`← ${req.method} ${req.url} (${err.status}) [${duration}ms]`);
 
-                    if (err.status === 0 || err.status >= 500) {
+                    if (
+                        (err.status === 0 || err.status >= 500) &&
+                        !req.context.get(REPORT_HTTP_ERROR_LOCALLY)
+                    ) {
                         notifier.showError(NOTIFIER_CONSTANTS.genericErrorMessage);
                     }
                 } else {

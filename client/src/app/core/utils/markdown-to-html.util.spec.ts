@@ -30,9 +30,11 @@ describe('AI content rendering boundary', () => {
             sanitizeAiErrorMessage(
                 'provider: {"error":{"code":503,"message":"temporarily unavailable"}}',
             ),
-        ).toBe('Gemini is currently experiencing high demand. Please try again in a few moments.');
+        ).toBe(
+            'Collab AI is currently experiencing high demand. Please try again in a few moments.',
+        );
         expect(
             sanitizeAiErrorMessage('provider: {"error":{"code":429,"message":"quota exceeded"}}'),
-        ).toBe('Gemini AI rate limit reached. Please wait a moment before trying again.');
+        ).toBe('Collab AI rate limit reached. Please wait a moment before trying again.');
     });
 });

@@ -18,6 +18,9 @@ article {
     font: inherit;
     padding: 0;
     cursor: pointer;
+    &:disabled {
+        cursor: wait;
+    }
     &:focus-visible {
         @include ui.focus-ring(-3px);
     }

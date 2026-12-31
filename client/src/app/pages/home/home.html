@@ -8,16 +8,25 @@
                 appStableMenuFocus
                 [matMenuTriggerFor]="newDocMenu"
                 class="new-doc-btn"
+                [disabled]="creationState() !== null"
+                [attr.aria-busy]="creationState() === 'creating' ? 'true' : null"
                 aria-label="New document"
             >
                 <span class="new-doc-content">
                     <svg lucidePlus [size]="18" />
-                    <span class="new-doc-label-full">New document</span>
-                    <span class="new-doc-label-short" aria-hidden="true">New</span>
+                    <span class="new-doc-label-full">{{
+                        creationState() === 'creating' ? 'Creating…' : 'New document'
+                    }}</span>
+                    <span class="new-doc-label-short" aria-hidden="true">{{
+                        creationState() === 'creating' ? 'Creating…' : 'New'
+                    }}</span>
                     <svg lucideChevronDown class="dropdown-chevron" [size]="16" />
                 </span>
             </button>
 
+            <span class="cd-ui-visually-hidden" role="status">{{
+                creationState() === 'creating' ? 'Creating document…' : ''
+            }}</span>
             <mat-menu #newDocMenu="matMenu" class="cd-ui-menu">
                 <button mat-menu-item (click)="onCreateBlank()">
                     <svg lucideFilePlus class="menu-icon" [size]="18" />
@@ -129,7 +138,14 @@
                 } @else {
                     <h2>{{ CONSTANTS.emptyStateAll }}</h2>
                     <p>Start with a blank document and invite others when you are ready.</p>
-                    <button mat-flat-button (click)="onCreateBlank()">Create a document</button>
+                    <button
+                        mat-flat-button
+                        (click)="onCreateBlank()"
+                        [disabled]="creationState() !== null"
+                        [attr.aria-busy]="creationState() === 'creating' ? 'true' : null"
+                    >
+                        {{ creationState() === 'creating' ? 'Creating…' : 'Create a document' }}
+                    </button>
                 }
             </div>
         } @else if (filteredDocuments().length > 0) {
@@ -145,6 +161,7 @@
                 @for (doc of filteredDocuments(); track doc.id) {
                     <app-doc-card
                         [document]="doc"
+                        [pendingAction]="pendingCardActions().get(doc.id) ?? null"
                         [isOwner]="doc.isOwner"
                         [viewMode]="viewModeSig()"
                         (open)="onOpen($event)"

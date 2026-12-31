@@ -1,6 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse } from '@angular/common/http';
 
 import { NOTIFIER_CONSTANTS } from '../../shared/services/notifier.constants';
+
+// A feature with contextual error feedback owns the notification for that request.
+export const REPORT_HTTP_ERROR_LOCALLY = new HttpContextToken<boolean>(() => false);
 
 export function extractErrorMessage(
     err: unknown,

@@ -3,6 +3,8 @@ import {
     DestroyRef,
     ElementRef,
     ViewChild,
+    Injector,
+    afterNextRender,
     computed,
     inject,
     input,
@@ -11,11 +13,28 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { MatIconModule } from '@angular/material/icon';
-import { MatButtonModule } from '@angular/material/button';
+import {
+    LucideArrowUp,
+    LucideArrowUpRight,
+    LucideCheck,
+    LucideCircleAlert,
+    LucideCopy,
+    LucideGripVertical,
+    LucideListPlus,
+    LucideMaximize2,
+    LucideMinimize2,
+    LucideMinus,
+    LucideQuote,
+    LucideReplace,
+    LucideRotateCcw,
+    LucideSlidersHorizontal,
+    LucideSparkles,
+    LucideSquare,
+    LucideUserRound,
+    LucideX,
+} from '@lucide/angular';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
 import {
     AiActionPayload,
     AiActionType,
@@ -34,11 +53,26 @@ import { formatMarkdownForDisplay } from '../../core/utils/markdown-to-html.util
     imports: [
         CommonModule,
         ReactiveFormsModule,
-        MatIconModule,
-        MatButtonModule,
+        LucideArrowUp,
+        LucideArrowUpRight,
+        LucideCheck,
+        LucideCircleAlert,
+        LucideCopy,
+        LucideGripVertical,
+        LucideListPlus,
+        LucideMaximize2,
+        LucideMinimize2,
+        LucideMinus,
+        LucideQuote,
+        LucideReplace,
+        LucideRotateCcw,
+        LucideSlidersHorizontal,
+        LucideSparkles,
+        LucideSquare,
+        LucideUserRound,
+        LucideX,
         MatMenuModule,
         MatProgressBarModule,
-        MatTooltipModule,
     ],
     templateUrl: './ai-sidebar.html',
     styleUrl: './ai-sidebar.scss',
@@ -47,9 +81,12 @@ export class AiSidebar {
     private aiService = inject(Ai);
     private notifier = inject(Notifier);
     private destroyRef = inject(DestroyRef);
+    private injector = inject(Injector);
 
     @ViewChild('messagesContainer') private messagesContainer?: ElementRef<HTMLDivElement>;
     @ViewChild('chatTextareaRef') private chatTextareaRef?: ElementRef<HTMLTextAreaElement>;
+    @ViewChild('restoreDock') private restoreDock?: ElementRef<HTMLButtonElement>;
+    @ViewChild('minimizeWindow') private minimizeWindow?: ElementRef<HTMLButtonElement>;
 
     // Inputs
     documentId = input.required<string>();
@@ -90,6 +127,15 @@ export class AiSidebar {
             timestamp: new Date(),
         },
     ]);
+
+    // The initial invitation is not a conversation turn. Keep it in the
+    // existing state/history contract, but replace it visually with real turns.
+    visibleMessages = computed(() => {
+        const messages = this.messages();
+        return messages.length > 1
+            ? messages.filter((message) => message.id !== 'welcome')
+            : messages;
+    });
 
     private abortController: AbortController | null = null;
     private lastOperation: (() => void) | null = null;
@@ -186,7 +232,23 @@ export class AiSidebar {
     }
 
     toggleMinimize(): void {
-        this.isMinimized.update((v) => !v);
+        const minimized = !this.isMinimized();
+        const previousControl = (minimized ? this.minimizeWindow : this.restoreDock)?.nativeElement;
+        const hadFocus = previousControl === document.activeElement;
+        this.isMinimized.set(minimized);
+        // Return focus only when the transition removed the active control,
+        // without overriding any subsequent intentional focus.
+        if (!hadFocus) return;
+        afterNextRender(
+            () => {
+                if (this.destroyRef.destroyed || this.isMinimized() !== minimized) return;
+                const active = document.activeElement;
+                if (active && active !== document.body && active !== previousControl) return;
+                const target = minimized ? this.restoreDock : this.minimizeWindow;
+                target?.nativeElement.focus({ preventScroll: true });
+            },
+            { injector: this.injector },
+        );
     }
 
     toggleMaximize(): void {

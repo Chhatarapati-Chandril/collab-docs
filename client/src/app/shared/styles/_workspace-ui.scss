@@ -1,6 +1,6 @@
 @use '@angular/material' as mat;
 
-$editorial-light-focus: #843d54;
+$editorial-light-focus: #4c4946;
 
 // CollabDocs authenticated workspace design system.  Tokens are inert until a
 // component opts in; never re-theme the Material editor or canvas globally.
@@ -12,18 +12,12 @@ $editorial-light-focus: #843d54;
     --cd-ui-muted: #515967;
     --cd-ui-rule: #dce1e7;
     --cd-ui-control-border: #84909f;
-    --cd-ui-accent: #174abb;
-    --cd-ui-accent-ink: #ffffff;
-    --cd-ui-selected: #e8edff;
-    --cd-ui-selected-ink: #193f9c;
-    --cd-ui-focus: #244acf;
-    --cd-ui-hover: #e9edf3;
-    --cd-ui-pressed: #dfe5ef;
-    --cd-ui-accent-hover: #123c9f;
-    --cd-ui-accent-pressed: #102f80;
+    @include editorial-light-controls;
     --cd-ui-disabled-ink: #5c6571;
     --cd-ui-disabled-border: #d0d5dc;
     --cd-ui-danger: #a52332;
+    --cd-ui-success: #24683f;
+    --cd-ui-document-link: #005cbb;
     --cd-ui-shadow: 0 8px 28px rgb(22 26 35 / 9%);
     --cd-ui-card-tint: 42%;
     --cd-ui-signal: #174abb;
@@ -56,6 +50,8 @@ $editorial-light-focus: #843d54;
     --cd-ui-disabled-ink: #a0a0a0;
     --cd-ui-disabled-border: #484848;
     --cd-ui-danger: #ffacb7;
+    --cd-ui-success: #a3d6b3;
+    --cd-ui-document-link: #abc7ff;
     --cd-ui-signal: #f0a8bd;
     --cd-ui-shadow: 0 8px 28px rgb(0 0 0 / 36%);
     --cd-ui-card-tint: 0%;
@@ -73,14 +69,7 @@ $editorial-light-focus: #843d54;
     --cd-ui-title: 620 clamp(1.9rem, 3.1vw, 2.6rem) / 1.12 var(--cd-ui-font);
 }
 
-@mixin editorial-light {
-    --cd-ui-canvas: #f5f4f2;
-    --cd-ui-surface: #fffefd;
-    --cd-ui-subtle: #ebe9e5;
-    --cd-ui-ink: #222221;
-    --cd-ui-muted: #595754;
-    --cd-ui-rule: #dedbd6;
-    --cd-ui-control-border: #817f7b;
+@mixin editorial-light-controls {
     --cd-ui-accent: #272625;
     --cd-ui-accent-ink: #ffffff;
     --cd-ui-selected: #eae7e3;
@@ -90,6 +79,17 @@ $editorial-light-focus: #843d54;
     --cd-ui-pressed: #e4e0db;
     --cd-ui-accent-hover: #41403e;
     --cd-ui-accent-pressed: #171716;
+}
+
+@mixin editorial-light {
+    --cd-ui-canvas: #f5f4f2;
+    --cd-ui-surface: #fffefd;
+    --cd-ui-subtle: #ebe9e5;
+    --cd-ui-ink: #222221;
+    --cd-ui-muted: #595754;
+    --cd-ui-rule: #dedbd6;
+    --cd-ui-control-border: #817f7b;
+    @include editorial-light-controls;
     --cd-ui-card-tint: 8%;
     --cd-ui-signal: #843d54;
     --cd-ui-card-material: linear-gradient(145deg, #f5f3ef, transparent 75%);
@@ -131,6 +131,12 @@ $editorial-light-focus: #843d54;
     // The editor does not inherit the workspace's surface palette.
     html:has(app-home, app-notifications, app-profile, app-gemini-workspace):not(:has(app-editor)) {
         @include editorial-workspace;
+    }
+
+    // The dedicated AI desk deliberately shares the base neutral light palette
+    // of the floating editor assistant. Keep the warmer paper treatment on
+    // the other editorial workspaces only, including their Material overlays.
+    html:has(app-home, app-notifications, app-profile):not(:has(app-editor, app-gemini-workspace)) {
         &[data-theme='light'] {
             @include editorial-light;
         }
@@ -145,11 +151,11 @@ $editorial-light-focus: #843d54;
     // overlays, without changing Material colours or the canvas.
     html:has(app-editor) {
         &[data-theme='light'] {
-            --cd-ui-focus: #{$editorial-light-focus};
+            @include editorial-light-controls;
         }
         &:not([data-theme='dark']) {
             @media (prefers-color-scheme: light) {
-                --cd-ui-focus: #{$editorial-light-focus};
+                @include editorial-light-controls;
             }
         }
     }
@@ -526,4 +532,39 @@ $editorial-light-focus: #843d54;
             )
         );
     }
+}
+
+// Unified spinner state for opted-in app chrome. A spinner inside a filled
+// control inherits the contrasting foreground rather than a hard-coded ink.
+@mixin neutral-feedback {
+    :is(app-home, app-notifications, app-gemini-workspace, app-editor) {
+        mat-progress-spinner,
+        mat-spinner {
+            --mat-progress-spinner-active-indicator-color: currentColor;
+            color: inherit;
+        }
+    }
+}
+
+// The app's Material controls consume the same tokens as custom controls.
+// This maps framework defaults in authenticated chrome, preserving the
+// independent document-link color and semantic error/system states.
+@mixin neutral-material-controls {
+    @include mat.theme-overrides(
+        (
+            primary: var(--cd-ui-accent),
+            on-primary: var(--cd-ui-accent-ink),
+            primary-container: var(--cd-ui-selected),
+            on-primary-container: var(--cd-ui-selected-ink),
+            secondary: var(--cd-ui-ink),
+            on-secondary: var(--cd-ui-surface),
+            secondary-container: var(--cd-ui-selected),
+            on-secondary-container: var(--cd-ui-selected-ink),
+            tertiary: var(--cd-ui-ink),
+            on-tertiary: var(--cd-ui-surface),
+            tertiary-container: var(--cd-ui-selected),
+            on-tertiary-container: var(--cd-ui-selected-ink),
+            inverse-primary: var(--cd-ui-accent-ink),
+        )
+    );
 }

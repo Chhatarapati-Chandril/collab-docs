@@ -35,6 +35,7 @@ EXPECTED = {
     "workspace discovery, action menus and inbox reflow with keyboard and mobile themes",
     "workspace foundation keeps readable controls, approved cards and editor isolation",
     "editor Back waits for pending local changes before reopening the complete draft",
+    "Collab AI stays neutral and keyboard reachable from the floating dock to the drafting desk",
 }
 
 def specs(suite):

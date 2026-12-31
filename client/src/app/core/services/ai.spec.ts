@@ -138,7 +138,7 @@ describe('AI stream authentication', () => {
         const cb = callbacks();
         await ai.streamChat(payload, cb);
         expect(cb.onError).toHaveBeenCalledExactlyOnceWith(
-            'Gemini AI rate limit reached. Please wait a moment before trying again.',
+            'Collab AI rate limit reached. Please wait a moment before trying again.',
         );
         expect(cb.onChunk).not.toHaveBeenCalled();
         expect(cb.onComplete).not.toHaveBeenCalled();

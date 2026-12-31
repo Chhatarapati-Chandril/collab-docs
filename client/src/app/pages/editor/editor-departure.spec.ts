@@ -53,6 +53,17 @@ describe('Editor deliberate document departure', () => {
         vi.useRealTimers();
     });
 
+    it('uses truthful collaboration feedback for every connection state', () => {
+        expect(editor.connectionLabel()).toBe(EDITOR_CONSTANTS.connection.live.label);
+        expect(editor.connectionTooltip()).toBe(EDITOR_CONSTANTS.connection.live.description);
+        pending.set(true);
+        expect(editor.connectionTooltip()).toBe(EDITOR_CONSTANTS.connection.sending.description);
+        status.set('connecting');
+        expect(editor.connectionTooltip()).toBe(EDITOR_CONSTANTS.connection.connecting.description);
+        status.set('disconnected');
+        expect(editor.connectionTooltip()).toBe(EDITOR_CONSTANTS.connection.offline.description);
+    });
+
     it('navigates immediately when there are no pending local edits', async () => {
         const departure = editor.returnToDocuments();
         expect(navigate).toHaveBeenCalledExactlyOnceWith(['/home']);

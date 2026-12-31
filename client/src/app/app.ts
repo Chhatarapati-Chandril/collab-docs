@@ -6,11 +6,13 @@ import { Auth } from './core/services/auth';
 import { Maintenance } from './core/services/maintenance';
 import { MaintenancePage } from './shared/maintenance-page/maintenance-page';
 import { Notifications } from './core/services/notifications';
+import { AuthProgress } from './shared/auth-progress/auth-progress';
+import { SignOutTransition } from './shared/services/sign-out-transition';
 
 @Component({
     selector: 'app-root',
     standalone: true,
-    imports: [RouterOutlet, SplashScreen, MaintenancePage],
+    imports: [RouterOutlet, SplashScreen, MaintenancePage, AuthProgress],
     templateUrl: './app.html',
     styleUrl: './app.scss',
 })
@@ -19,6 +21,7 @@ export class App {
     private auth = inject(Auth);
     private notifications = inject(Notifications);
     readonly maintenance = inject(Maintenance);
+    readonly signOut = inject(SignOutTransition);
 
     readonly isReady = this.bootstrap.isReady;
     readonly isFullyHidden = signal(false);

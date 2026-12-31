@@ -79,29 +79,63 @@ body {
     height: 100%;
 }
 
-.error-snackbar {
-    --mdc-snackbar-container-color: var(--mat-sys-error);
-    --mdc-snackbar-supporting-text-color: var(--mat-sys-on-error);
-    --mat-snack-bar-button-color: var(--mat-sys-on-error);
-    --mdc-snackbar-action-label-text-color: var(--mat-sys-on-error);
+// Apply the shared neutral control palette after Angular Material's base
+// light and dark theme declarations, including overlays appended at the root.
+// :root gives this route-scoped override precedence over explicit and system dark selectors.
+html:root:has(
+    app-shell,
+    app-home,
+    app-notifications,
+    app-profile,
+    app-gemini-workspace,
+    app-editor,
+    app-login-interlude,
+    app-maintenance-page
+) {
+    @include ui.neutral-material-controls;
+}
+@include ui.neutral-feedback;
 
-    .mat-mdc-snack-bar-action,
-    .mat-mdc-button.mat-mdc-snack-bar-action {
-        color: var(--mat-sys-on-error) !important;
+.cd-ui-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+.error-snackbar,
+.success-snackbar {
+    @include mat.snack-bar-overrides(
+        (
+            container-color: var(--cd-ui-surface),
+            supporting-text-color: var(--cd-ui-ink),
+            button-color: var(--cd-ui-ink),
+            container-shape: var(--cd-ui-radius-md),
+        )
+    );
+
+    .mat-mdc-snackbar-surface {
+        border: 1px solid var(--cd-ui-rule);
+        border-inline-start: 3px solid var(--cd-ui-feedback);
+        box-shadow: var(--cd-ui-shadow);
+    }
+
+    .mat-mdc-snack-bar-action:focus-visible {
+        @include ui.focus-ring(-2px);
     }
 }
 
-.success-snackbar {
-    /* M3 lacks a native semantic 'success' token, so using a standard material green */
-    --mdc-snackbar-container-color: #1e8e3e;
-    --mdc-snackbar-supporting-text-color: #ffffff;
-    --mat-snack-bar-button-color: #ffffff;
-    --mdc-snackbar-action-label-text-color: #ffffff;
+.error-snackbar {
+    --cd-ui-feedback: var(--cd-ui-danger);
+}
 
-    .mat-mdc-snack-bar-action,
-    .mat-mdc-button.mat-mdc-snack-bar-action {
-        color: #ffffff !important;
-    }
+.success-snackbar {
+    --cd-ui-feedback: var(--cd-ui-success);
 }
 
 /* Smooth Theme Transitions */

@@ -12,8 +12,8 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { finalize, map, take } from 'rxjs';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import {
     LucideSun,
@@ -39,6 +39,7 @@ import { ThemeService, ThemeType } from '../../core/services/theme';
 import { ConfirmDialog, ConfirmDialogData } from '../confirm-dialog/confirm-dialog';
 import { getAvatarColors, getColorForUser, getInitial } from '../utils/avatar.util';
 import { StableMenuFocus } from '../directives/stable-menu-focus';
+import { SignOutTransition } from '../services/sign-out-transition';
 
 @Component({
     selector: 'app-navbar',
@@ -71,7 +72,8 @@ import { StableMenuFocus } from '../directives/stable-menu-focus';
 export class Navbar implements OnInit {
     private authService = inject(Auth);
     private notificationsService = inject(Notifications);
-    private router = inject(Router);
+    readonly signOut = inject(SignOutTransition);
+    readonly signOutDialogOpen = signal(false);
     private dialog = inject(MatDialog);
     readonly themeService = inject(ThemeService);
     readonly themeChoices = [
@@ -147,6 +149,8 @@ export class Navbar implements OnInit {
     }
 
     onLogout(): void {
+        if (this.signOut.pending() || this.signOutDialogOpen()) return;
+        this.signOutDialogOpen.set(true);
         const dialogRef = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(
             ConfirmDialog,
             {
@@ -159,10 +163,14 @@ export class Navbar implements OnInit {
             },
         );
 
-        dialogRef.afterClosed().subscribe((confirmed) => {
-            if (confirmed) {
-                this.authService.logout().then(() => this.router.navigate(['/login']));
-            }
-        });
+        dialogRef
+            .afterClosed()
+            .pipe(
+                take(1),
+                finalize(() => this.signOutDialogOpen.set(false)),
+            )
+            .subscribe((confirmed) => {
+                if (confirmed) void this.signOut.run();
+            });
     }
 }

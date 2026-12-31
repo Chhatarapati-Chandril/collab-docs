@@ -13,6 +13,7 @@
     <div class="toolbar-actions">
         <a
             mat-icon-button
+            [disableRipple]="true"
             class="notification-link"
             routerLink="/notifications"
             routerLinkActive="active-route"
@@ -31,7 +32,12 @@
 
         <button
             mat-icon-button
+            [disableRipple]="true"
             aria-label="Account menu"
+            matTooltip="Profile"
+            [matTooltipDisabled]="accountMenuTrigger.menuOpen"
+            #accountMenuTrigger="matMenuTrigger"
+            [disabled]="signOut.pending() || signOutDialogOpen()"
             appStableMenuFocus
             [matMenuTriggerFor]="userMenu"
             (menuClosed)="resetTouchAppearance()"
@@ -70,9 +76,7 @@
             }
         } @else {
             <div class="menu-user-header">
-                <div class="user-avatar-large">
-                    {{ getInitial(userDisplayName()) }}
-                </div>
+                <div class="user-avatar-large">{{ getInitial(userDisplayName()) }}</div>
                 <div class="user-info">
                     <div class="user-name">{{ userDisplayName() }}</div>
                     <div class="user-email">{{ user()?.email }}</div>
@@ -117,7 +121,12 @@
                     />
                 </button>
             }
-            <button mat-menu-item class="danger-action menu-separated" (click)="onLogout()">
+            <button
+                mat-menu-item
+                class="danger-action menu-separated"
+                [disabled]="signOut.pending() || signOutDialogOpen()"
+                (click)="onLogout()"
+            >
                 <svg lucideLogOut class="menu-icon danger-icon" [size]="18" />
                 <span class="danger-icon">Sign out</span>
             </button>

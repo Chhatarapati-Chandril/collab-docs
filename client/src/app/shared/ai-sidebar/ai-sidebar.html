@@ -1,27 +1,30 @@
 @if (isMinimized()) {
-    <!-- Compact Minimized Floating Dock Pill -->
+    <!-- Compact minimized assistant dock -->
     <div class="gemini-minimized-pill">
         <button
             type="button"
+            #restoreDock
             class="pill-restore"
             (click)="toggleMinimize()"
-            title="Restore Gemini Assistant"
-            aria-label="Restore Gemini Assistant"
+            [title]="CONSTANTS.restoreLabel"
+            [attr.aria-label]="
+                CONSTANTS.restoreLabel + (isStreaming() ? ' (generating reply)' : '')
+            "
         >
-            <mat-icon class="gemini-sparkle">auto_awesome</mat-icon>
-            <span class="pill-title">Gemini</span>
+            <svg lucideSparkles class="assistant-mark" aria-hidden="true"></svg>
+            <span class="pill-title">{{ CONSTANTS.title }}</span>
             @if (isStreaming()) {
-                <span class="pill-dot-pulse"></span>
+                <span class="pill-dot-pulse" aria-hidden="true"></span>
             }
         </button>
         <button
-            mat-icon-button
+            type="button"
             class="pill-close-btn"
             (click)="closeSidebar.emit()"
             title="Close Assistant"
             aria-label="Close Assistant"
         >
-            <mat-icon>close</mat-icon>
+            <svg lucideX aria-hidden="true"></svg>
         </button>
     </div>
 } @else {
@@ -35,7 +38,7 @@
                 : 'none'
         "
         role="region"
-        aria-label="Floating Gemini AI Assistant"
+        [attr.aria-label]="CONSTANTS.floatingLabel"
     >
         <!-- Grabbable Header -->
         <header
@@ -44,87 +47,101 @@
             (mousedown)="onHeaderMouseDown($event)"
         >
             <div class="header-brand">
-                <mat-icon class="drag-handle-icon" title="Drag window">drag_indicator</mat-icon>
-                <mat-icon class="gemini-sparkle">auto_awesome</mat-icon>
-                <span class="brand-title">Gemini</span>
-                <span class="badge-ai">AI</span>
+                <svg lucideGripVertical class="drag-handle-icon" aria-hidden="true"></svg>
+                <svg lucideSparkles class="assistant-mark" aria-hidden="true"></svg>
+                <span class="brand-title">{{ CONSTANTS.title }}</span>
             </div>
 
             <div class="window-controls">
                 <button
-                    mat-icon-button
+                    type="button"
                     class="window-ctrl-btn"
                     (click)="openWorkspaceInNewTab()"
                     title="Open in Full Screen (New Tab)"
                     aria-label="Open in Full Screen"
                 >
-                    <mat-icon>open_in_new</mat-icon>
+                    <svg lucideArrowUpRight aria-hidden="true"></svg>
                 </button>
 
                 <button
-                    mat-icon-button
+                    type="button"
                     class="window-ctrl-btn"
+                    #minimizeWindow
                     (click)="toggleMinimize()"
                     title="Minimize"
                     aria-label="Minimize"
                 >
-                    <mat-icon>remove</mat-icon>
+                    <svg lucideMinus aria-hidden="true"></svg>
                 </button>
 
                 <button
-                    mat-icon-button
+                    type="button"
                     class="window-ctrl-btn"
                     (click)="toggleMaximize()"
                     [title]="isMaximized() ? 'Restore window size' : 'Maximize window'"
                     aria-label="Maximize or Restore"
                 >
-                    <mat-icon>{{ isMaximized() ? 'filter_none' : 'crop_square' }}</mat-icon>
+                    @if (isMaximized()) {
+                        <svg lucideMinimize2 aria-hidden="true"></svg>
+                    } @else {
+                        <svg lucideMaximize2 aria-hidden="true"></svg>
+                    }
                 </button>
 
                 <button
-                    mat-icon-button
+                    type="button"
                     class="window-ctrl-btn close-btn"
                     (click)="closeSidebar.emit()"
                     title="Close Assistant"
                     aria-label="Close"
                 >
-                    <mat-icon>close</mat-icon>
+                    <svg lucideX aria-hidden="true"></svg>
                 </button>
             </div>
         </header>
 
         <!-- Conversational Message Thread -->
-        <div #messagesContainer class="messages-list">
-            @for (msg of messages(); track msg.id) {
+        <div
+            #messagesContainer
+            class="messages-list"
+            [class.is-empty]="messages().length === 1"
+            role="region"
+            aria-label="Assistant conversation"
+        >
+            @for (msg of visibleMessages(); track msg.id) {
                 <article
                     class="message-wrapper"
                     [class.user]="msg.role === 'user'"
                     [class.model]="msg.role === 'model'"
                     [class.welcome-message]="msg.id === 'welcome'"
                 >
-                    <div class="message-avatar">
+                    <div class="message-avatar" aria-hidden="true">
                         @if (msg.role === 'user') {
-                            <mat-icon>person</mat-icon>
+                            <svg lucideUserRound aria-hidden="true"></svg>
                         } @else {
-                            <mat-icon class="gemini-avatar-sparkle">auto_awesome</mat-icon>
+                            <svg lucideSparkles class="assistant-mark" aria-hidden="true"></svg>
                         }
                     </div>
 
                     <div class="message-bubble">
+                        @if (msg.id !== 'welcome') {
+                            <strong class="sender-label">{{
+                                msg.role === 'user' ? 'You' : CONSTANTS.title
+                            }}</strong>
+                        }
                         @if (msg.error) {
                             <div class="message-error">
                                 <div class="error-header">
-                                    <mat-icon>info_outline</mat-icon>
+                                    <svg lucideCircleAlert aria-hidden="true"></svg>
                                     <span>{{ msg.error }}</span>
                                 </div>
                                 <button
-                                    mat-button
                                     type="button"
                                     class="retry-action-btn"
                                     (click)="regenerateLast()"
                                     [disabled]="isStreaming()"
                                 >
-                                    <mat-icon>refresh</mat-icon>
+                                    <svg lucideRotateCcw aria-hidden="true"></svg>
                                     Retry
                                 </button>
                             </div>
@@ -151,48 +168,50 @@
                             <div class="message-actions">
                                 @if (canEdit()) {
                                     <button
-                                        mat-button
+                                        type="button"
                                         class="action-pill-btn"
                                         (click)="onInsert(msg.content)"
                                         title="Insert at the cursor, or append if no cursor is selected"
                                     >
-                                        <mat-icon>input</mat-icon>
+                                        <svg lucideListPlus aria-hidden="true"></svg>
                                         Insert
                                     </button>
 
                                     @if (hasSelection()) {
                                         <button
-                                            mat-button
+                                            type="button"
                                             class="action-pill-btn"
                                             (click)="onReplace(msg.content)"
                                             title="Replace selected text"
                                         >
-                                            <mat-icon>find_replace</mat-icon>
+                                            <svg lucideReplace aria-hidden="true"></svg>
                                             Replace
                                         </button>
                                     }
                                 }
 
                                 <button
-                                    mat-icon-button
+                                    type="button"
                                     class="action-icon-btn"
                                     (click)="copyToClipboard(msg.id, msg.content)"
                                     title="Copy to clipboard"
+                                    aria-label="Copy to clipboard"
                                 >
-                                    <mat-icon>
-                                        {{
-                                            copiedMessageId() === msg.id ? 'check' : 'content_copy'
-                                        }}
-                                    </mat-icon>
+                                    @if (copiedMessageId() === msg.id) {
+                                        <svg lucideCheck aria-hidden="true"></svg>
+                                    } @else {
+                                        <svg lucideCopy aria-hidden="true"></svg>
+                                    }
                                 </button>
 
                                 <button
-                                    mat-icon-button
+                                    type="button"
                                     class="action-icon-btn"
                                     (click)="regenerateLast()"
                                     title="Regenerate response"
+                                    aria-label="Regenerate response"
                                 >
-                                    <mat-icon>refresh</mat-icon>
+                                    <svg lucideRotateCcw aria-hidden="true"></svg>
                                 </button>
                             </div>
                         }
@@ -205,12 +224,12 @@
         @if (hasSelection()) {
             <div class="selection-pill-bar">
                 <span class="selection-label">
-                    <mat-icon>format_quote</mat-icon>
+                    <svg lucideQuote aria-hidden="true"></svg>
                     "{{ selectedSnippet() }}"
                 </span>
                 <div class="selection-actions">
                     <button
-                        mat-button
+                        type="button"
                         class="chip-action"
                         [disabled]="isStreaming()"
                         (click)="runAction(AiActionType.IMPROVE)"
@@ -218,7 +237,7 @@
                         Improve
                     </button>
                     <button
-                        mat-button
+                        type="button"
                         class="chip-action"
                         [disabled]="isStreaming()"
                         (click)="runAction(AiActionType.FIX_GRAMMAR)"
@@ -226,7 +245,7 @@
                         Fix grammar
                     </button>
                     <button
-                        mat-button
+                        type="button"
                         class="chip-action"
                         [disabled]="isStreaming()"
                         (click)="runAction(AiActionType.REWRITE)"
@@ -234,7 +253,7 @@
                         Rewrite
                     </button>
                     <button
-                        mat-button
+                        type="button"
                         class="chip-action"
                         [disabled]="isStreaming()"
                         (click)="runAction(AiActionType.EXPLAIN)"
@@ -250,120 +269,97 @@
             @if (isStreaming()) {
                 <div class="streaming-progress">
                     <mat-progress-bar mode="indeterminate"></mat-progress-bar>
-                    <button
-                        mat-stroked-button
-                        color="warn"
-                        class="stop-btn"
-                        (click)="stopGeneration()"
-                    >
-                        <mat-icon>stop</mat-icon>
+                    <button type="button" class="stop-btn" (click)="stopGeneration()">
+                        <svg lucideSquare aria-hidden="true"></svg>
                         Stop generating
                     </button>
                 </div>
             }
 
             <div class="input-row">
-                <!-- Compact Tools Menu Trigger -->
-                <button
-                    mat-icon-button
-                    type="button"
-                    class="tools-menu-btn"
-                    [matMenuTriggerFor]="toolsMenu"
-                    [disabled]="isStreaming()"
-                    title="Tools & actions"
-                    aria-label="Open AI tools & actions menu"
-                >
-                    <mat-icon>more_vert</mat-icon>
-                </button>
-
-                <!-- Multiline Prompt Input -->
                 <textarea
                     #chatTextareaRef
                     class="chat-textarea"
                     [formControl]="chatInput"
                     [placeholder]="CONSTANTS.chatPlaceholder"
+                    [attr.aria-label]="CONSTANTS.promptLabel"
                     rows="1"
                     (input)="onChatInput($event)"
                     (keydown)="onChatKeydown($event)"
                 ></textarea>
-
-                <!-- Send Button -->
-                <button
-                    mat-mini-fab
-                    color="primary"
-                    class="send-btn"
-                    [disabled]="!chatInput.value.trim() || isStreaming()"
-                    (click)="sendChatMessage()"
-                    title="Send message (Ctrl+Enter)"
-                    aria-label="Send message"
-                >
-                    <mat-icon>send</mat-icon>
-                </button>
+                <div class="input-controls">
+                    <button
+                        type="button"
+                        class="tools-menu-btn"
+                        [matMenuTriggerFor]="toolsMenu"
+                        [disabled]="isStreaming()"
+                        title="Tools & actions"
+                        aria-label="Open AI tools & actions menu"
+                    >
+                        <svg lucideSlidersHorizontal aria-hidden="true"></svg> Tools
+                    </button>
+                    <button
+                        type="button"
+                        class="send-btn"
+                        [disabled]="!chatInput.value.trim() || isStreaming()"
+                        (click)="sendChatMessage()"
+                        title="Send message (Ctrl+Enter)"
+                        aria-label="Send message"
+                    >
+                        <svg lucideArrowUp aria-hidden="true"></svg>
+                    </button>
+                </div>
             </div>
+            <p class="assistant-hint">Replies do not edit your document unless you apply them.</p>
         </footer>
 
         <!-- Compact Tools Menu -->
-        <mat-menu
-            #toolsMenu="matMenu"
-            xPosition="before"
-            yPosition="above"
-            class="gemini-tools-menu"
-        >
+        <mat-menu #toolsMenu="matMenu" xPosition="before" yPosition="above" class="cd-ui-menu">
             <button mat-menu-item (click)="runAction(AiActionType.SUMMARIZE)">
-                <mat-icon>summarize</mat-icon>
                 <span>Summarize document</span>
             </button>
 
             <button mat-menu-item (click)="runAction(AiActionType.CONTINUE)">
-                <mat-icon>fast_forward</mat-icon>
                 <span>Continue writing</span>
             </button>
 
             <button mat-menu-item (click)="runAction(AiActionType.IMPROVE)">
-                <mat-icon>diamond</mat-icon>
                 <span>Improve writing</span>
             </button>
 
             <button mat-menu-item (click)="runAction(AiActionType.FIX_GRAMMAR)">
-                <mat-icon>spellcheck</mat-icon>
                 <span>Fix grammar & spelling</span>
             </button>
 
             <button mat-menu-item (click)="runAction(AiActionType.REWRITE)">
-                <mat-icon>cached</mat-icon>
                 <span>Rewrite text</span>
             </button>
 
             <button mat-menu-item (click)="runAction(AiActionType.EXPAND)">
-                <mat-icon>unfold_more</mat-icon>
                 <span>Expand text</span>
             </button>
 
             <button mat-menu-item (click)="runAction(AiActionType.SHORTEN)">
-                <mat-icon>unfold_less</mat-icon>
                 <span>Shorten text</span>
             </button>
 
             <button mat-menu-item (click)="runAction(AiActionType.EXPLAIN)">
-                <mat-icon>help_outline</mat-icon>
                 <span>Explain selected text</span>
             </button>
 
             <!-- Tone Submenu -->
             <button mat-menu-item [matMenuTriggerFor]="toneSubMenu">
-                <mat-icon>mood</mat-icon>
                 <span>Change tone</span>
             </button>
 
             <!-- Translate Submenu -->
             <button mat-menu-item [matMenuTriggerFor]="translateSubMenu">
-                <mat-icon>translate</mat-icon>
                 <span>Translate</span>
             </button>
         </mat-menu>
 
         <!-- Tone Submenu -->
-        <mat-menu #toneSubMenu="matMenu">
+        <mat-menu #toneSubMenu="matMenu" class="cd-ui-menu">
             @for (tone of CONSTANTS.tones; track tone) {
                 <button mat-menu-item (click)="runAction(AiActionType.CHANGE_TONE, { tone })">
                     <span>{{ tone }}</span>
@@ -372,7 +368,7 @@
         </mat-menu>
 
         <!-- Translate Submenu -->
-        <mat-menu #translateSubMenu="matMenu">
+        <mat-menu #translateSubMenu="matMenu" class="cd-ui-menu">
             @for (lang of CONSTANTS.languages; track lang) {
                 <button
                     mat-menu-item

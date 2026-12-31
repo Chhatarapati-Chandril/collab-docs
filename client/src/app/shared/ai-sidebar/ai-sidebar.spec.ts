@@ -84,6 +84,34 @@ describe('Assistant window viewport and drag boundaries', () => {
         expect(fixture.componentInstance.position()).toEqual({ x: 0, y: 0 });
     });
 
+    it('keeps the Collab AI identity, draft and keyboard focus through minimizing and restoring', async () => {
+        viewport(1365, 768);
+        const root: HTMLElement = fixture.nativeElement;
+        const workspace = root.querySelector('.gemini-floating-window')!;
+        expect(workspace.getAttribute('aria-label')).toBe('Floating Collab AI Assistant');
+        expect(root.querySelector('.brand-title')?.textContent?.trim()).toBe('Collab AI');
+        expect(root.querySelector('.window-header mat-icon')).toBeNull();
+        fixture.componentInstance.chatInput.setValue('Keep this draft');
+        const minimize = root.querySelector<HTMLButtonElement>('[aria-label="Minimize"]')!;
+        minimize.focus();
+        minimize.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const restore = root.querySelector<HTMLButtonElement>('.pill-restore')!;
+        expect(restore.getAttribute('aria-label')).toBe('Restore Collab AI Assistant');
+        expect(restore.querySelector('svg')).not.toBeNull();
+        expect(document.activeElement).toBe(restore);
+        fixture.componentInstance.isStreaming.set(true);
+        fixture.detectChanges();
+        expect(restore.getAttribute('aria-label')).toContain('generating reply');
+        fixture.componentInstance.isStreaming.set(false);
+        restore.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(fixture.componentInstance.chatInput.value).toBe('Keep this draft');
+        expect(document.activeElement).toBe(root.querySelector('[aria-label="Minimize"]'));
+    });
+
     it('does not start dragging when using a header action', () => {
         viewport(1365, 768);
         const closeButton: HTMLButtonElement = header.querySelector('[aria-label="Close"]')!;

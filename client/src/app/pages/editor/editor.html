@@ -5,11 +5,19 @@
                 mat-icon-button
                 (click)="returnToDocuments()"
                 [disabled]="leavingEditor()"
+                [attr.aria-busy]="leavingEditor() ? 'true' : null"
                 aria-label="Back to documents"
-                title="Back to documents"
+                [title]="leavingEditor() ? 'Returning to documents…' : 'Back to documents'"
             >
-                <svg lucideArrowLeft [size]="20" aria-hidden="true" />
+                @if (leavingEditor()) {
+                    <mat-progress-spinner mode="indeterminate" diameter="20" aria-hidden="true" />
+                } @else {
+                    <svg lucideArrowLeft [size]="20" aria-hidden="true" />
+                }
             </button>
+            <span class="cd-ui-visually-hidden" role="status">{{
+                leavingEditor() ? 'Waiting for changes before returning…' : ''
+            }}</span>
             <div class="document-title-group">
                 <div class="document-title-line">
                     @if (isEditingTitle()) {
@@ -51,11 +59,9 @@
                             connectionStatus() === 'connected' && !pendingChanges()
                         "
                         role="status"
-                        [attr.title]="
-                            connectionStatus() === 'connected' && !pendingChanges()
-                                ? 'Live collaboration connection; not a durable save confirmation'
-                                : connectionLabel()
-                        "
+                        tabindex="0"
+                        [matTooltip]="connectionTooltip()"
+                        [matTooltipShowDelay]="0"
                     >
                         <span class="status-dot" aria-hidden="true"></span>
                         <span
@@ -143,6 +149,38 @@
                             isDownloadingPdf() ? 'Downloading PDF…' : 'Download as PDF'
                         }}</span>
                     </button>
+                    @if (canEdit()) {
+                        <button mat-menu-item [matMenuTriggerFor]="toolbarDisplayMenu">
+                            <svg lucidePanelTop class="menu-icon" [size]="18" aria-hidden="true" />
+                            <span>Desktop toolbar display</span>
+                        </button>
+                    }
+                </mat-menu>
+                <mat-menu
+                    #toolbarDisplayMenu="matMenu"
+                    class="cd-ui-menu"
+                    aria-label="Desktop toolbar display"
+                >
+                    @for (option of toolbarDisplayOptions; track option.value) {
+                        <button
+                            mat-menu-item
+                            role="menuitemradio"
+                            [attr.aria-checked]="toolbarDisplay() === option.value"
+                            [class.selected]="toolbarDisplay() === option.value"
+                            (click)="setToolbarDisplay(option.value)"
+                        >
+                            <svg
+                                lucideCheck
+                                class="menu-icon"
+                                [size]="18"
+                                aria-hidden="true"
+                                [style.visibility]="
+                                    toolbarDisplay() === option.value ? 'visible' : 'hidden'
+                                "
+                            />
+                            <span>{{ option.label }}</span>
+                        </button>
+                    }
                 </mat-menu>
                 <button
                     mat-icon-button
@@ -151,8 +189,8 @@
                     [class.active]="isAiSidebarOpen()"
                     (click)="toggleAiSidebar()"
                     [disabled]="!document()"
-                    title="Ask Gemini"
-                    aria-label="Toggle Gemini AI Assistant"
+                    title="Ask Collab AI"
+                    aria-label="Toggle Collab AI Assistant"
                     [attr.aria-pressed]="isAiSidebarOpen()"
                 >
                     <svg lucideSparkles [size]="20" aria-hidden="true" />
@@ -176,7 +214,7 @@
     <app-offline-indicator />
 
     @if (isLoading()) {
-        <div class="center-spinner">
+        <div class="center-spinner" role="status" aria-label="Loading document">
             <mat-progress-spinner mode="indeterminate" diameter="48" />
         </div>
     } @else if (accessDeniedDocId()) {
@@ -231,7 +269,7 @@
                     aria-controls="document-outline"
                     [class.selected]="outlineOpen()"
                     (click)="toggleOutline()"
-                    title="Document outline"
+                    title="Document outline (Escape from the document)"
                 >
                     <svg lucideList [size]="18" aria-hidden="true" />
                     <span>Outline</span>
@@ -360,7 +398,6 @@
             @if (pendingChanges()) {
                 <span class="pending-notice">Edits waiting for the live session</span>
             }
-            <span class="editor-keyboard-hint">Esc to toolbar</span>
             <span class="footer-note">Continuous canvas • no fixed page breaks</span>
         </footer>
 

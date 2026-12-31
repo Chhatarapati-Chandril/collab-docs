@@ -16,6 +16,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { filter, firstValueFrom, map, of, take, timeout } from 'rxjs';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import {
     LucideArrowLeft,
     LucideFileDown,
@@ -28,10 +29,13 @@ import {
     LucideUndo2,
     LucideRedo2,
     LucideX,
+    LucidePanelTop,
+    LucideCheck,
 } from '@lucide/angular';
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { StableMenuFocus } from '../../shared/directives/stable-menu-focus';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -64,6 +68,9 @@ import {
     OutlineEntry,
     resolveSelection,
     SelectionAnchor,
+    TOOLBAR_DISPLAY_OPTIONS,
+    ToolbarDisplay,
+    parseToolbarDisplay,
 } from './editor-view';
 import { PresenceBar } from '../../shared/presence-bar/presence-bar';
 import { OfflineIndicator } from '../../shared/offline-indicator/offline-indicator';
@@ -96,8 +103,11 @@ Quill.register('modules/cursors', QuillCursors);
         LucideUndo2,
         LucideRedo2,
         LucideX,
+        LucidePanelTop,
+        LucideCheck,
         MatButtonModule,
         MatMenuModule,
+        MatTooltipModule,
         StableMenuFocus,
         MatChipsModule,
         MatProgressSpinnerModule,
@@ -124,6 +134,7 @@ export class Editor implements OnInit, OnDestroy {
     private readonly destroyRef = inject(DestroyRef);
     private docsService = inject(Docs);
     private collabService = inject(Collab);
+    private readonly focusMonitor = inject(FocusMonitor);
 
     docId!: string;
     private binding: QuillBinding | null = null;
@@ -134,27 +145,32 @@ export class Editor implements OnInit, OnDestroy {
     private readonly outlineModel = new DocumentOutline();
     private cleanupToolbar?: () => void;
     private canvas?: HTMLElement;
+    private formattingToolbar?: HTMLElement;
     private updateQueued = false;
     private destroyed = false;
 
     readonly outlineOpen = signal(false);
     readonly mobileFormatsExpanded = signal(false);
     readonly wideCanvas = signal(false);
+    readonly toolbarDisplayOptions = TOOLBAR_DISPLAY_OPTIONS;
+    readonly toolbarDisplay = signal<ToolbarDisplay>(this.loadToolbarDisplay());
     readonly outlineEntries = signal<OutlineEntry[]>([]);
     readonly undoAvailable = signal(false);
     readonly redoAvailable = signal(false);
     readonly wordCount = computed(() => documentWordCount(this.documentContent()));
     readonly pendingChanges = this.collabService.hasPendingChanges;
     readonly leavingEditor = signal(false);
-    readonly connectionLabel = computed(() =>
+    readonly connectionFeedback = computed(() =>
         this.connectionStatus() === 'connected'
             ? this.pendingChanges()
-                ? 'Sending edits'
-                : 'Live'
+                ? EDITOR_CONSTANTS.connection.sending
+                : EDITOR_CONSTANTS.connection.live
             : this.connectionStatus() === 'connecting'
-              ? 'Connecting'
-              : 'Offline',
+              ? EDITOR_CONSTANTS.connection.connecting
+              : EDITOR_CONSTANTS.connection.offline,
     );
+    readonly connectionLabel = computed(() => this.connectionFeedback().label);
+    readonly connectionTooltip = computed(() => this.connectionFeedback().description);
 
     readonly isAiSidebarOpen = signal(false);
     readonly selectedText = signal('');
@@ -499,16 +515,27 @@ export class Editor implements OnInit, OnDestroy {
     onEditorCreated(quill: Quill): void {
         this.quillInstance = quill;
         const toolbarModule = quill.getModule('toolbar') as { container: HTMLElement };
-        this.cleanupToolbar = labelFormattingControls(toolbarModule.container);
+        this.formattingToolbar = toolbarModule.container;
+        this.formattingToolbar.dataset['display'] = this.toolbarDisplay();
+        this.cleanupToolbar = labelFormattingControls(this.formattingToolbar);
         quill.root.setAttribute('role', 'textbox');
         quill.root.setAttribute('aria-multiline', 'true');
         quill.root.setAttribute('aria-label', 'Document content');
+        quill.root.setAttribute('aria-keyshortcuts', 'Escape');
+        quill.root.setAttribute(
+            'aria-description',
+            'Press Escape to move focus to the document outline control.',
+        );
+        this.focusMonitor.monitor(quill.root);
+        quill.root.addEventListener('pointerdown', this.onAlreadyFocusedPointer);
         quill.root.setAttribute('aria-readonly', String(!this.canEdit()));
         quill.root.addEventListener('keydown', this.onEditorEscape);
         this.canvas = quill.container;
         this.canvas.setAttribute('tabindex', '0');
         this.canvas.setAttribute('role', 'region');
         this.canvas.setAttribute('aria-label', 'Scrollable document canvas');
+        this.focusMonitor.monitor(this.canvas);
+        this.canvas.addEventListener('pointerdown', this.onAlreadyFocusedPointer);
         this.canvas.addEventListener('scroll', this.onCanvasScroll, { passive: true });
 
         const ydoc = this.collabService.connect(this.docId);
@@ -533,6 +560,16 @@ export class Editor implements OnInit, OnDestroy {
         // A programmatic remote reflow must not replace the user's original target.
         if (range && source === 'user') this.rememberSelection(range);
         else if (!range && !this.isAiSidebarOpen()) this.selectedText.set('');
+    };
+
+    // A pointer click on an already keyboard-focused editor does not emit
+    // another native focus event. Update only that element's focus origin;
+    // never programmatically focus an unfocused editor or change selection.
+    private readonly onAlreadyFocusedPointer = (event: PointerEvent): void => {
+        const target = event.currentTarget;
+        if (target instanceof HTMLElement && document.activeElement === target) {
+            this.focusMonitor.focusVia(target, event.pointerType === 'touch' ? 'touch' : 'mouse');
+        }
     };
 
     private readonly onEditorEscape = (event: KeyboardEvent): void => {
@@ -601,6 +638,24 @@ export class Editor implements OnInit, OnDestroy {
 
     toggleOutline(): void {
         this.outlineOpen.update((value) => !value);
+    }
+
+    private loadToolbarDisplay(): ToolbarDisplay {
+        try {
+            return parseToolbarDisplay(localStorage.getItem(EDITOR_CONSTANTS.toolbarDisplayKey));
+        } catch {
+            return 'icons';
+        }
+    }
+
+    setToolbarDisplay(display: ToolbarDisplay): void {
+        this.toolbarDisplay.set(display);
+        if (this.formattingToolbar) this.formattingToolbar.dataset['display'] = display;
+        try {
+            localStorage.setItem(EDITOR_CONSTANTS.toolbarDisplayKey, display);
+        } catch {
+            // View preference remains usable for this editor even if storage is blocked.
+        }
     }
 
     setWideCanvas(wide: boolean): void {
@@ -738,9 +793,20 @@ export class Editor implements OnInit, OnDestroy {
         this.printPreviewDialog?.componentInstance?.invalidate();
         this.destroyed = true;
         this.quillInstance?.root.removeEventListener('keydown', this.onEditorEscape);
+        if (this.quillInstance) {
+            this.quillInstance.root.removeEventListener(
+                'pointerdown',
+                this.onAlreadyFocusedPointer,
+            );
+            this.focusMonitor.stopMonitoring(this.quillInstance.root);
+        }
         this.quillInstance?.off('selection-change', this.onSelectionChange);
         this.quillInstance?.off('editor-change', this.onEditorChange);
         this.canvas?.removeEventListener('scroll', this.onCanvasScroll);
+        if (this.canvas) {
+            this.canvas.removeEventListener('pointerdown', this.onAlreadyFocusedPointer);
+            this.focusMonitor.stopMonitoring(this.canvas);
+        }
         this.cleanupToolbar?.();
         this.binding?.destroy();
         this.selectionAnchor = null;

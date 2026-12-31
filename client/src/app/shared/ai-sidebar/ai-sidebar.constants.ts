@@ -1,8 +1,12 @@
 import { AiTone } from '../../core/models/ai.model';
+import { COLLAB_AI_NAME } from '../../core/constants/collab-ai-brand';
 
 export const AI_SIDEBAR_CONSTANTS = {
-    title: 'Gemini',
-    chatPlaceholder: 'Ask Gemini about this document or choose a tool...',
+    title: COLLAB_AI_NAME,
+    floatingLabel: `Floating ${COLLAB_AI_NAME} Assistant`,
+    restoreLabel: `Restore ${COLLAB_AI_NAME} Assistant`,
+    promptLabel: `Message ${COLLAB_AI_NAME}`,
+    chatPlaceholder: 'Ask about your document…',
     tones: [
         AiTone.PROFESSIONAL,
         AiTone.CASUAL,
@@ -23,5 +27,5 @@ export const AI_SIDEBAR_CONSTANTS = {
         'Chinese (Simplified)',
     ],
     welcomeMessage:
-        'Hello! I am Gemini, your document assistant. Ask me questions, generate new content, or use the **Tools** menu below to summarize, rewrite, or polish your writing.',
+        '**Work with your draft.**\n\nAsk a question about this document, or use **Tools** to summarize, rewrite, or polish your writing.',
 };
