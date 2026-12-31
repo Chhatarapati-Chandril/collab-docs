@@ -48,12 +48,24 @@ class QualitySummaryTests(unittest.TestCase):
             self.assertIn(dashboard.LABELS[name], report)
             for metric in suite.get("coverage", {}).get("metrics", {}).values():
                 self.assertIn(dashboard.display_metric(metric), report)
+                self.assertIn(dashboard.display_floor(metric), report)
         self.assertIn("b" * 64, report)
         self.assertIn("coverage/lcov-report/index.html", report)
         self.assertIn("integration.lcov", report)
         self.assertIn("browser-e2e-report", report)
-        self.assertEqual(dashboard.display_floor({"covered": 687, "total": 1071, "min_covered": 687}),
-                         "687/1071 (64.15%); ≥687 covered counters")
+        self.assertEqual(dashboard.display_floor({"covered": 687, "total": 1071,
+                                                   "floor_basis_points": 6400, "min_covered": 687}),
+                         "64.00%; ≥687 covered counters")
+
+    def test_dashboard_distinguishes_actual_stable_floor_and_reference(self):
+        suite = self.envelopes["frontend"]["suites"]["frontend"]
+        reference = self.baseline["frontend"]["coverage"]["metrics"]["lines"]
+        actual = suite["coverage"]["metrics"]["lines"]
+        actual["covered"], actual["total"] = 2450, 3060
+        self.write()
+        report = self.report()
+        self.assertIn(f"| {dashboard.LABELS['frontend']} | Lines | {dashboard.display_metric(actual)} | "
+                      f"{dashboard.display_floor(reference)} | {dashboard.display_metric(reference)} |", report)
 
     def test_missing_artifact_fails(self):
         self.write()
@@ -95,8 +107,30 @@ class QualitySummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "coverage metrics"):
             self.report()
 
-    def test_browser_extra_or_unexpected_suite_rejected(self):
-        self.envelopes["browser"]["suites"]["browser"]["tests"].append("unrecognized")
+    def test_browser_additional_workflow_included_in_dashboard(self):
+        tests = self.envelopes["browser"]["suites"]["browser"]["tests"]
+        tests.append("additional ordinary workflow")
+        self.write()
+        report = self.report()
+        expected = dashboard.expected_suites(self.baseline)
+        required = len(expected["browser"]["tests"])
+        total = sum(len(suite["tests"]) for suite in expected.values())
+        self.assertIn(f"| {dashboard.LABELS['browser']} | {required + 1} | {required} | 0 |", report)
+        self.assertIn(f"**{total + 1}** | **{total}** | **0**", report)
+
+    def test_browser_missing_duplicate_or_unexpected_suite_rejected(self):
+        suite = self.envelopes["browser"]["suites"]["browser"]
+        original = suite["tests"].pop()
+        self.write()
+        with self.assertRaisesRegex(ValueError, "required test"):
+            self.report()
+        suite["tests"].append(original)
+        suite["tests"].append(original)
+        self.write()
+        with self.assertRaisesRegex(ValueError, "duplicate testcase"):
+            self.report()
+        suite["tests"].pop()
+        suite["unexpected"] = {}
         self.write()
         with self.assertRaisesRegex(ValueError, "Unexpected browser"):
             self.report()
