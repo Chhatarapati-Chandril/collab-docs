@@ -81,7 +81,8 @@ body {
 
 // Apply the shared neutral control palette after Angular Material's base
 // light and dark theme declarations, including overlays appended at the root.
-html:has(
+// :root gives this route-scoped override precedence over explicit and system dark selectors.
+html:root:has(
     app-shell,
     app-home,
     app-notifications,
