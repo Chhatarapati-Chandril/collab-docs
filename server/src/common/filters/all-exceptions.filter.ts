@@ -28,19 +28,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
         const response = context.getResponse<Response>();
 
-        const path = String(httpAdapter.getRequestUrl(request));
-
         const exceptionResponse = createExceptionResponse(exception, this.isProduction);
+        const summary = `HTTP ${exceptionResponse.statusCode} ${request.method}`;
 
-        const stack = getExceptionStack(exception);
+        if (this.isProduction) {
+            // Avoid storing request URLs or raw exception diagnostics in production logs.
+            this.logger.error(summary);
+            httpAdapter.reply(
+                response,
+                this.createProductionResponse(exceptionResponse),
+                exceptionResponse.statusCode,
+            );
+            return;
+        }
 
-        this.logger.error(`HTTP ${exceptionResponse.statusCode} ${request.method} ${path}`, stack);
-
-        const responseBody = this.isProduction
-            ? this.createProductionResponse(exceptionResponse)
-            : this.createDevelopmentResponse(exceptionResponse, path);
-
-        httpAdapter.reply(response, responseBody, exceptionResponse.statusCode);
+        const path = String(httpAdapter.getRequestUrl(request));
+        this.logger.error(`${summary} ${path}`, getExceptionStack(exception));
+        httpAdapter.reply(
+            response,
+            this.createDevelopmentResponse(exceptionResponse, path),
+            exceptionResponse.statusCode,
+        );
     }
 
     private createProductionResponse(

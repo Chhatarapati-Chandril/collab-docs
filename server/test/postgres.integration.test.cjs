@@ -1655,3 +1655,52 @@ test('revoking a pending join prevents initial sync and a disconnected admission
         disconnect(abandoned.joining);
     }
 });
+
+test('HTTP diagnostic contract is consistent in production and development', async () => {
+    const { HttpAdapterHost } = require('@nestjs/core');
+    const { Controller, Get, Module, ServiceUnavailableException } = require('@nestjs/common');
+    const { AllExceptionsFilter } = require('../dist/common/filters/all-exceptions.filter');
+
+    class FixtureController {
+        read() {
+            throw new ServiceUnavailableException('Fixture temporarily unavailable');
+        }
+    }
+    Controller('fixture')(FixtureController);
+    Get()(FixtureController.prototype, 'read', Object.getOwnPropertyDescriptor(FixtureController.prototype, 'read'));
+    class FixtureModule {}
+    Module({ controllers: [FixtureController] })(FixtureModule);
+
+    const previous = process.env.NODE_ENV;
+    for (const mode of ['production', 'development']) {
+        const fixtureApp = await NestFactory.create(FixtureModule, { logger: false });
+        const errors = [];
+        try {
+            process.env.NODE_ENV = mode;
+            const filter = new AllExceptionsFilter(fixtureApp.get(HttpAdapterHost), {
+                setContext() {},
+                error(...args) { errors.push(args); },
+            });
+            if (previous === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = previous;
+            fixtureApp.useGlobalFilters(filter);
+            await fixtureApp.init();
+            const result = await request(fixtureApp.getHttpServer()).get('/fixture').expect(503);
+            if (mode === 'production') {
+                assert.deepEqual(result.body, { statusCode: 503, message: 'Fixture temporarily unavailable' });
+                assert.deepEqual(errors, [['HTTP 503 GET']]);
+            } else {
+                const { timestamp, ...body } = result.body;
+                assert.deepEqual(body, { statusCode: 503, message: 'Fixture temporarily unavailable', error: 'Service Unavailable', path: '/fixture' });
+                assert.equal(new Date(timestamp).toISOString(), timestamp);
+                assert.equal(errors.length, 1);
+                assert.equal(errors[0][0], 'HTTP 503 GET /fixture');
+                assert.match(errors[0][1], /Fixture temporarily unavailable/);
+            }
+        } finally {
+            if (previous === undefined) delete process.env.NODE_ENV;
+            else process.env.NODE_ENV = previous;
+            await fixtureApp.close();
+        }
+    }
+});

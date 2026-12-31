@@ -20,10 +20,9 @@ yarn-error.log*
 
 # Environment variables
 .env
-.env.local
-.env.development
-.env.production
-.env.test
+.env.*
+# Deliberate placeholder template; never put real values here.
+!.env.example
 
 # Node & Build artifacts (Supports root and subdirectories like /server)
 node_modules/

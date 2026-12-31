@@ -454,7 +454,8 @@
         "test/postgres.integration.test.cjs :: same-second independent sessions and one-time concurrent refresh",
         "test/postgres.integration.test.cjs :: sharing enforces owner-only management and rejects malformed or elevated grants",
         "test/postgres.integration.test.cjs :: temporary PG permission lookup failure disconnects without revocation and permits authorized replay",
-        "test/postgres.integration.test.cjs :: user notification sockets deliver only to the recipient and REST read mutation is owner scoped"
+        "test/postgres.integration.test.cjs :: user notification sockets deliver only to the recipient and REST read mutation is owner scoped",
+        "test/postgres.integration.test.cjs :: HTTP diagnostic contract is consistent in production and development"
       ],
       "coverage": {
         "files": [
