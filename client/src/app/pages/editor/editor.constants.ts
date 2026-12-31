@@ -1,5 +1,6 @@
 export const EDITOR_CONSTANTS = {
     defaultTitle: 'Untitled document',
+    toolbarDisplayKey: 'collab_docs_editor_toolbar_display',
     titlePlaceholder: 'Enter document title',
     titleAriaLabel: 'Document title',
     titleTooltip: 'Click to rename',

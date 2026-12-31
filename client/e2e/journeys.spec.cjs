@@ -1503,9 +1503,16 @@ test('editor canvas fits narrow screens and outline navigation never writes shar
         );
         const { editor, id } = await createBlank(page, 'Canvas and navigation fixture');
         await editor.click();
+        const headerControl = page.getByRole('button', { name: 'Heading style', exact: true });
+        const sizeControl = page.getByRole('button', { name: 'Text size', exact: true });
+        await expect(headerControl).toHaveAttribute('data-label', 'Body text');
+        await expect(sizeControl).toHaveAttribute('data-label', 'Default size');
+        await expect(editor).toHaveClass(/cdk-mouse-focused/);
+        await expect(editor).toHaveCSS('outline-style', 'none');
         await page.keyboard.insertText('Planning notes');
         await page.locator('.ql-picker.ql-header .ql-picker-label').click();
         await page.locator('.ql-picker.ql-header .ql-picker-item[data-value="1"]').click();
+        await expect(headerControl).toHaveAttribute('data-value', '1');
         await editor.press('End');
         await editor.press('Enter');
         await page.keyboard.insertText('Shared draft content');
@@ -1530,6 +1537,13 @@ test('editor canvas fits narrow screens and outline navigation never writes shar
         await expect(canvas).toHaveAttribute('tabindex', '0');
         await canvas.focus();
         await expect(canvas).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(editor).toBeFocused();
+        await expect(editor).toHaveClass(/cdk-keyboard-focused/);
+        await expect(editor).toHaveCSS('outline-style', 'solid');
+        await editor.click();
+        await expect(editor).toHaveClass(/cdk-mouse-focused/);
+        await expect(editor).toHaveCSS('outline-style', 'none');
         expect(await page.getByRole('main').count()).toBe(1);
         await outline.click();
         await page
@@ -2229,10 +2243,38 @@ test('desktop compact chrome preserves long titles, action order, editing and re
                 page.locator('.view-switch').evaluate((e) => getComputedStyle(e).backgroundColor);
             await expect(paper).toHaveAttribute('aria-pressed', 'true');
             await expect.poll(activeFill).not.toBe(await trackFill());
+            const canvas = page.getByRole('region', { name: 'Scrollable document canvas' });
+            const toolbar = page.getByRole('group', { name: 'Document formatting controls' });
+            const chrome = async () => ({
+                toolbar: await toolbar.evaluate((el) => {
+                    const style = getComputedStyle(el);
+                    return [
+                        el.getBoundingClientRect().width,
+                        style.backgroundColor,
+                        style.borderRadius,
+                        style.borderBottomWidth,
+                        style.borderTopWidth,
+                    ];
+                }),
+                stage: await canvas.evaluate((el) => getComputedStyle(el).backgroundColor),
+                sheet: await editor.evaluate((el) => {
+                    const style = getComputedStyle(el);
+                    return [
+                        style.backgroundColor,
+                        style.marginTop,
+                        style.paddingLeft,
+                        style.paddingTop,
+                        style.borderTopWidth,
+                        style.borderRadius,
+                    ];
+                }),
+            });
+            const paperChrome = await chrome();
             await wide.click();
             await expect(wide).toHaveAttribute('aria-pressed', 'true');
             await expect(paper).toHaveAttribute('aria-pressed', 'false');
             await expect.poll(activeFill).not.toBe(await trackFill());
+            expect(await chrome()).toEqual(paperChrome);
             await paper.click();
             await expect(paper).toHaveAttribute('aria-pressed', 'true');
             if (scheme === 'light')
@@ -2279,7 +2321,10 @@ test('desktop compact chrome preserves long titles, action order, editing and re
                     } else {
                         expect(b.y).toBeGreaterThan(a.y + a.height / 2);
                     }
-                    await expect(page.locator('.editor-footer')).toContainText('Esc to toolbar');
+                    await expect(page.locator('.editor-footer')).not.toContainText(
+                        'Esc to toolbar',
+                    );
+                    await expect(editor).toHaveAttribute('aria-keyshortcuts', 'Escape');
                     await expect(
                         page.getByRole('button', { name: 'Heading style', exact: true }),
                     ).toBeVisible();
@@ -2288,6 +2333,61 @@ test('desktop compact chrome preserves long titles, action order, editing and re
             }
         }
         await page.setViewportSize({ width: 1280, height: 900 });
+        const toolbar = page.getByRole('group', { name: 'Document formatting controls' });
+        const bold = toolbar.getByRole('button', { name: /^Bold/ });
+        const originalButtons = await toolbar.locator('button').count();
+        const contentBeforeDisplay = await editor.innerHTML();
+        const selectDisplay = async (label) => {
+            await actions.click();
+            await page.getByRole('menuitem', { name: 'Desktop toolbar display' }).click();
+            await page.getByRole('menuitemradio', { name: label, exact: true }).click();
+        };
+        await selectDisplay('Icon and text');
+        await expect(bold.locator('svg')).toBeVisible();
+        await expect
+            .poll(() => bold.evaluate((el) => getComputedStyle(el, '::after').content))
+            .toBe('"Bold"');
+        await selectDisplay('Text only');
+        await expect(bold.locator('svg')).toBeHidden();
+        await expect
+            .poll(() => bold.evaluate((el) => getComputedStyle(el, '::after').content))
+            .toBe('"Bold"');
+        expect(await toolbar.locator('button').count()).toBe(originalButtons);
+        expect(await editor.innerHTML()).toBe(contentBeforeDisplay);
+        expect(
+            await page.evaluate(() => localStorage.getItem('collab_docs_editor_toolbar_display')),
+        ).toBe('text');
+        // Text presentation must still invoke the genuine Quill formatting command.
+        await editor.press('Control+End');
+        await editor.press('Shift+Home');
+        await bold.click();
+        await expect(editor.locator('strong')).toHaveText(
+            'Actual edit remains shared under compact chrome.',
+        );
+        await bold.click();
+        await expect(editor.locator('strong')).toHaveCount(0);
+        expect(await editor.innerHTML()).toBe(contentBeforeDisplay);
+        for (const width of [1280, 1024, 768, 641]) {
+            await page.setViewportSize({ width, height: 900 });
+            expect(
+                await toolbar.locator('button, .ql-picker-label').evaluateAll(
+                    (items) =>
+                        items.filter((item) => {
+                            const r = item.getBoundingClientRect();
+                            return r.width && (r.left < -1 || r.right > innerWidth + 1);
+                        }).length,
+                ),
+            ).toBe(0);
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(bold.locator('svg')).toBeVisible();
+        expect((await bold.boundingBox()).width).toBeGreaterThanOrEqual(44);
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await selectDisplay('Icon only');
+        await expect(bold.locator('svg')).toBeVisible();
+        await expect
+            .poll(() => bold.evaluate((el) => getComputedStyle(el, '::after').content))
+            .toBe('none');
         await share.focus();
         await page.keyboard.press('Tab');
         await expect(outline).toBeFocused();

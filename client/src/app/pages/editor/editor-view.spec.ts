@@ -6,6 +6,7 @@ import {
     DocumentOutline,
     documentWordCount,
     labelFormattingControls,
+    parseToolbarDisplay,
     resolveSelection,
 } from './editor-view';
 
@@ -48,7 +49,10 @@ describe('Document workspace view helpers', () => {
             <span class="ql-formats"><button class="ql-list" value="bullet"></button><button class="ql-list" value="ordered"></button></span>
             <span class="ql-picker ql-header"><span class="ql-picker-label"></span>
             <span class="ql-picker-options"><span class="ql-picker-item" data-value="1"></span>
-            <span class="ql-picker-item"></span></span></span>
+            <span class="ql-picker-item ql-selected"></span></span></span>
+            <span class="ql-picker ql-size"><span class="ql-picker-label"></span>
+            <span class="ql-picker-options"><span class="ql-picker-item ql-selected"></span>
+            <span class="ql-picker-item" data-value="large"></span></span></span>
             <span class="ql-formats"><span class="ql-picker ql-color"><span class="ql-picker-label"></span>
             <span class="ql-picker-options"><span class="ql-picker-item" data-value="#ff0000"></span></span></span></span>`;
         const remove = labelFormattingControls(toolbar);
@@ -81,6 +85,25 @@ describe('Document workspace view helpers', () => {
         expect(toolbar.querySelector('.ql-list')?.getAttribute('aria-label')).toBe('Bulleted list');
         const picker = toolbar.querySelector<HTMLElement>('.ql-header .ql-picker-label')!;
         expect(picker.getAttribute('aria-label')).toBe('Heading style');
+        expect(picker.dataset['label']).toBe('Body text');
+        expect(toolbar.querySelector('.ql-header .ql-selected')?.getAttribute('data-label')).toBe(
+            'Body text',
+        );
+        expect(toolbar.querySelector('.ql-size .ql-picker-label')?.getAttribute('data-label')).toBe(
+            'Default size',
+        );
+        expect(toolbar.querySelector('.ql-size .ql-selected')?.getAttribute('aria-label')).toBe(
+            'Default size',
+        );
+        expect(
+            toolbar.querySelector('.ql-size [data-value="large"]')?.getAttribute('data-value'),
+        ).toBe('large');
+        expect(toolbar.querySelector('.ql-bold')?.getAttribute('data-toolbar-label')).toBe('Bold');
+        expect(parseToolbarDisplay('both')).toBe('both');
+        expect(parseToolbarDisplay('text')).toBe('text');
+        expect(parseToolbarDisplay('icons')).toBe('icons');
+        expect(parseToolbarDisplay('invalid')).toBe('icons');
+        expect(parseToolbarDisplay(null)).toBe('icons');
         expect(toolbar.querySelector('[data-value="1"]')?.getAttribute('aria-label')).toBe(
             'Heading 1',
         );

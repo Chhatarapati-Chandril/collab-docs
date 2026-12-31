@@ -274,8 +274,7 @@
     padding-inline: 6px;
 }
 
-.continuous-note,
-.editor-keyboard-hint {
+.continuous-note {
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.72rem;
     white-space: nowrap;
@@ -361,8 +360,8 @@
     min-width: 0;
     overflow: hidden;
     &.wide-canvas {
+        // Display width is the only difference between Paper and Wide.
         --paper-width: 1200px;
-        --paper-padding-x: clamp(24px, 5vw, 64px);
     }
 }
 
@@ -576,6 +575,17 @@
     display: none !important;
 }
 
+// Pointer-focused editable text already has its caret. Keep an explicit
+// focus cue for keyboard navigation on either document surface.
+:host ::ng-deep .quill-container :is(.ql-container.ql-snow, .ql-editor) {
+    &:focus-visible:not(.cdk-mouse-focused, .cdk-touch-focused) {
+        @include ui.focus-ring(-2px);
+    }
+    &:is(.cdk-mouse-focused, .cdk-touch-focused) {
+        outline: none;
+    }
+}
+
 // One actual scroll surface. The editable element grows as a single document
 // so Y.Text offsets, cursor awareness, IME and selections do not change.
 :host ::ng-deep .quill-container .ql-container.ql-snow {
@@ -591,10 +601,6 @@
     background: var(--mat-sys-surface-container);
     scrollbar-width: thin;
     scrollbar-color: var(--mat-sys-outline-variant) transparent;
-    &:focus-visible {
-        outline: 2px solid var(--cd-ui-focus);
-        outline-offset: -2px;
-    }
 }
 
 :host ::ng-deep .quill-container .ql-editor {
@@ -618,11 +624,6 @@
         Arial,
         system-ui,
         sans-serif;
-
-    &:focus-visible {
-        outline: 2px solid var(--cd-ui-focus);
-        outline-offset: -2px;
-    }
 
     &.ql-blank::before {
         left: var(--paper-padding-x);
@@ -814,9 +815,6 @@
     .view-switch button {
         padding-inline: 8px;
     }
-    .editor-keyboard-hint {
-        display: none;
-    }
     .editor-workspace {
         flex-direction: column;
     }
@@ -837,9 +835,6 @@
             font-size: 1.3rem;
         }
     }
-    .wide-canvas {
-        --paper-padding-x: clamp(16px, 5vw, 24px);
-    }
     .editor-footer {
         padding: 4px 8px;
     }
@@ -848,8 +843,7 @@
     }
 }
 
-// Preserve the established laptop-wide workspace as an optional local view.
-// Paper remains the default and mobile reflows both views.
+// Preserve the established compact header on desktop for either canvas width.
 @media (min-width: 801px) {
     .editor-toolbar-row {
         min-height: 56px;
@@ -861,34 +855,13 @@
     .doc-title {
         font-weight: 400;
     }
-    .editor-workspace.wide-canvas {
-        --paper-padding-x: 72px;
-        --paper-padding-y: 32px;
-        --canvas-gap: 12px;
-    }
-    :host ::ng-deep .wide-canvas .ql-toolbar.ql-snow {
-        width: min(1200px, calc(100% - 24px));
-        align-self: center;
-        border: 1px solid var(--mat-sys-outline-variant);
-        border-radius: 10px 10px 0 0;
-        background: var(--mat-sys-surface-container);
-    }
-    :host ::ng-deep .wide-canvas .ql-container.ql-snow {
-        background: var(--mat-sys-surface);
-    }
-    :host ::ng-deep .wide-canvas .ql-editor {
-        margin-top: 0;
-        min-height: max(100%, 32rem);
-        border-top: 0;
-        border-radius: 0 0 10px 10px;
-    }
 }
 
 // Generated Quill controls use its real built-in font/size attributors;
 // selection, persistence and undo remain the editor engine's responsibility.
 :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
     .ql-size {
-        width: 78px;
+        width: 106px;
     }
 }
 @media (min-width: 801px) {
@@ -903,6 +876,31 @@
         }
     }
 }
+// Same native buttons, locally adjustable desktop label presentation.
+// Value pickers preserve their live value/indicator and mobile stays compact.
+@media (min-width: 641px) {
+    :host ::ng-deep .ql-toolbar[data-display]:not([data-display='icons']) {
+        .ql-formats {
+            flex-wrap: wrap;
+            max-width: 100%;
+        }
+        button[data-toolbar-label] {
+            width: auto;
+            min-width: var(--cd-ui-icon-face);
+            gap: var(--cd-ui-space-1);
+            padding-inline: var(--cd-ui-space-2);
+            white-space: nowrap;
+            &::after {
+                content: attr(data-toolbar-label);
+                font: var(--cd-ui-label);
+            }
+        }
+    }
+    :host ::ng-deep .ql-toolbar[data-display='text'] button svg {
+        display: none;
+    }
+}
+
 @media (max-width: 640px) {
     :host ::ng-deep .quill-container .ql-toolbar.ql-snow {
         .ql-picker {

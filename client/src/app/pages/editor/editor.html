@@ -149,6 +149,38 @@
                             isDownloadingPdf() ? 'Downloading PDF…' : 'Download as PDF'
                         }}</span>
                     </button>
+                    @if (canEdit()) {
+                        <button mat-menu-item [matMenuTriggerFor]="toolbarDisplayMenu">
+                            <svg lucidePanelTop class="menu-icon" [size]="18" aria-hidden="true" />
+                            <span>Desktop toolbar display</span>
+                        </button>
+                    }
+                </mat-menu>
+                <mat-menu
+                    #toolbarDisplayMenu="matMenu"
+                    class="cd-ui-menu"
+                    aria-label="Desktop toolbar display"
+                >
+                    @for (option of toolbarDisplayOptions; track option.value) {
+                        <button
+                            mat-menu-item
+                            role="menuitemradio"
+                            [attr.aria-checked]="toolbarDisplay() === option.value"
+                            [class.selected]="toolbarDisplay() === option.value"
+                            (click)="setToolbarDisplay(option.value)"
+                        >
+                            <svg
+                                lucideCheck
+                                class="menu-icon"
+                                [size]="18"
+                                aria-hidden="true"
+                                [style.visibility]="
+                                    toolbarDisplay() === option.value ? 'visible' : 'hidden'
+                                "
+                            />
+                            <span>{{ option.label }}</span>
+                        </button>
+                    }
                 </mat-menu>
                 <button
                     mat-icon-button
@@ -237,7 +269,7 @@
                     aria-controls="document-outline"
                     [class.selected]="outlineOpen()"
                     (click)="toggleOutline()"
-                    title="Document outline"
+                    title="Document outline (Escape from the document)"
                 >
                     <svg lucideList [size]="18" aria-hidden="true" />
                     <span>Outline</span>
@@ -366,7 +398,6 @@
             @if (pendingChanges()) {
                 <span class="pending-notice">Edits waiting for the live session</span>
             }
-            <span class="editor-keyboard-hint">Esc to toolbar</span>
             <span class="footer-note">Continuous canvas • no fixed page breaks</span>
         </footer>
 
