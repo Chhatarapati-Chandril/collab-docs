@@ -2,6 +2,9 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconButton } from '@angular/material/button';
+import { MatTooltip } from '@angular/material/tooltip';
+import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Auth } from '../../core/services/auth';
@@ -100,6 +103,16 @@ describe('Workspace navigation contracts', () => {
         expect(
             host.querySelector('a[aria-label^="Notifications"]')?.getAttribute('aria-label'),
         ).toBe('Notifications, 3 unread');
+    });
+
+    it('uses one press treatment and matching hover tooltips for header icons', () => {
+        fixture.detectChanges();
+        const bell = fixture.debugElement.query(By.css('.notification-link'));
+        const profile = fixture.debugElement.query(By.css('button[aria-label="Account menu"]'));
+        expect(bell.injector.get(MatIconButton).disableRipple).toBe(true);
+        expect(profile.injector.get(MatIconButton).disableRipple).toBe(true);
+        expect(bell.injector.get(MatTooltip).message).toBe('Notifications');
+        expect(profile.injector.get(MatTooltip).message).toBe('Profile');
     });
 
     it('does not preload notifications without an authenticated identity', () => {

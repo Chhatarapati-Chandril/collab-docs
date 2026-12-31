@@ -4016,3 +4016,44 @@ test('home and notification loading and failure feedback use neutral colors in b
         }
     }
 });
+
+test('header icons and editor connection share prompt accessible tooltips without ripple', async ({ browser }) => {
+    const context = await isolated(browser);
+    try {
+        await signIn(context, 'browser-owner-fixture');
+        const page = await dashboard(context);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const bell = page.locator('a.notification-link');
+        await bell.hover();
+        await expect(page.getByRole('tooltip').filter({ hasText: 'Notifications' })).toBeVisible({ timeout: 1200 });
+        await page.mouse.down();
+        await expect(bell.locator('.mat-ripple-element')).toHaveCount(0);
+        await page.mouse.up();
+        await expect(page).toHaveURL(/\/notifications(?:[?#].*)?$/);
+
+        const profile = page.getByRole('button', { name: 'Account menu' });
+        await profile.hover();
+        await expect(page.getByRole('tooltip').filter({ hasText: 'Profile' })).toBeVisible({ timeout: 1200 });
+        await page.mouse.down();
+        await expect(profile.locator('.mat-ripple-element')).toHaveCount(0);
+        await page.mouse.up();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(profile).toBeFocused();
+
+        await page.goto(FRONT + '/home');
+        const { editor } = await createBlank(page, 'Connection tooltip fixture');
+        await expect(editor).toBeVisible();
+        const connection = page.locator('.connection-indicator.status-connected');
+        await expect(connection).toBeVisible();
+        await connection.hover();
+        const message = 'Live collaboration connected. This does not confirm that edits are saved.';
+        await expect(page.getByRole('tooltip').filter({ hasText: message })).toBeVisible({ timeout: 1200 });
+        await page.mouse.move(0, 0);
+        await connection.focus();
+        await expect(connection).toBeFocused();
+        await expect(connection).toHaveAttribute('aria-describedby', /\S+/);
+    } finally {
+        await context.close();
+    }
+});

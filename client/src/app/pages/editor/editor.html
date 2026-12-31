@@ -59,11 +59,9 @@
                             connectionStatus() === 'connected' && !pendingChanges()
                         "
                         role="status"
-                        [attr.title]="
-                            connectionStatus() === 'connected' && !pendingChanges()
-                                ? 'Live collaboration connection; not a durable save confirmation'
-                                : connectionLabel()
-                        "
+                        tabindex="0"
+                        [matTooltip]="connectionTooltip()"
+                        [matTooltipShowDelay]="0"
                     >
                         <span class="status-dot" aria-hidden="true"></span>
                         <span

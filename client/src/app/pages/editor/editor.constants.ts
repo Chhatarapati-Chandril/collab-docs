@@ -12,6 +12,22 @@ export const EDITOR_CONSTANTS = {
     pdfSuccess: 'PDF downloaded successfully',
     pdfError: 'Failed to generate PDF',
     pdfMarginPt: [40, 40, 40, 40], // top, right, bottom, left
+    connection: {
+        live: {
+            label: 'Live',
+            description:
+                'Live collaboration connected. This does not confirm that edits are saved.',
+        },
+        sending: { label: 'Sending edits', description: 'Sending edits to collaborators.' },
+        connecting: {
+            label: 'Connecting',
+            description: 'Connecting to the live collaboration session.',
+        },
+        offline: {
+            label: 'Offline',
+            description: 'Not connected to the live collaboration session.',
+        },
+    },
     leaveWaitMs: 6000,
     leavePendingError: 'Your latest edits are still sending. Stay in the editor and try again.',
 } as const;

@@ -81,6 +81,9 @@
     color: var(--cd-ui-muted);
     font: 500 0.75rem/1.2 var(--cd-ui-font);
     white-space: nowrap;
+    &:focus-visible {
+        @include ui.focus-ring;
+    }
     .status-dot {
         margin: 0;
     }

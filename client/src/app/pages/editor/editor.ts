@@ -32,6 +32,7 @@ import {
 
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { StableMenuFocus } from '../../shared/directives/stable-menu-focus';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -98,6 +99,7 @@ Quill.register('modules/cursors', QuillCursors);
         LucideX,
         MatButtonModule,
         MatMenuModule,
+        MatTooltipModule,
         StableMenuFocus,
         MatChipsModule,
         MatProgressSpinnerModule,
@@ -146,15 +148,17 @@ export class Editor implements OnInit, OnDestroy {
     readonly wordCount = computed(() => documentWordCount(this.documentContent()));
     readonly pendingChanges = this.collabService.hasPendingChanges;
     readonly leavingEditor = signal(false);
-    readonly connectionLabel = computed(() =>
+    readonly connectionFeedback = computed(() =>
         this.connectionStatus() === 'connected'
             ? this.pendingChanges()
-                ? 'Sending edits'
-                : 'Live'
+                ? EDITOR_CONSTANTS.connection.sending
+                : EDITOR_CONSTANTS.connection.live
             : this.connectionStatus() === 'connecting'
-              ? 'Connecting'
-              : 'Offline',
+              ? EDITOR_CONSTANTS.connection.connecting
+              : EDITOR_CONSTANTS.connection.offline,
     );
+    readonly connectionLabel = computed(() => this.connectionFeedback().label);
+    readonly connectionTooltip = computed(() => this.connectionFeedback().description);
 
     readonly isAiSidebarOpen = signal(false);
     readonly selectedText = signal('');
