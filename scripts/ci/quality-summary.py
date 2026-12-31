@@ -74,7 +74,7 @@ def validate_suite(name, observed, expected):
                    f"{name}: malformed test identities")
     verify.compare_tests(tests, expected["tests"], name)
     if name == "browser":
-        verify.require(set(observed) == {"tests"} and set(tests) == browser.EXPECTED,
+        verify.require(set(observed) == {"tests"},
                        "Unexpected browser summary")
         return
     coverage = observed["coverage"]
@@ -182,9 +182,8 @@ def collect(stage):
     if stage == "postgres":
         suites = verify.observe_pg()
     elif stage == "browser":
-        count = browser.validate(verify.read_json(REPORTS / "browser" / "results.json"))
-        verify.require(count == len(browser.EXPECTED), "Browser test count mismatch")
-        suites = {"browser": {"tests": sorted(browser.EXPECTED)}}
+        tests = browser.validated_workflows(verify.read_json(REPORTS / "browser" / "results.json"))
+        suites = {"browser": {"tests": tests}}
     else:
         suites = {stage: verify.observe(stage)}
     receipt = build_receipt(commit) if stage in BUILD_STAGES else None

@@ -22,6 +22,30 @@ class BrowserReportTests(unittest.TestCase):
     def test_complete_manifest_passes(self):
         self.assertEqual(reporter.validate(self.report), len(reporter.EXPECTED))
 
+    def test_additional_passing_workflow_is_allowed(self):
+        extra = copy.deepcopy(self.report["suites"][0]["specs"][0])
+        extra["title"] = "additional ordinary workflow"
+        self.report["suites"][0]["specs"].append(extra)
+        self.assertEqual(reporter.validate(self.report), len(reporter.EXPECTED) + 1)
+        self.assertEqual(reporter.validated_workflows(self.report), sorted(reporter.EXPECTED | {extra["title"]}))
+
+    def test_additional_unpassed_workflow_is_rejected(self):
+        for outcome in ("skipped", "failed", "timedOut"):
+            report = copy.deepcopy(self.report)
+            extra = copy.deepcopy(report["suites"][0]["specs"][0])
+            extra["title"] = "additional ordinary workflow"
+            extra["tests"][0]["results"][0]["status"] = outcome
+            report["suites"][0]["specs"].append(extra)
+            with self.assertRaises(ValueError):
+                reporter.validate(report)
+        report = copy.deepcopy(self.report)
+        extra = copy.deepcopy(report["suites"][0]["specs"][0])
+        extra["title"] = "additional ordinary workflow"
+        extra["tests"][0]["results"].append({"status": "passed"})
+        report["suites"][0]["specs"].append(extra)
+        with self.assertRaises(ValueError):
+            reporter.validate(report)
+
     def test_missing_or_duplicate_workflow_rejected(self):
         specs = self.report["suites"][0]["specs"]
         missing = copy.deepcopy(self.report)

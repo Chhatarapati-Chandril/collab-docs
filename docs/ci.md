@@ -53,14 +53,17 @@ release revision, required product test identities, every measured source
 file, and minimum measured ratios. Every test must pass: missing reports,
 empty suites, skipped/todo/cancelled cases, missing named tests, duplicate test
 identities, and coverage regression fail validation. New tests are welcome.
-The live [Actions quality summary](../.github/workflows) reports the exact product total for each commit; the browser manifest and suite baselines are enforced independently. The Python report validators have 19 additional
+The live [Actions quality summary](../.github/workflows) reports the exact product total for each commit; the browser manifest and suite baselines are enforced independently. The Python report validators have 22 additional
 infrastructure checks (eight prior, seven same-run dashboard integrity checks,
-and four explicit native branch-floor controls). They are not product tests.
+four explicit native branch-floor controls, and three additive-browser-workflow/report checks).
+They are not product tests.
 
 Backend product-suite coverage floors were measured after test expansions based on
 release `87c9e9bf`, using Node 24.24.0 and real PostgreSQL 17.12. Backend and
-maintenance-expanded frontend reports were repeated twice; browser journeys have an exact scenario
-manifest rather than source coverage. The three unexecuted compiled spec files
+maintenance-expanded frontend reports were repeated twice; browser journeys have a required scenario
+manifest rather than source coverage. Additional browser journeys run automatically and must pass
+once without retries, skips or duplicate identities; ordinary additions do not require a manifest edit.
+Only changes to the required core workflow identities need an explicit manifest update. The three unexecuted compiled spec files
 are now excluded from the backend production build. Original runtime coverage
 was 78.72% integration and 58.72% durability lines after accounting for that
 denominator; durability increase reflects artifact hygiene, not new behavior:
