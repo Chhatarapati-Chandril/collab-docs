@@ -17,7 +17,7 @@ const questions = [
     },
     {
         title: 'Can AI help me draft or revise?',
-        answer: 'The signed-in workspace includes a Gemini writing assistant for drafting, rewriting and summarising. Requests can include your document context, so avoid sharing sensitive information with the assistant.',
+        answer: 'The signed-in workspace includes the Collab AI writing assistant for drafting, rewriting and summarising. Requests can include your document context, so avoid sharing sensitive information with the assistant.',
     },
 ] as const;
 

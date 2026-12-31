@@ -131,6 +131,12 @@ $editorial-light-focus: #4c4946;
     // The editor does not inherit the workspace's surface palette.
     html:has(app-home, app-notifications, app-profile, app-gemini-workspace):not(:has(app-editor)) {
         @include editorial-workspace;
+    }
+
+    // The dedicated AI desk deliberately shares the base neutral light palette
+    // of the floating editor assistant. Keep the warmer paper treatment on
+    // the other editorial workspaces only, including their Material overlays.
+    html:has(app-home, app-notifications, app-profile):not(:has(app-editor, app-gemini-workspace)) {
         &[data-theme='light'] {
             @include editorial-light;
         }

@@ -1,3 +1,5 @@
+import { COLLAB_AI_NAME } from '../constants/collab-ai-brand';
+
 /**
  * CollabDocs Markdown to Sanitized HTML Converter
  *
@@ -445,7 +447,7 @@ export function sanitizeAiErrorMessage(rawMsg?: string | null): string {
         lower.includes('spikes in demand') ||
         lower.includes('temporarily unavailable')
     ) {
-        return 'Gemini is currently experiencing high demand. Please try again in a few moments.';
+        return `${COLLAB_AI_NAME} is currently experiencing high demand. Please try again in a few moments.`;
     }
 
     if (
@@ -454,7 +456,7 @@ export function sanitizeAiErrorMessage(rawMsg?: string | null): string {
         lower.includes('resource_exhausted') ||
         lower.includes('rate limit')
     ) {
-        return 'Gemini AI rate limit reached. Please wait a moment before trying again.';
+        return `${COLLAB_AI_NAME} rate limit reached. Please wait a moment before trying again.`;
     }
 
     if (lower.includes('safety') || lower.includes('blocked') || lower.includes('policy')) {
@@ -472,7 +474,7 @@ export function sanitizeAiErrorMessage(rawMsg?: string | null): string {
         .trim();
 
     if (cleaned.startsWith('got status:')) {
-        return 'Gemini is temporarily unavailable. Please try again shortly.';
+        return `${COLLAB_AI_NAME} is temporarily unavailable. Please try again shortly.`;
     }
 
     return cleaned || 'Failed to generate response. Please try again.';

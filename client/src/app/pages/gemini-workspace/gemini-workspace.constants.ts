@@ -1,7 +1,11 @@
 import { AiActionType, AiTone } from '../../core/models/ai.model';
+import { COLLAB_AI_NAME } from '../../core/constants/collab-ai-brand';
 
 export const GEMINI_WORKSPACE_CONSTANTS = {
-    title: 'Gemini Workspace',
+    title: `${COLLAB_AI_NAME} workspace`,
+    brandName: COLLAB_AI_NAME,
+    promptLabel: `Message ${COLLAB_AI_NAME}`,
+    editableHint: `${COLLAB_AI_NAME} won’t change your document unless you append a reply.`,
     promptPlaceholder: 'Ask about your document…',
     suggestedStarters: [
         {

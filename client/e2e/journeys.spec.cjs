@@ -803,7 +803,7 @@ test('deleting a linked document closes an active drafting desk and removes its 
         const { id } = await createBlank(desk, title);
         await desk.goto(FRONT + '/editor/' + id + '/ai');
         await expect(desk.locator('.status-connected')).toContainText('Live');
-        const prompt = desk.getByRole('textbox', { name: 'Message Gemini' });
+        const prompt = desk.getByRole('textbox', { name: 'Message Collab AI' });
         await prompt.fill('desk stop fixture');
         await prompt.press('Control+Enter');
         await expect(desk.locator('article.model')).toContainText('Opening paragraph');
@@ -883,7 +883,7 @@ test('drafting desk exposes source context, recovers a failed reply and stops a 
             await tone.press('Escape');
         }
         await expect(tools).not.toHaveAttribute('aria-expanded', 'true');
-        const prompt = page.getByRole('textbox', { name: 'Message Gemini' });
+        const prompt = page.getByRole('textbox', { name: 'Message Collab AI' });
         await prompt.fill('desk retry fixture');
         await prompt.press('Control+Enter');
         const first = page.locator('article.model').first();
@@ -1595,8 +1595,8 @@ test('editor canvas fits narrow screens and outline navigation never writes shar
             await more.click();
             await expect(more).toHaveAttribute('aria-expanded', 'false');
             expect(await page.locator('.editor-page').evaluate((el) => el.scrollWidth)).toBe(width);
-            await page.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
-            const assistant = page.getByRole('region', { name: 'Floating Gemini AI Assistant' });
+            await page.getByRole('button', { name: 'Toggle Collab AI Assistant' }).click();
+            const assistant = page.getByRole('region', { name: 'Floating Collab AI Assistant' });
             await expect(assistant).toBeVisible();
             for (const name of ['Close', 'Maximize or Restore', 'Send message']) {
                 const rect = await assistant
@@ -1692,14 +1692,15 @@ test('assistant replacement follows concurrent prefix edits and rejects a modifi
         await expect(editorB).toHaveText('Original text');
         await editorA.press('Control+Home');
         for (let i = 0; i < 8; i++) await a.keyboard.press('Shift+ArrowRight');
-        await a.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
-        const assistant = a.getByRole('region', { name: 'Floating Gemini AI Assistant' });
+        await a.getByRole('button', { name: 'Toggle Collab AI Assistant' }).click();
+        const assistant = a.getByRole('region', { name: 'Floating Collab AI Assistant' });
         await assistant.locator('.chat-textarea').fill('workspace fixture first');
         await assistant.getByRole('button', { name: 'Send message' }).click();
         const response = assistant
             .locator('.message-wrapper')
             .filter({ hasText: 'Workspace first draft' });
         await expect(response.getByRole('button', { name: 'Replace', exact: true })).toBeVisible();
+        await expect(assistant.locator('.welcome-message')).toHaveCount(0);
         await editorB.press('Control+Home');
         await b.keyboard.insertText('Peer ');
         await expect(editorA).toHaveText('Peer Original text');
@@ -1711,6 +1712,7 @@ test('assistant replacement follows concurrent prefix edits and rejects a modifi
         await editorA.press('Control+Home');
         for (let i = 0; i < 4; i++) await a.keyboard.press('Shift+ArrowRight');
         await expect(response.getByRole('button', { name: 'Replace', exact: true })).toBeVisible();
+        await expect(assistant.locator('.welcome-message')).toHaveCount(0);
         await editorB.press('Control+Home');
         await b.keyboard.press('ArrowRight');
         await b.keyboard.insertText('X');
@@ -2140,8 +2142,8 @@ test('touch formatting and scroll work in compact view and assistant stays reach
             [page, 390, 410],
         ]) {
             await p.setViewportSize({ width, height });
-            await p.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
-            const assistant = p.getByRole('region', { name: 'Floating Gemini AI Assistant' });
+            await p.getByRole('button', { name: 'Toggle Collab AI Assistant' }).click();
+            const assistant = p.getByRole('region', { name: 'Floating Collab AI Assistant' });
             await expect(assistant).toBeVisible();
             for (const label of ['Close', 'Maximize or Restore', 'Send message']) {
                 const r = await assistant
@@ -2204,7 +2206,7 @@ test('desktop compact chrome preserves long titles, action order, editing and re
         for (const name of [
             'Back to documents',
             'Document actions',
-            'Toggle Gemini AI Assistant',
+            'Toggle Collab AI Assistant',
             'Share',
             'Document outline',
             'Undo your last edit',
@@ -2398,9 +2400,9 @@ test('desktop compact chrome preserves long titles, action order, editing and re
         await expect(page.locator('.doc-title-input')).toHaveValue(title);
         await page.locator('.doc-title-input').press('Escape');
         await expect(titleButton).toHaveText(title);
-        await page.getByRole('button', { name: 'Toggle Gemini AI Assistant' }).click();
+        await page.getByRole('button', { name: 'Toggle Collab AI Assistant' }).click();
         await expect(
-            page.getByRole('region', { name: 'Floating Gemini AI Assistant' }),
+            page.getByRole('region', { name: 'Floating Collab AI Assistant' }),
         ).toBeVisible();
         await page.getByRole('button', { name: 'Close', exact: true }).click();
         await expect
@@ -2784,7 +2786,7 @@ test('desktop chapters follow native wheel and anchor navigation without trappin
             await expect(entries.nth(1)).not.toHaveAttribute('open', '');
             await entries.nth(3).locator('summary').press('Enter');
             await expect(entries.nth(3)).toHaveAttribute('open', '');
-            await expect(entries.nth(3).locator('.answer')).toContainText('Gemini');
+            await expect(entries.nth(3).locator('.answer')).toContainText('Collab AI');
             // Even the longest answer fits a normal desktop chapter.
             expect(
                 await questions.evaluate((el) => el.getBoundingClientRect().height),
@@ -4162,5 +4164,123 @@ test('header icons and editor connection share prompt accessible tooltips withou
         await expect(connection).toHaveAccessibleDescription(message);
     } finally {
         await context.close();
+    }
+});
+
+test('Collab AI stays neutral and keyboard reachable from the floating dock to the drafting desk', async ({
+    browser,
+}, testInfo) => {
+    const owner = await isolated(browser, { colorScheme: 'light', reducedMotion: 'reduce' });
+    try {
+        await signIn(owner, 'browser-owner-fixture');
+        const page = await dashboard(owner);
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const { editor, id } = await createBlank(page, 'Assistant visual review');
+        await editor.pressSequentially('A synthetic document for reviewing the writing assistant.');
+        await expect
+            .poll(() => persistedText(id), { timeout: 20000 })
+            .toContain('synthetic document');
+        await page.getByRole('button', { name: 'Toggle Collab AI Assistant' }).click();
+        const assistant = page.getByRole('region', { name: 'Floating Collab AI Assistant' });
+        const capture = async (tab, name) => {
+            if (process.env.COLLAB_AI_CAPTURE === '1') {
+                await expect(tab.locator('app-splash-screen')).toHaveCount(0);
+                await tab.screenshot({
+                    path: testInfo.outputPath(name + '.png'),
+                    animations: 'disabled',
+                });
+            }
+        };
+        // Compare actual computed material to the established component's
+        // semantic theme token, not a screenshot pixel or duplicated colour.
+        async function neutralSurface(locator, token, tolerance = 6) {
+            const colors = await locator.evaluate((el, cssToken) => {
+                const style = getComputedStyle(el);
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = 1;
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                const sample = (color) => {
+                    ctx.clearRect(0, 0, 1, 1);
+                    ctx.fillStyle = color;
+                    ctx.fillRect(0, 0, 1, 1);
+                    return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+                };
+                return {
+                    actual: sample(style.backgroundColor),
+                    expected: sample(style.getPropertyValue(cssToken).trim()),
+                };
+            }, token);
+            expect(colors.actual).toEqual(colors.expected);
+            expect(Math.max(...colors.actual) - Math.min(...colors.actual)).toBeLessThanOrEqual(
+                tolerance,
+            );
+        }
+        await expect(assistant).toBeVisible();
+        await expect(assistant.locator('.brand-title')).toHaveText('Collab AI');
+        await expect(assistant.locator('.window-header mat-icon')).toHaveCount(0);
+        await expect(assistant.locator('.window-header svg')).toHaveCount(6);
+        await neutralSurface(assistant, '--cd-ui-surface');
+        await neutralSurface(assistant.locator('.input-row'), '--cd-ui-surface');
+        await capture(page, 'collab-ai-floating-light');
+        const prompt = assistant.getByRole('textbox', { name: 'Message Collab AI' });
+        await prompt.fill('Keep this unsent draft');
+        await assistant.getByRole('button', { name: 'Minimize', exact: true }).click();
+        const restore = page.getByRole('button', { name: 'Restore Collab AI Assistant' });
+        await expect(restore).toBeFocused();
+        const dock = page.locator('.gemini-minimized-pill');
+        await neutralSurface(dock, '--cd-ui-surface');
+        for (const control of [restore, dock.getByRole('button', { name: 'Close Assistant' })]) {
+            const size = await control.boundingBox();
+            expect(size.width).toBeGreaterThanOrEqual(44);
+            expect(size.height).toBeGreaterThanOrEqual(44);
+        }
+        await capture(page, 'collab-ai-docked-light');
+        await page.keyboard.press('Enter');
+        await expect(
+            assistant.getByRole('button', { name: 'Minimize', exact: true }),
+        ).toBeFocused();
+        await expect(prompt).toHaveValue('Keep this unsent draft');
+        for (const [width, height] of [
+            [390, 844],
+            [320, 568],
+            [568, 320],
+        ]) {
+            await page.setViewportSize({ width, height });
+            for (const name of ['Close', 'Minimize', 'Open in Full Screen', 'Send message']) {
+                const control = assistant.getByRole('button', { name, exact: true });
+                const size = await control.boundingBox();
+                expect(size.x).toBeGreaterThanOrEqual(0);
+                expect(size.y).toBeGreaterThanOrEqual(0);
+                expect(size.x + size.width).toBeLessThanOrEqual(width + 1);
+                expect(size.y + size.height).toBeLessThanOrEqual(height + 1);
+                expect(size.width).toBeGreaterThanOrEqual(44);
+                expect(size.height).toBeGreaterThanOrEqual(44);
+            }
+        }
+        await page.setViewportSize({ width: 390, height: 844 });
+        await capture(page, 'collab-ai-floating-mobile');
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await expect
+            .poll(() => assistant.evaluate((el) => getComputedStyle(el).backgroundColor))
+            .not.toBe('rgb(255, 255, 255)');
+        await neutralSurface(assistant, '--cd-ui-surface', 1);
+        await capture(page, 'collab-ai-floating-dark');
+        await page.emulateMedia({ colorScheme: 'light' });
+        const opened = owner.waitForEvent('page');
+        await assistant.getByRole('button', { name: 'Open in Full Screen' }).click();
+        const desk = await opened;
+        await expect(desk).toHaveURL(FRONT + '/documents/' + id + '/ai');
+        await expect(desk.getByRole('region', { name: 'Collab AI workspace' })).toBeVisible();
+        await expect(desk.getByRole('textbox', { name: 'Message Collab AI' })).toBeVisible();
+        await neutralSurface(desk.locator('app-gemini-workspace'), '--cd-ui-surface');
+        await neutralSurface(desk.locator('.source'), '--cd-ui-canvas');
+        await capture(desk, 'collab-ai-drafting-desk-light');
+        await desk.close();
+        await assistant.getByRole('button', { name: 'Minimize', exact: true }).click();
+        await dock.getByRole('button', { name: 'Close Assistant' }).click();
+        await expect(dock).toHaveCount(0);
+    } finally {
+        await owner.close();
     }
 });
