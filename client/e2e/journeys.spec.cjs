@@ -3888,3 +3888,38 @@ test('profile keyboard editing retains validation, acknowledged identity and foc
         await context.close();
     }
 });
+
+test('sign-out protects the workspace with an accessible progress cover until the request settles', async ({ browser }) => {
+    const context = await isolated(browser, { reducedMotion: 'reduce' });
+    let releaseRequest;
+    const held = new Promise((resolve) => { releaseRequest = resolve; });
+    let calls = 0;
+    try {
+        await signIn(context, 'browser-owner-fixture');
+        const page = await dashboard(context);
+        await page.route(API + '/auth/logout', async (route) => {
+            calls++;
+            await held;
+            await route.continue();
+        });
+        await page.getByRole('button', { name: 'Account menu' }).click();
+        await page.getByRole('menuitem', { name: 'Sign out' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Sign out', exact: true }).click();
+
+        const cover = page.locator('.progress-cover [role=status]');
+        await expect(cover).toContainText('Signing you out…');
+        await expect(cover).toBeVisible();
+        await expect(page.locator('.app-content')).toHaveAttribute('inert', '');
+        await expect(page.locator('.progress-ring')).toHaveCSS('animation-name', 'none');
+        await expect.poll(() => calls).toBe(1);
+
+        releaseRequest();
+        await expect(page).toHaveURL(/\/login(?:[?#].*)?$/);
+        await expect(cover).toHaveCount(0);
+        await expect(page.locator('.app-content')).not.toHaveAttribute('inert', '');
+        expect(calls).toBe(1);
+    } finally {
+        releaseRequest();
+        await context.close();
+    }
+});

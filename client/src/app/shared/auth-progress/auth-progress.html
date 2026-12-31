@@ -1,0 +1,24 @@
+<div class="progress-cover">
+  <div
+    class="progress-content"
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+  >
+    <app-brand-mark />
+    <span class="progress-ring" [class.slow]="slow()" aria-hidden="true"></span>
+    @if (action() === 'sign-out') {
+    <strong
+      >{{ slow() ? 'Sign-out is taking longer than expected' : 'Signing you
+      out…' }}</strong
+    >
+    <span
+      >{{ slow() ? 'Still waiting for server confirmation' : 'Closing your
+      workspace' }}</span
+    >
+    } @else {
+    <strong>Signing you in…</strong>
+    <span>Opening your workspace</span>
+    }
+  </div>
+</div>

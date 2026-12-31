@@ -1,23 +1,16 @@
 @if (loading()) {
-    <div class="progress-cover">
-        <div class="progress-content" role="status" aria-live="polite">
-            <app-brand-mark />
-            <span class="progress-ring" aria-hidden="true"></span>
-            <strong>Signing you in…</strong>
-            <span>Opening your workspace</span>
-        </div>
-    </div>
+<app-auth-progress />
 } @else {
-    <section class="entry" aria-labelledby="entry-title">
-        <a routerLink="/login" class="back-link" aria-label="CollabDocs home">
-            <span aria-hidden="true">←</span> Back to CollabDocs
-        </a>
-        <div class="entry-content">
-            <app-brand-mark />
-            <h1 id="entry-title">Sign in to CollabDocs</h1>
-            <p>Continue to your documents and collaborative workspace.</p>
-            <div class="entry-action"><ng-content /></div>
-            <p class="entry-note">Sign in securely with your Google account.</p>
-        </div>
-    </section>
+<section class="entry" aria-labelledby="entry-title">
+  <a routerLink="/login" class="back-link" aria-label="CollabDocs home">
+    <span aria-hidden="true">←</span> Back to CollabDocs
+  </a>
+  <div class="entry-content">
+    <app-brand-mark />
+    <h1 id="entry-title">Sign in to CollabDocs</h1>
+    <p>Continue to your documents and collaborative workspace.</p>
+    <div class="entry-action"><ng-content /></div>
+    <p class="entry-note">Sign in securely with your Google account.</p>
+  </div>
+</section>
 }
