@@ -1,5 +1,7 @@
 @use '@angular/material' as mat;
 
+$editorial-light-focus: #843d54;
+
 // CollabDocs authenticated workspace design system.  Tokens are inert until a
 // component opts in; never re-theme the Material editor or canvas globally.
 @mixin light-palette {
@@ -83,7 +85,7 @@
     --cd-ui-accent-ink: #ffffff;
     --cd-ui-selected: #eae7e3;
     --cd-ui-selected-ink: #292725;
-    --cd-ui-focus: #843d54;
+    --cd-ui-focus: #{$editorial-light-focus};
     --cd-ui-hover: #efedea;
     --cd-ui-pressed: #e4e0db;
     --cd-ui-accent-hover: #41403e;
@@ -126,7 +128,7 @@
     }
 
     // Route-scoped at the root so Material overlays inherit the same palette.
-    // No changes to editor or landing even during a route transition.
+    // The editor does not inherit the workspace's surface palette.
     html:has(app-home, app-notifications, app-profile, app-gemini-workspace):not(:has(app-editor)) {
         @include editorial-workspace;
         &[data-theme='light'] {
@@ -135,6 +137,19 @@
         &:not([data-theme='dark']) {
             @media (prefers-color-scheme: light) {
                 @include editorial-light;
+            }
+        }
+    }
+
+    // Share the editorial focus cue with opted-in editor controls and their
+    // overlays, without changing Material colours or the canvas.
+    html:has(app-editor) {
+        &[data-theme='light'] {
+            --cd-ui-focus: #{$editorial-light-focus};
+        }
+        &:not([data-theme='dark']) {
+            @media (prefers-color-scheme: light) {
+                --cd-ui-focus: #{$editorial-light-focus};
             }
         }
     }
