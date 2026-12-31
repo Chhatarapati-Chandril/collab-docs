@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, effect, inject, signal, NgZone, untracked } from '@angular/core';
 import { firstValueFrom, Subject } from 'rxjs';
 import { ApiResponse } from '../models/api-response.model';
@@ -8,6 +8,7 @@ import { Auth } from './auth';
 import { Maintenance } from './maintenance';
 import { Socket } from 'socket.io-client';
 import { SOCKET_FACTORY } from './socket-factory';
+import { REPORT_HTTP_ERROR_LOCALLY } from '../utils/http-error.util';
 
 const INITIAL_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30000;
@@ -123,7 +124,11 @@ export class Notifications {
     async markAsRead(id: string): Promise<AppNotification> {
         const generation = this.ensureDataGeneration();
         const res = await firstValueFrom(
-            this.http.patch<ApiResponse<AppNotification>>(`${this.baseUrl}/${id}/read`, {}),
+            this.http.patch<ApiResponse<AppNotification>>(
+                `${this.baseUrl}/${id}/read`,
+                {},
+                { context: new HttpContext().set(REPORT_HTTP_ERROR_LOCALLY, true) },
+            ),
         );
         if (generation !== this.auth.sessionGeneration) throw new Error('Session changed');
         this.pendingSnapshot?.markedRead.add(id);

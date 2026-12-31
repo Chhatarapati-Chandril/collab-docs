@@ -3996,7 +3996,9 @@ test('home and notification loading and failure feedback use neutral colors in b
             }, { times: 1 });
             await mark.click();
             const toast = inbox.locator('.error-snackbar');
+            await expect(toast).toHaveCount(1);
             await expect(toast).toContainText('Temporary fixture notification failure');
+            await expect(inbox.getByText('Something went wrong. Please try again.', { exact: true })).toHaveCount(0);
             const surface = toast.locator('.mat-mdc-snackbar-surface');
             expect(await surface.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await asColor(inbox, '--cd-ui-surface'));
             const message = toast.getByText('Temporary fixture notification failure', { exact: true });

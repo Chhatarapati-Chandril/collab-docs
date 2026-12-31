@@ -15,6 +15,7 @@ import { Auth } from './auth';
 import { Collab } from './collab';
 import { Maintenance, MAINTENANCE_HEADER } from './maintenance';
 import { Notifications } from './notifications';
+import { REPORT_HTTP_ERROR_LOCALLY } from '../utils/http-error.util';
 import { environment } from '../../../environments/environment';
 import { AppNotification } from '../models/notification.model';
 
@@ -659,7 +660,9 @@ describe('Socket authentication on reconnect', () => {
         const request = http.expectOne(`${environment.apiUrl}/notifications`);
         sockets[0].handlers.get('notification')!(notice('live'));
         const marking = notifications.markAsRead('first');
-        http.expectOne(`${environment.apiUrl}/notifications/first/read`).flush({
+        const markingRequest = http.expectOne(`${environment.apiUrl}/notifications/first/read`);
+        expect(markingRequest.request.context.get(REPORT_HTTP_ERROR_LOCALLY)).toBe(true);
+        markingRequest.flush({
             data: notice('first', true),
         });
         await marking;
