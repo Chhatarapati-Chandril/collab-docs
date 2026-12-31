@@ -4023,9 +4023,14 @@ test('header icons and editor connection share prompt accessible tooltips withou
         await signIn(context, 'browser-owner-fixture');
         const page = await dashboard(context);
         await page.setViewportSize({ width: 1440, height: 900 });
+        // The Material visual overlay is aria-hidden; its accessible description
+        // is a separate CDK message referenced from the triggering control.
+        const shownTooltip = (message) =>
+            page.locator('.cdk-overlay-container .mat-mdc-tooltip.mat-mdc-tooltip-show').filter({ hasText: message });
         const bell = page.locator('a.notification-link');
+        await expect(bell).toHaveAccessibleName(/^Notifications(?:, \d+ unread)?$/);
         await bell.hover();
-        await expect(page.getByRole('tooltip').filter({ hasText: 'Notifications' })).toBeVisible({ timeout: 1200 });
+        await expect(shownTooltip('Notifications')).toBeVisible({ timeout: 1200 });
         await page.mouse.down();
         await expect(bell.locator('.mat-ripple-element')).toHaveCount(0);
         await page.mouse.up();
@@ -4033,7 +4038,8 @@ test('header icons and editor connection share prompt accessible tooltips withou
 
         const profile = page.getByRole('button', { name: 'Account menu' });
         await profile.hover();
-        await expect(page.getByRole('tooltip').filter({ hasText: 'Profile' })).toBeVisible({ timeout: 1200 });
+        await expect(shownTooltip('Profile')).toBeVisible({ timeout: 1200 });
+        await expect(profile).toHaveAccessibleDescription('Profile');
         await page.mouse.down();
         await expect(profile.locator('.mat-ripple-element')).toHaveCount(0);
         await page.mouse.up();
@@ -4048,11 +4054,12 @@ test('header icons and editor connection share prompt accessible tooltips withou
         await expect(connection).toBeVisible();
         await connection.hover();
         const message = 'Live collaboration connected. This does not confirm that edits are saved.';
-        await expect(page.getByRole('tooltip').filter({ hasText: message })).toBeVisible({ timeout: 1200 });
+        await expect(shownTooltip(message)).toBeVisible({ timeout: 1200 });
         await page.mouse.move(0, 0);
         await connection.focus();
         await expect(connection).toBeFocused();
         await expect(connection).toHaveAttribute('aria-describedby', /\S+/);
+        await expect(connection).toHaveAccessibleDescription(message);
     } finally {
         await context.close();
     }
