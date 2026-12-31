@@ -117,7 +117,7 @@ def display_metric(value):
 
 
 def display_floor(value):
-    text = display_metric(value)
+    text = f"{value['floor_basis_points'] / 100:.2f}%"
     if "min_covered" in value:
         text += f"; ≥{value['min_covered']} covered counters"
     return text
@@ -133,18 +133,18 @@ def render(suites, expected, commit, build_digest, stages):
         lines.append(f"| {LABELS[name]} | {len(suite['tests'])} | {len(expected[name]['tests'])} | 0 |")
     lines.append(f"| **Total for included suites** | **{sum(len(s['tests']) for s in suites.values())}** | "
                  f"**{sum(len(expected[n]['tests']) for n in suites)}** | **0** |")
-    lines += ["", "#### Coverage: actual vs minimum measured floor", "",
+    lines += ["", "#### Coverage: actual vs stable floor and measured reference", "",
               "Coverage scopes are separate. Compiled JS/native V8 metrics are not interchangeable "
               "with TypeScript unit/component metrics. Native V8 reports lines, functions and branches, not statements. Browser journeys have no source coverage; their gate also rejects retries.", "",
-              "| Suite | Metric | Actual | Required floor |",
-              "| --- | --- | ---: | ---: |"]
+              "| Suite | Metric | Actual | Required floor | Measured reference |",
+              "| --- | --- | ---: | ---: | ---: |"]
     for name, suite in suites.items():
         if "coverage" not in suite:
             continue
         for metric, value in suite["coverage"]["metrics"].items():
             baseline = expected[name]["coverage"]["metrics"][metric]
             lines.append(f"| {LABELS[name]} | {metric.capitalize()} | {display_metric(value)} | "
-                         f"{display_floor(baseline)} |")
+                         f"{display_floor(baseline)} | {display_metric(baseline)} |")
     lines += ["", "#### Download reports", "",
               "Open this Actions run's **Artifacts** panel, download and extract the named artifact:"]
     lines += [f"- {ARTIFACTS[stage]}" for stage in stages]
