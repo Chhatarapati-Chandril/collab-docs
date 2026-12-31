@@ -95,8 +95,30 @@ class QualitySummaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "coverage metrics"):
             self.report()
 
-    def test_browser_extra_or_unexpected_suite_rejected(self):
-        self.envelopes["browser"]["suites"]["browser"]["tests"].append("unrecognized")
+    def test_browser_additional_workflow_included_in_dashboard(self):
+        tests = self.envelopes["browser"]["suites"]["browser"]["tests"]
+        tests.append("additional ordinary workflow")
+        self.write()
+        report = self.report()
+        expected = dashboard.expected_suites(self.baseline)
+        required = len(expected["browser"]["tests"])
+        total = sum(len(suite["tests"]) for suite in expected.values())
+        self.assertIn(f"| {dashboard.LABELS['browser']} | {required + 1} | {required} | 0 |", report)
+        self.assertIn(f"**{total + 1}** | **{total}** | **0**", report)
+
+    def test_browser_missing_duplicate_or_unexpected_suite_rejected(self):
+        suite = self.envelopes["browser"]["suites"]["browser"]
+        original = suite["tests"].pop()
+        self.write()
+        with self.assertRaisesRegex(ValueError, "required test"):
+            self.report()
+        suite["tests"].append(original)
+        suite["tests"].append(original)
+        self.write()
+        with self.assertRaisesRegex(ValueError, "duplicate testcase"):
+            self.report()
+        suite["tests"].pop()
+        suite["unexpected"] = {}
         self.write()
         with self.assertRaisesRegex(ValueError, "Unexpected browser"):
             self.report()
