@@ -1,170 +1,169 @@
 <mat-toolbar class="app-toolbar" role="banner">
-  <a
-    class="brand"
-    routerLink="/home"
-    routerLinkActive="active-home"
-    ariaCurrentWhenActive="page"
-    aria-label="CollabDocs home"
-    ><app-brand-mark />CollabDocs</a
-  >
-
-  <span class="spacer"></span>
-
-  <div class="toolbar-actions">
     <a
-      mat-icon-button
-      class="notification-link"
-      routerLink="/notifications"
-      routerLinkActive="active-route"
-      ariaCurrentWhenActive="page"
-      [attr.aria-label]="
+        class="brand"
+        routerLink="/home"
+        routerLinkActive="active-home"
+        ariaCurrentWhenActive="page"
+        aria-label="CollabDocs home"
+        ><app-brand-mark />CollabDocs</a
+    >
+
+    <span class="spacer"></span>
+
+    <div class="toolbar-actions">
+        <a
+            mat-icon-button
+            class="notification-link"
+            routerLink="/notifications"
+            routerLinkActive="active-route"
+            ariaCurrentWhenActive="page"
+            [attr.aria-label]="
                 unreadCount() ? 'Notifications, ' + unreadCount() + ' unread' : 'Notifications'
             "
-      matTooltip="Notifications"
-      matBadge="{{ unreadCount() }}"
-      [matBadgeHidden]="unreadCount() === 0"
-      matBadgeColor="warn"
-    >
-      <svg lucideBell [size]="19" />
-      <span class="notification-label workspace-only" aria-hidden="true"
-        >Notifications</span
-      >
-    </a>
+            matTooltip="Notifications"
+            matBadge="{{ unreadCount() }}"
+            [matBadgeHidden]="unreadCount() === 0"
+            matBadgeColor="warn"
+        >
+            <svg lucideBell [size]="19" />
+            <span class="notification-label workspace-only" aria-hidden="true">Notifications</span>
+        </a>
 
-    <button
-      mat-icon-button
-      aria-label="Account menu"
-      [disabled]="signOut.pending() || signOutDialogOpen()"
-      appStableMenuFocus
-      [matMenuTriggerFor]="userMenu"
-      (menuClosed)="resetTouchAppearance()"
-    >
-      <span class="trigger-avatar" aria-hidden="true"
-        >{{ getInitial(userDisplayName()) }}</span
-      >
-    </button>
-  </div>
-
-  <mat-menu
-    #userMenu="matMenu"
-    class="user-profile-menu cd-ui-menu"
-    xPosition="before"
-    [aria-label]="touchAppearanceOpen() ? 'Appearance' : 'Account'"
-  >
-    @if (touchAppearanceOpen() && compactAppearance()) {
-    <button
-      mat-menu-item
-      #appearanceBack
-      (click)="backFromTouchAppearance($event)"
-    >
-      <svg lucideArrowLeft class="menu-icon" [size]="18" />
-      <span>Back to account</span>
-    </button>
-    <mat-divider></mat-divider>
-    @for (choice of themeChoices; track choice.value) {
-    <button
-      mat-menu-item
-      (click)="selectTheme(choice.value)"
-      [class.selected]="themeService.themeSig() === choice.value"
-      role="menuitemradio"
-      [attr.aria-checked]="themeService.themeSig() === choice.value"
-    >
-      <ng-container
-        [ngTemplateOutlet]="themeChoiceContent"
-        [ngTemplateOutletContext]="{ $implicit: choice }"
-      />
-    </button>
-    } } @else {
-    <div class="menu-user-header">
-      <div class="user-avatar-large">{{ getInitial(userDisplayName()) }}</div>
-      <div class="user-info">
-        <div class="user-name">{{ userDisplayName() }}</div>
-        <div class="user-email">{{ user()?.email }}</div>
-      </div>
+        <button
+            mat-icon-button
+            aria-label="Account menu"
+            [disabled]="signOut.pending() || signOutDialogOpen()"
+            appStableMenuFocus
+            [matMenuTriggerFor]="userMenu"
+            (menuClosed)="resetTouchAppearance()"
+        >
+            <span class="trigger-avatar" aria-hidden="true">{{
+                getInitial(userDisplayName())
+            }}</span>
+        </button>
     </div>
-    <mat-divider></mat-divider>
-    <button mat-menu-item routerLink="/profile">
-      <svg lucideUserRound class="menu-icon" [size]="18" />
-      <span>Manage profile</span>
-    </button>
-    <mat-divider></mat-divider>
-    @if (compactAppearance()) {
-    <button
-      mat-menu-item
-      #appearanceTouch
-      (click)="showTouchAppearance($event)"
-      class="appearance-submenu"
-    >
-      <svg lucideMonitor class="menu-icon" [size]="18" />
-      <span class="menu-item-text">Appearance</span>
-      <svg
-        lucideChevronRight
-        class="appearance-chevron"
-        [size]="16"
-        aria-hidden="true"
-      />
-    </button>
-    } @else {
-    <button
-      mat-menu-item
-      appStableMenuFocus
-      [matMenuTriggerFor]="themeMenu"
-      class="appearance-submenu"
-    >
-      <svg lucideMonitor class="menu-icon" [size]="18" />
-      <span class="menu-item-text">Appearance</span>
-      <svg
-        lucideChevronRight
-        class="appearance-chevron"
-        [size]="16"
-        aria-hidden="true"
-      />
-    </button>
-    }
-    <button
-      mat-menu-item
-      class="danger-action menu-separated"
-      [disabled]="signOut.pending() || signOutDialogOpen()"
-      (click)="onLogout()"
-    >
-      <svg lucideLogOut class="menu-icon danger-icon" [size]="18" />
-      <span class="danger-icon">Sign out</span>
-    </button>
-    }
-  </mat-menu>
 
-  <mat-menu
-    #themeMenu="matMenu"
-    class="theme-dropdown-menu cd-ui-menu"
-    xPosition="before"
-    aria-label="Appearance"
-  >
-    @for (choice of themeChoices; track choice.value) {
-    <button
-      mat-menu-item
-      (click)="selectTheme(choice.value)"
-      [class.selected]="themeService.themeSig() === choice.value"
-      role="menuitemradio"
-      [attr.aria-checked]="themeService.themeSig() === choice.value"
+    <mat-menu
+        #userMenu="matMenu"
+        class="user-profile-menu cd-ui-menu"
+        xPosition="before"
+        [aria-label]="touchAppearanceOpen() ? 'Appearance' : 'Account'"
     >
-      <ng-container
-        [ngTemplateOutlet]="themeChoiceContent"
-        [ngTemplateOutletContext]="{ $implicit: choice }"
-      />
-    </button>
-    }
-  </mat-menu>
-  <ng-template #themeChoiceContent let-choice>
-    @switch (choice.value) { @case ('light') {
-    <svg lucideSun class="menu-icon" [size]="18" />
-    } @case ('dark') {
-    <svg lucideMoon class="menu-icon" [size]="18" />
-    } @default {
-    <svg lucideMonitor class="menu-icon" [size]="18" />
-    } }
-    <span class="menu-item-text">{{ choice.label }}</span>
-    @if (themeService.themeSig() === choice.value) {
-    <svg lucideCheck class="check-icon" [size]="17" />
-    }
-  </ng-template>
+        @if (touchAppearanceOpen() && compactAppearance()) {
+            <button mat-menu-item #appearanceBack (click)="backFromTouchAppearance($event)">
+                <svg lucideArrowLeft class="menu-icon" [size]="18" />
+                <span>Back to account</span>
+            </button>
+            <mat-divider></mat-divider>
+            @for (choice of themeChoices; track choice.value) {
+                <button
+                    mat-menu-item
+                    (click)="selectTheme(choice.value)"
+                    [class.selected]="themeService.themeSig() === choice.value"
+                    role="menuitemradio"
+                    [attr.aria-checked]="themeService.themeSig() === choice.value"
+                >
+                    <ng-container
+                        [ngTemplateOutlet]="themeChoiceContent"
+                        [ngTemplateOutletContext]="{ $implicit: choice }"
+                    />
+                </button>
+            }
+        } @else {
+            <div class="menu-user-header">
+                <div class="user-avatar-large">{{ getInitial(userDisplayName()) }}</div>
+                <div class="user-info">
+                    <div class="user-name">{{ userDisplayName() }}</div>
+                    <div class="user-email">{{ user()?.email }}</div>
+                </div>
+            </div>
+            <mat-divider></mat-divider>
+            <button mat-menu-item routerLink="/profile">
+                <svg lucideUserRound class="menu-icon" [size]="18" />
+                <span>Manage profile</span>
+            </button>
+            <mat-divider></mat-divider>
+            @if (compactAppearance()) {
+                <button
+                    mat-menu-item
+                    #appearanceTouch
+                    (click)="showTouchAppearance($event)"
+                    class="appearance-submenu"
+                >
+                    <svg lucideMonitor class="menu-icon" [size]="18" />
+                    <span class="menu-item-text">Appearance</span>
+                    <svg
+                        lucideChevronRight
+                        class="appearance-chevron"
+                        [size]="16"
+                        aria-hidden="true"
+                    />
+                </button>
+            } @else {
+                <button
+                    mat-menu-item
+                    appStableMenuFocus
+                    [matMenuTriggerFor]="themeMenu"
+                    class="appearance-submenu"
+                >
+                    <svg lucideMonitor class="menu-icon" [size]="18" />
+                    <span class="menu-item-text">Appearance</span>
+                    <svg
+                        lucideChevronRight
+                        class="appearance-chevron"
+                        [size]="16"
+                        aria-hidden="true"
+                    />
+                </button>
+            }
+            <button
+                mat-menu-item
+                class="danger-action menu-separated"
+                [disabled]="signOut.pending() || signOutDialogOpen()"
+                (click)="onLogout()"
+            >
+                <svg lucideLogOut class="menu-icon danger-icon" [size]="18" />
+                <span class="danger-icon">Sign out</span>
+            </button>
+        }
+    </mat-menu>
+
+    <mat-menu
+        #themeMenu="matMenu"
+        class="theme-dropdown-menu cd-ui-menu"
+        xPosition="before"
+        aria-label="Appearance"
+    >
+        @for (choice of themeChoices; track choice.value) {
+            <button
+                mat-menu-item
+                (click)="selectTheme(choice.value)"
+                [class.selected]="themeService.themeSig() === choice.value"
+                role="menuitemradio"
+                [attr.aria-checked]="themeService.themeSig() === choice.value"
+            >
+                <ng-container
+                    [ngTemplateOutlet]="themeChoiceContent"
+                    [ngTemplateOutletContext]="{ $implicit: choice }"
+                />
+            </button>
+        }
+    </mat-menu>
+    <ng-template #themeChoiceContent let-choice>
+        @switch (choice.value) {
+            @case ('light') {
+                <svg lucideSun class="menu-icon" [size]="18" />
+            }
+            @case ('dark') {
+                <svg lucideMoon class="menu-icon" [size]="18" />
+            }
+            @default {
+                <svg lucideMonitor class="menu-icon" [size]="18" />
+            }
+        }
+        <span class="menu-item-text">{{ choice.label }}</span>
+        @if (themeService.themeSig() === choice.value) {
+            <svg lucideCheck class="check-icon" [size]="17" />
+        }
+    </ng-template>
 </mat-toolbar>

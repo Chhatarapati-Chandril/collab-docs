@@ -1,14 +1,13 @@
-<div
-  class="app-content"
-  [attr.inert]="maintenance.active() || signOut.pending() ? '' : null"
->
-  <router-outlet />
+<div class="app-content" [attr.inert]="maintenance.active() || signOut.pending() ? '' : null">
+    <router-outlet />
 </div>
 
 @if (!isFullyHidden()) {
-<app-splash-screen [class.fade-out]="isReady()" />
-} @if (signOut.pending() && !maintenance.active()) {
-<app-auth-progress action="sign-out" [slow]="signOut.slow()" />
-} @if (maintenance.active()) {
-<app-maintenance-page />
+    <app-splash-screen [class.fade-out]="isReady()" />
+}
+@if (signOut.pending() && !maintenance.active()) {
+    <app-auth-progress action="sign-out" [slow]="signOut.slow()" />
+}
+@if (maintenance.active()) {
+    <app-maintenance-page />
 }

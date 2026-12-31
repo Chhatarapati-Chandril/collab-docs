@@ -1,92 +1,92 @@
 :host {
-  display: block;
-  font:
-    400 1rem/1.5 Inter,
-    Arial,
-    Helvetica,
-    sans-serif;
-  color: var(--cd-ui-ink);
+    display: block;
+    font:
+        400 1rem/1.5 Inter,
+        Arial,
+        Helvetica,
+        sans-serif;
+    color: var(--cd-ui-ink);
 }
 .entry {
-  box-sizing: border-box;
-  min-height: 100svh;
-  padding: 24px clamp(20px, 5.5vw, 84px);
-  background: var(--cd-ui-surface);
-  display: grid;
-  grid-template-rows: auto 1fr;
+    box-sizing: border-box;
+    min-height: 100svh;
+    padding: 24px clamp(20px, 5.5vw, 84px);
+    background: var(--cd-ui-surface);
+    display: grid;
+    grid-template-rows: auto 1fr;
 }
 .back-link {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 10px;
-  font-size: 0.86rem;
-  font-weight: 550;
-  color: var(--cd-ui-ink);
-  text-decoration: none;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: 10px;
+    font-size: 0.86rem;
+    font-weight: 550;
+    color: var(--cd-ui-ink);
+    text-decoration: none;
 }
 .back-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
 }
 .back-link:focus-visible {
-  outline: 2px solid var(--cd-ui-focus);
-  outline-offset: 4px;
+    outline: 2px solid var(--cd-ui-focus);
+    outline-offset: 4px;
 }
 .entry-content {
-  align-self: center;
-  justify-self: center;
-  width: min(100%, 440px);
-  padding-block: 40px 90px;
-  display: grid;
-  justify-items: center;
-  gap: 18px;
-  text-align: center;
+    align-self: center;
+    justify-self: center;
+    width: min(100%, 440px);
+    padding-block: 40px 90px;
+    display: grid;
+    justify-items: center;
+    gap: 18px;
+    text-align: center;
 }
 .entry-content app-brand-mark {
-  width: 40px;
-  height: 40px;
+    width: 40px;
+    height: 40px;
 }
 .entry-content h1 {
-  margin: 4px 0 0;
-  font-size: clamp(1.85rem, 6vw, 2.65rem);
-  font-weight: 550;
-  line-height: 1.1;
-  letter-spacing: -0.04em;
+    margin: 4px 0 0;
+    font-size: clamp(1.85rem, 6vw, 2.65rem);
+    font-weight: 550;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
 }
 .entry-content p {
-  margin: 0;
-  color: var(--cd-ui-muted);
+    margin: 0;
+    color: var(--cd-ui-muted);
 }
 .entry-action {
-  display: grid;
-  justify-items: center;
-  width: min(100%, 300px);
-  min-height: 44px;
-  margin-top: 10px;
+    display: grid;
+    justify-items: center;
+    width: min(100%, 300px);
+    min-height: 44px;
+    margin-top: 10px;
 }
 .entry-content .entry-note {
-  font-size: 0.8rem;
+    font-size: 0.8rem;
 }
 // Keep the genuine button and provider recovery controls in reach on short
 // laptop windows and landscape phones without clipping at enlarged text sizes.
 @media (max-height: 600px) {
-  .entry {
-    padding-block: 10px;
-  }
-  .entry-content {
-    padding-block: 8px 12px;
-    gap: 10px;
-  }
-  .entry-content app-brand-mark {
-    width: 30px;
-    height: 30px;
-  }
-  .entry-content h1 {
-    font-size: clamp(1.7rem, 5vw, 2.1rem);
-  }
-  .entry-action {
-    margin-top: 4px;
-  }
+    .entry {
+        padding-block: 10px;
+    }
+    .entry-content {
+        padding-block: 8px 12px;
+        gap: 10px;
+    }
+    .entry-content app-brand-mark {
+        width: 30px;
+        height: 30px;
+    }
+    .entry-content h1 {
+        font-size: clamp(1.7rem, 5vw, 2.1rem);
+    }
+    .entry-action {
+        margin-top: 4px;
+    }
 }

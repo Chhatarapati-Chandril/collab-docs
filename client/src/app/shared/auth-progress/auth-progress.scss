@@ -1,61 +1,61 @@
 :host {
-  display: block;
-  font:
-    400 1rem/1.5 Inter,
-    Arial,
-    Helvetica,
-    sans-serif;
-  color: var(--cd-ui-ink);
+    display: block;
+    font:
+        400 1rem/1.5 Inter,
+        Arial,
+        Helvetica,
+        sans-serif;
+    color: var(--cd-ui-ink);
 }
 .progress-cover {
-  position: fixed;
-  inset: 0;
-  z-index: 9900;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  overscroll-behavior: contain;
-  touch-action: none;
-  background: var(--cd-ui-surface);
-  background: color-mix(in srgb, var(--cd-ui-surface) 93%, transparent);
-  backdrop-filter: blur(18px);
+    position: fixed;
+    inset: 0;
+    z-index: 9900;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    overscroll-behavior: contain;
+    touch-action: none;
+    background: var(--cd-ui-surface);
+    background: color-mix(in srgb, var(--cd-ui-surface) 93%, transparent);
+    backdrop-filter: blur(18px);
 }
 .progress-content {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  text-align: center;
-  color: var(--cd-ui-muted);
-  font-size: 0.86rem;
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    text-align: center;
+    color: var(--cd-ui-muted);
+    font-size: 0.86rem;
 }
 .progress-content app-brand-mark {
-  width: 42px;
-  height: 42px;
-  color: var(--cd-ui-ink);
+    width: 42px;
+    height: 42px;
+    color: var(--cd-ui-ink);
 }
 .progress-content strong {
-  font-size: 1.15rem;
-  font-weight: 550;
-  color: var(--cd-ui-ink);
+    font-size: 1.15rem;
+    font-weight: 550;
+    color: var(--cd-ui-ink);
 }
 .progress-ring {
-  width: 20px;
-  height: 20px;
-  border: 2px solid var(--cd-ui-rule);
-  border-top-color: var(--cd-ui-ink);
-  border-radius: 50%;
-  animation: progress-spin 0.85s linear infinite;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--cd-ui-rule);
+    border-top-color: var(--cd-ui-ink);
+    border-radius: 50%;
+    animation: progress-spin 0.85s linear infinite;
 }
 @keyframes progress-spin {
-  to {
-    transform: rotate(360deg);
-  }
+    to {
+        transform: rotate(360deg);
+    }
 }
 .progress-ring.slow {
-  animation: none;
+    animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .progress-ring {
-    animation: none;
-  }
+    .progress-ring {
+        animation: none;
+    }
 }
