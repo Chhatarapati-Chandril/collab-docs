@@ -258,4 +258,87 @@ describe('Rendered document dashboard', () => {
         await render();
         expect(titles()).toEqual(['Shared document']);
     });
+
+    it('shows pending creation feedback, prevents duplicate requests and recovers after failure', async () => {
+        refresh();
+        await render();
+        const creating = fixture.componentInstance.onCreateBlank();
+        fixture.detectChanges();
+        const trigger = host.querySelector<HTMLButtonElement>('.new-doc-btn')!;
+        expect(trigger.disabled).toBe(true);
+        expect(trigger.textContent).toContain('Creating…');
+        await fixture.componentInstance.onCreateBlank();
+        fixture.componentInstance.onCreateWithCover();
+        expect(open).not.toHaveBeenCalled();
+        http.expectOne(url).flush({}, { status: 503, statusText: 'Unavailable' });
+        await creating;
+        await render();
+        expect(trigger.disabled).toBe(false);
+        expect(snack).toHaveBeenCalledWith('Failed to create document', 'Close', expect.anything());
+    });
+
+    it('shows only the relevant card copying state and preserves the document after failure', async () => {
+        refresh();
+        await render();
+        const copying = fixture.componentInstance.onCopy('owned');
+        fixture.detectChanges();
+        const mine = host.querySelector<HTMLButtonElement>(
+            'button[aria-label="Actions for My document"]',
+        )!;
+        const other = host.querySelector<HTMLButtonElement>(
+            'button[aria-label="Actions for Shared document"]',
+        )!;
+        expect(mine.disabled).toBe(true);
+        expect(other.disabled).toBe(false);
+        expect(mine.closest('article')?.textContent).toContain('Copying…');
+        await fixture.componentInstance.onCopy('owned');
+        fixture.componentInstance.onDelete('owned');
+        expect(open).not.toHaveBeenCalled();
+        http.expectOne(url + '/owned/copy').flush({}, { status: 503, statusText: 'Unavailable' });
+        await copying;
+        await render();
+        expect(mine.disabled).toBe(false);
+        expect(titles()).toContain('My document');
+        expect(snack).toHaveBeenCalledWith('Failed to copy document', 'Close', expect.anything());
+        http.expectNone(url);
+    });
+
+    it('prevents duplicate delete confirmation and retains the card on failed deletion', async () => {
+        refresh();
+        await render();
+        fixture.componentInstance.onDelete('owned');
+        fixture.componentInstance.onDelete('owned');
+        expect(open).toHaveBeenCalledTimes(1);
+        result.next(true);
+        fixture.detectChanges();
+        const mine = host.querySelector<HTMLButtonElement>(
+            'button[aria-label="Actions for My document"]',
+        )!;
+        const doc = host.querySelector<HTMLButtonElement>('button[aria-label="Open My document"]')!;
+        expect(mine.disabled).toBe(true);
+        expect(doc.disabled).toBe(true);
+        expect(mine.closest('article')?.textContent).toContain('Deleting…');
+        http.expectOne(url + '/owned').flush({}, { status: 503, statusText: 'Unavailable' });
+        await render();
+        expect(mine.disabled).toBe(false);
+        expect(doc.disabled).toBe(false);
+        expect(titles()).toContain('My document');
+        expect(snack).toHaveBeenCalledWith('Failed to delete document', 'Close', expect.anything());
+        http.expectNone(url);
+    });
+
+    it('keeps the create menu guarded across a cover choice and restores it on cancellation', async () => {
+        refresh();
+        await render();
+        fixture.componentInstance.onCreateWithCover();
+        fixture.detectChanges();
+        const trigger = host.querySelector<HTMLButtonElement>('.new-doc-btn')!;
+        expect(trigger.disabled).toBe(true);
+        fixture.componentInstance.onCreateWithCover();
+        expect(open).toHaveBeenCalledOnce();
+        result.next(undefined);
+        await render();
+        expect(trigger.disabled).toBe(false);
+        http.expectNone(url);
+    });
 });

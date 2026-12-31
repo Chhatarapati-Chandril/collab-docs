@@ -3923,3 +3923,94 @@ test('sign-out protects the workspace with an accessible progress cover until th
         await context.close();
     }
 });
+
+test('home and notification loading and failure feedback use neutral colors in both themes', async ({ browser }) => {
+    for (const colorScheme of ['light', 'dark']) {
+        const owner = await isolated(browser, { colorScheme });
+        const guest = await isolated(browser, { colorScheme });
+        const releases = [];
+        const hold = (page, url) => {
+            let release;
+            const pending = new Promise((resolve) => { release = resolve; });
+            releases.push(release);
+            return page.route(url, async (route) => {
+                await pending;
+                await route.continue();
+            }, { times: 1 }).then(() => release);
+        };
+        const readFeedback = async (page) => {
+            const loader = page.locator('.center-spinner mat-progress-spinner');
+            await expect(loader).toBeVisible();
+            const color = await loader.evaluate((el) => getComputedStyle(el).color);
+            const stroke = await loader.locator('svg circle').first().evaluate((el) => getComputedStyle(el).stroke);
+            expect(stroke).toBe(color);
+            return color;
+        };
+        const asColor = (page, property) => page.evaluate((name) => {
+            const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+            const sample = document.createElement('span');
+            sample.style.color = val;
+            document.body.append(sample);
+            const color = getComputedStyle(sample).color;
+            sample.remove();
+            return color;
+        }, property);
+        try {
+            const ownerToken = await signIn(owner, 'browser-owner-fixture');
+            const guestToken = await signIn(guest, 'browser-editor-fixture');
+            const title = 'Neutral feedback fixture ' + colorScheme;
+            const doc = await owner.request.post(API + '/docs', {
+                headers: { Authorization: 'Bearer ' + ownerToken },
+                data: { title },
+            });
+            expect(doc.status()).toBe(201);
+            const id = (await doc.json()).data.id;
+            const request = await guest.request.post(API + '/share/request-access', {
+                headers: { Authorization: 'Bearer ' + guestToken },
+                data: { docId: id, permission: 'EDITOR' },
+            });
+            expect(request.ok()).toBe(true);
+
+            const home = await owner.newPage();
+            const finishHome = await hold(home, API + '/docs');
+            await home.goto(FRONT + '/home');
+            const homeColor = await readFeedback(home);
+            expect(homeColor).toBe(await asColor(home, '--cd-ui-ink'));
+            expect(await asColor(home, '--mat-sys-primary')).toBe(await asColor(home, '--cd-ui-accent'));
+            finishHome();
+            await expect(home.locator('.center-spinner')).toHaveCount(0);
+
+            const inbox = await owner.newPage();
+            const finishInbox = await hold(inbox, API + '/notifications');
+            await inbox.goto(FRONT + '/notifications');
+            const inboxColor = await readFeedback(inbox);
+            expect(inboxColor).toBe(homeColor);
+            expect(inboxColor).toBe(await asColor(inbox, '--cd-ui-ink'));
+            finishInbox();
+            const row = inbox.locator('.notification-item').filter({ hasText: title }).first();
+            await expect(row).toBeVisible();
+            const mark = row.getByRole('button', { name: 'Mark as read' });
+            const localRead = new RegExp('^http://127\\.0\\.0\\.1:3000/api/v1/notifications/[^/]+/read$');
+            await inbox.route(localRead, async (route) => {
+                await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Temporary fixture notification failure' } }) });
+            }, { times: 1 });
+            await mark.click();
+            const toast = inbox.locator('.error-snackbar');
+            await expect(toast).toContainText('Temporary fixture notification failure');
+            const surface = toast.locator('.mat-mdc-snackbar-surface');
+            expect(await surface.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await asColor(inbox, '--cd-ui-surface'));
+            const message = toast.getByText('Temporary fixture notification failure', { exact: true });
+            expect(await message.evaluate((el) => getComputedStyle(el).color)).toBe(await asColor(inbox, '--cd-ui-ink'));
+            await expect(mark).toBeEnabled();
+            const dismiss = toast.getByRole('button', { name: 'Dismiss' });
+            await dismiss.focus();
+            await expect(dismiss).toBeFocused();
+            await dismiss.press('Enter');
+            await expect(toast).toHaveCount(0);
+        } finally {
+            for (const release of releases) release();
+            await owner.close();
+            await guest.close();
+        }
+    }
+});

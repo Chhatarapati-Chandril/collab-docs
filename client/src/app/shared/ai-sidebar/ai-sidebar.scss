@@ -73,7 +73,7 @@
     border-radius: 28px;
 
     background: var(--mat-sys-surface);
-    border: 1.5px solid var(--mat-sys-primary);
+    border: 1.5px solid var(--cd-ui-control-border);
     color: var(--mat-sys-on-surface);
 
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
@@ -82,7 +82,7 @@
     animation: floatIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 
     .gemini-sparkle {
-        color: #1a73e8;
+        color: var(--cd-ui-ink);
         font-size: 20px;
         width: 20px;
         height: 20px;
@@ -102,16 +102,14 @@
     .pill-title {
         font-size: 13.5px;
         font-weight: 600;
-        background: linear-gradient(135deg, #1a73e8 0%, #8e24aa 50%, #d93025 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
+        color: var(--cd-ui-ink);
     }
 
     .pill-dot-pulse {
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: #1a73e8;
+        background: var(--cd-ui-accent);
         animation: pulseDot 1.2s infinite ease-in-out;
     }
 
@@ -187,7 +185,7 @@
         }
 
         .gemini-sparkle {
-            color: #1a73e8;
+            color: var(--cd-ui-ink);
             font-size: 20px;
             width: 20px;
             height: 20px;
@@ -198,9 +196,7 @@
             font-size: 1.05rem;
             font-weight: 600;
             letter-spacing: -0.2px;
-            background: linear-gradient(135deg, #1a73e8 0%, #8e24aa 50%, #d93025 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+            color: var(--cd-ui-ink);
         }
 
         .badge-ai {
@@ -209,7 +205,7 @@
             padding: 2px 5px;
             border-radius: 4px;
             background: var(--mat-sys-surface);
-            color: var(--mat-sys-primary);
+            color: var(--cd-ui-ink);
             text-transform: uppercase;
         }
     }
@@ -293,13 +289,13 @@
         flex-direction: row-reverse;
 
         .message-avatar {
-            background: var(--mat-sys-primary);
-            color: #ffffff;
+            background: var(--cd-ui-accent);
+            color: var(--cd-ui-accent-ink);
         }
 
         .message-bubble {
-            background: var(--mat-sys-primary);
-            color: #ffffff;
+            background: var(--cd-ui-accent);
+            color: var(--cd-ui-accent-ink);
             border-radius: 16px 16px 4px 16px;
             margin-left: 32px;
         }
@@ -310,7 +306,7 @@
 
         .message-avatar {
             background: var(--mat-sys-surface-container-high);
-            color: #1a73e8;
+            color: var(--cd-ui-ink);
         }
 
         .message-bubble {
@@ -324,15 +320,11 @@
 
     &.welcome-message {
         .message-avatar {
-            background: linear-gradient(
-                135deg,
-                rgba(26, 115, 232, 0.12) 0%,
-                rgba(142, 36, 170, 0.12) 100%
-            );
-            border: 1px solid rgba(26, 115, 232, 0.2);
+            background: var(--cd-ui-subtle);
+            border: 1px solid var(--cd-ui-rule);
 
             .gemini-avatar-sparkle {
-                color: #1a73e8;
+                color: var(--cd-ui-ink);
             }
         }
 
@@ -378,7 +370,7 @@
     }
 
     .gemini-avatar-sparkle {
-        color: #1a73e8;
+        color: var(--cd-ui-ink);
     }
 }
 
@@ -470,7 +462,7 @@
             padding: 0 10px;
             font-size: 12px;
             font-weight: 500;
-            color: var(--mat-sys-primary);
+            color: var(--cd-ui-ink);
             border-radius: 13px;
             background: var(--mat-sys-surface);
             border: 1px solid var(--mat-sys-outline-variant);
@@ -503,7 +495,7 @@
             font-size: 11px;
             border-radius: 13px;
             background: var(--mat-sys-surface);
-            color: var(--mat-sys-primary);
+            color: var(--cd-ui-ink);
             border: 1px solid var(--mat-sys-outline-variant);
             line-height: 26px;
 
@@ -515,8 +507,8 @@
             }
 
             &:hover {
-                background: var(--mat-sys-primary);
-                color: #ffffff;
+                background: var(--cd-ui-accent);
+                color: var(--cd-ui-accent-ink);
             }
         }
 
@@ -548,7 +540,7 @@
         width: 7px;
         height: 7px;
         border-radius: 50%;
-        background: #1a73e8;
+        background: var(--cd-ui-accent);
         animation: bounceDot 1.4s infinite ease-in-out both;
 
         &:nth-child(1) {
@@ -593,7 +585,7 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        color: var(--mat-sys-primary);
+        color: var(--cd-ui-ink);
         font-weight: 500;
         white-space: nowrap;
         overflow: hidden;
@@ -620,8 +612,8 @@
             color: var(--mat-sys-on-surface);
 
             &:hover:not([disabled]) {
-                background: var(--mat-sys-primary);
-                color: #ffffff;
+                background: var(--cd-ui-accent);
+                color: var(--cd-ui-accent-ink);
             }
         }
     }
@@ -638,6 +630,10 @@
     flex-shrink: 0;
 
     .streaming-progress {
+        mat-progress-bar {
+            --mat-progress-bar-active-indicator-color: var(--cd-ui-accent);
+            --mat-progress-bar-track-color: var(--cd-ui-subtle);
+        }
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -673,8 +669,8 @@
             box-shadow 0.2s ease;
 
         &:focus-within {
-            border-color: var(--mat-sys-primary);
-            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.15);
+            border-color: var(--cd-ui-ink);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--cd-ui-focus) 15%, transparent);
         }
 
         .tools-menu-btn {
@@ -702,7 +698,7 @@
             }
 
             &:hover {
-                color: var(--mat-sys-primary);
+                color: var(--cd-ui-ink);
                 background: var(--mat-sys-surface-container-high);
             }
         }
@@ -733,6 +729,11 @@
         }
 
         .send-btn {
+            --mat-fab-small-container-color: var(--cd-ui-accent);
+            --mat-fab-small-foreground-color: var(--cd-ui-accent-ink);
+            --mat-fab-small-state-layer-color: var(--cd-ui-accent-ink);
+            --mat-fab-small-disabled-state-container-color: var(--cd-ui-subtle);
+            --mat-fab-small-disabled-state-foreground-color: var(--cd-ui-disabled-ink);
             flex-shrink: 0;
             width: 32px !important;
             height: 32px !important;

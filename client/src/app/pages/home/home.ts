@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
+import { take } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import {
     LucideLayoutGrid,
@@ -19,7 +20,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Docs } from '../../core/services/docs';
 import { Document } from '../../core/models/doc.model';
-import { DocCard } from '../../shared/doc-card/doc-card';
+import { DocCard, DocCardPendingAction } from '../../shared/doc-card/doc-card';
 import { StableMenuFocus } from '../../shared/directives/stable-menu-focus';
 import { extractErrorMessage } from '../../core/utils/http-error.util';
 import { appLogger } from '../../core/utils/app-logger.util';
@@ -70,6 +71,8 @@ export class Home implements OnInit {
     private snackBar = inject(MatSnackBar);
 
     readonly CONSTANTS = HOME_CONSTANTS;
+    readonly creationState = signal<'choosing-cover' | 'creating' | null>(null);
+    readonly pendingCardActions = signal(new Map<string, DocCardPendingAction>());
 
     isLoading = signal(true);
     readonly loadError = signal<string | null>(null);
@@ -155,18 +158,37 @@ export class Home implements OnInit {
     }
 
     async onCreateBlank(): Promise<void> {
+        if (this.creationState()) return;
+        this.creationState.set('creating');
+        await this.createDocument();
+    }
+
+    private async createDocument(
+        payload?: Parameters<Docs['createDocument']>[0],
+        failure = 'Failed to create document',
+    ): Promise<void> {
         try {
-            const doc = await this.docsService.createDocument();
-            this.router.navigate(['/editor', doc.id]);
+            const doc = await this.docsService.createDocument(payload);
+            try {
+                const opened = await this.router.navigate(['/editor', doc.id]);
+                if (!opened) this.showActionError('Document created, but could not open it');
+            } catch {
+                this.showActionError('Document created, but could not open it');
+            }
         } catch {
-            this.snackBar.open('Failed to create document', 'Close', {
-                duration: 3000,
-                panelClass: 'error-snackbar',
-            });
+            this.showActionError(failure);
+        } finally {
+            this.creationState.set(null);
         }
     }
 
+    private showActionError(message: string): void {
+        this.snackBar.open(message, 'Close', { duration: 3000, panelClass: 'error-snackbar' });
+    }
+
     onCreateWithCover(): void {
+        if (this.creationState()) return;
+        this.creationState.set('choosing-cover');
         const dialogRef = this.dialog.open<CoverDialog, CoverDialogData, CoverDialogResult>(
             CoverDialog,
             {
@@ -180,24 +202,30 @@ export class Home implements OnInit {
             },
         );
 
-        dialogRef.afterClosed().subscribe(async (result) => {
-            if (result && result.action === 'apply' && result.coverImageUrl) {
-                try {
-                    const doc = await this.docsService.createDocument({
-                        title: 'Untitled Document',
-                        coverImageUrl: result.coverImageUrl,
-                        coverPublicId: result.coverPublicId,
-                        coverType: result.coverType,
-                    });
-                    this.router.navigate(['/editor', doc.id]);
-                } catch {
-                    this.snackBar.open('Failed to create document with cover', 'Close', {
-                        duration: 3000,
-                        panelClass: 'error-snackbar',
-                    });
-                }
-            }
-        });
+        dialogRef
+            .afterClosed()
+            .pipe(take(1))
+            .subscribe({
+                next: async (result) => {
+                    if (result?.action === 'apply' && result.coverImageUrl) {
+                        this.creationState.set('creating');
+                        await this.createDocument(
+                            {
+                                title: 'Untitled Document',
+                                coverImageUrl: result.coverImageUrl,
+                                coverPublicId: result.coverPublicId,
+                                coverType: result.coverType,
+                            },
+                            'Failed to create document with cover',
+                        );
+                    } else {
+                        this.creationState.set(null);
+                    }
+                },
+                complete: () => {
+                    if (this.creationState() === 'choosing-cover') this.creationState.set(null);
+                },
+            });
     }
 
     onChangeCover(doc: Document): void {
@@ -332,24 +360,58 @@ export class Home implements OnInit {
         });
     }
 
+    private setCardAction(id: string, action: DocCardPendingAction | null): void {
+        this.pendingCardActions.update((actions) => {
+            const next = new Map(actions);
+            if (action) next.set(id, action);
+            else next.delete(id);
+            return next;
+        });
+    }
+
     async onCopy(id: string): Promise<void> {
-        await this.docsService.copyDocument(id);
-        this.loadDocuments(); // refresh list to show the new copy
+        if (this.pendingCardActions().has(id)) return;
+        this.setCardAction(id, 'copy');
+        try {
+            await this.docsService.copyDocument(id);
+            void this.loadDocuments();
+        } catch {
+            this.showActionError('Failed to copy document');
+        } finally {
+            this.setCardAction(id, null);
+        }
     }
 
     onDelete(id: string): void {
+        if (this.pendingCardActions().has(id)) return;
+        this.setCardAction(id, 'confirm-delete');
         const dialogRef = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(
             ConfirmDialog,
-            {
-                data: HOME_CONSTANTS.deleteDialog,
-            },
+            { data: HOME_CONSTANTS.deleteDialog },
         );
-
-        dialogRef.afterClosed().subscribe(async (confirmed) => {
-            if (confirmed) {
-                await this.docsService.deleteDocument(id);
-                this.loadDocuments();
-            }
-        });
+        dialogRef
+            .afterClosed()
+            .pipe(take(1))
+            .subscribe({
+                next: async (confirmed) => {
+                    if (!confirmed) {
+                        this.setCardAction(id, null);
+                        return;
+                    }
+                    this.setCardAction(id, 'delete');
+                    try {
+                        await this.docsService.deleteDocument(id);
+                        void this.loadDocuments();
+                    } catch {
+                        this.showActionError('Failed to delete document');
+                    } finally {
+                        this.setCardAction(id, null);
+                    }
+                },
+                complete: () => {
+                    if (this.pendingCardActions().get(id) === 'confirm-delete')
+                        this.setCardAction(id, null);
+                },
+            });
     }
 }

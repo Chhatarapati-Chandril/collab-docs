@@ -130,8 +130,8 @@
 
 .doc-title-input {
     width: min(100%, 34rem);
-    border-color: var(--mat-sys-primary);
-    outline: 2px solid color-mix(in srgb, var(--mat-sys-primary) 20%, transparent);
+    border-color: var(--cd-ui-focus);
+    outline: 2px solid color-mix(in srgb, var(--cd-ui-focus) 20%, transparent);
 }
 
 .document-context {
@@ -495,8 +495,8 @@
             @include ui.focus-ring(-2px);
         }
         &.ql-active {
-            background: var(--mat-sys-primary-container);
-            color: var(--mat-sys-on-primary-container);
+            background: var(--cd-ui-selected);
+            color: var(--cd-ui-selected-ink);
         }
     }
 
@@ -561,11 +561,11 @@
         fill: var(--mat-sys-on-surface-variant);
     }
     .ql-active .ql-stroke {
-        stroke: var(--mat-sys-on-primary-container);
+        stroke: var(--cd-ui-selected-ink);
     }
     .ql-active .ql-fill,
     .ql-active .ql-stroke.ql-fill {
-        fill: var(--mat-sys-on-primary-container);
+        fill: var(--cd-ui-selected-ink);
     }
 }
 
@@ -589,7 +589,7 @@
     scrollbar-width: thin;
     scrollbar-color: var(--mat-sys-outline-variant) transparent;
     &:focus-visible {
-        outline: 2px solid var(--mat-sys-primary);
+        outline: 2px solid var(--cd-ui-focus);
         outline-offset: -2px;
     }
 }
@@ -617,7 +617,7 @@
         sans-serif;
 
     &:focus-visible {
-        outline: 2px solid color-mix(in srgb, var(--mat-sys-primary) 60%, transparent);
+        outline: 2px solid var(--cd-ui-focus);
         outline-offset: -2px;
     }
 
@@ -680,7 +680,7 @@
         padding: 2px 4px;
     }
     a {
-        color: var(--mat-sys-primary);
+        color: var(--cd-ui-document-link);
     }
     img,
     iframe.ql-video {
@@ -707,6 +707,10 @@
     font-weight: 500;
 }
 
+.center-spinner {
+    color: var(--cd-ui-ink);
+}
+
 .center-spinner,
 .fatal-error {
     display: flex;
@@ -728,7 +732,7 @@
 }
 
 :host button:focus-visible {
-    outline: 2px solid var(--mat-sys-primary);
+    outline: 2px solid var(--cd-ui-focus);
     outline-offset: 2px;
 }
 

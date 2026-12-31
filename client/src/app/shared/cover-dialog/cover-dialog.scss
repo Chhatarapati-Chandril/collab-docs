@@ -168,8 +168,8 @@
         }
 
         &.active {
-            background: var(--mat-sys-primary-container);
-            color: var(--mat-sys-on-primary-container);
+            background: var(--cd-ui-selected);
+            color: var(--cd-ui-selected-ink);
         }
     }
 }
@@ -201,9 +201,9 @@
         }
 
         &.active {
-            background: var(--mat-sys-primary);
-            color: var(--mat-sys-on-primary);
-            border-color: var(--mat-sys-primary);
+            background: var(--cd-ui-accent);
+            color: var(--cd-ui-accent-ink);
+            border-color: var(--cd-ui-accent);
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
         }
     }
@@ -235,9 +235,9 @@
         }
 
         &.selected {
-            border-color: var(--mat-sys-primary);
+            border-color: var(--cd-ui-accent);
             box-shadow:
-                0 0 0 2px var(--mat-sys-primary-container),
+                0 0 0 2px var(--cd-ui-selected),
                 0 8px 20px rgba(0, 0, 0, 0.15);
         }
 
@@ -263,8 +263,8 @@
                 width: 26px;
                 height: 26px;
                 border-radius: 50%;
-                background: #ffffff;
-                color: var(--mat-sys-primary);
+                background: var(--cd-ui-accent);
+                color: var(--cd-ui-accent-ink);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -326,8 +326,8 @@
 
         &:hover,
         &.dragging {
-            border-color: var(--mat-sys-primary);
-            background: var(--mat-sys-primary-container);
+            border-color: var(--cd-ui-control-border);
+            background: var(--cd-ui-selected);
         }
 
         &.loading {
@@ -349,7 +349,7 @@
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                color: var(--mat-sys-primary);
+                color: var(--cd-ui-ink);
 
                 mat-icon {
                     font-size: 28px;
@@ -455,6 +455,11 @@
     }
 
     .confirm-btn {
+        --mat-button-filled-container-color: var(--cd-ui-accent);
+        --mat-button-filled-label-text-color: var(--cd-ui-accent-ink);
+        --mat-button-filled-state-layer-color: var(--cd-ui-accent-ink);
+        --mat-button-filled-disabled-container-color: var(--cd-ui-subtle);
+        --mat-button-filled-disabled-label-text-color: var(--cd-ui-disabled-ink);
         display: inline-flex;
         align-items: center;
         gap: 6px;

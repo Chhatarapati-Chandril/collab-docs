@@ -76,8 +76,8 @@
         @include ui.focus-ring(-2px);
     }
     &.active-route {
-        color: var(--mat-sys-primary);
-        background: var(--mat-sys-secondary-container);
+        color: var(--cd-ui-selected-ink);
+        background: var(--cd-ui-selected);
     }
 }
 :host-context(app-shell:not(:has(app-editor))) {

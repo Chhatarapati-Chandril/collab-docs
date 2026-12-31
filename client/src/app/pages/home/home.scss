@@ -180,7 +180,7 @@
     display: flex;
     justify-content: center;
     padding: 80px 0;
-    --mat-progress-spinner-active-indicator-color: var(--cd-ui-accent);
+    color: var(--cd-ui-ink);
 }
 .load-error {
     @include ui.panel;

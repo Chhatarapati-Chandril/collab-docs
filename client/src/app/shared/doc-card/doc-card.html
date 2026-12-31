@@ -2,6 +2,7 @@
     <button
         type="button"
         class="document-open"
+        [disabled]="pendingAction === 'delete'"
         (click)="open.emit(document.id)"
         [attr.aria-label]="'Open ' + (document.title || 'Untitled document')"
     >
@@ -30,7 +31,9 @@
                 }}</span>
                 <span class="doc-meta"
                     ><svg lucideFileText [size]="15" />
-                    <span>Edited {{ document.updatedAt | relativeTime }}</span>
+                    <span>{{
+                        pendingLabel || 'Edited ' + (document.updatedAt | relativeTime)
+                    }}</span>
                 </span>
             </span>
         } @else {
@@ -51,14 +54,20 @@
                 }}</span>
             </span>
             <span class="list-dates">
-                <span>Edited {{ document.updatedAt | relativeTime }}</span>
-                <span>Created {{ document.createdAt | date: 'mediumDate' }}</span>
+                @if (pendingLabel) {
+                    <span>{{ pendingLabel }}</span>
+                } @else {
+                    <span>Edited {{ document.updatedAt | relativeTime }}</span>
+                    <span>Created {{ document.createdAt | date: 'mediumDate' }}</span>
+                }
             </span>
         }
     </button>
     <button
         type="button"
         class="document-actions"
+        [disabled]="pendingAction !== null"
+        [attr.aria-busy]="pendingLabel ? 'true' : null"
         mat-icon-button
         appStableMenuFocus
         [matMenuTriggerFor]="docMenu"
@@ -68,6 +77,9 @@
             ><svg lucideEllipsisVertical [size]="19"
         /></span>
     </button>
+    <span class="cd-ui-visually-hidden" role="status">{{
+        pendingLabel ? pendingLabel + ' ' + (document.title || 'Untitled document') : ''
+    }}</span>
 </article>
 
 <mat-menu #docMenu="matMenu" class="cd-ui-menu">

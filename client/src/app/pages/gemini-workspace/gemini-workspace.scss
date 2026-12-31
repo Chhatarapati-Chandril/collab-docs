@@ -374,6 +374,7 @@ dd {
     margin-top: var(--cd-ui-space-2);
 }
 .state-view {
+    color: var(--cd-ui-ink);
     @include ui.state-panel;
     margin: var(--cd-ui-space-8) auto;
     max-width: 38rem;
